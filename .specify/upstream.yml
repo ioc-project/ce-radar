@@ -1,0 +1,18 @@
+# Template version tracking
+# Managed by Renovate (auto-bumps version on new releases) + speckit.sync-template (applies files).
+# See docs/plan/VERSIONING.md for the full design.
+#
+# DO NOT manually edit `version` — let Renovate open the PR.
+# DO manually edit `overrides` when you intentionally diverge from the template.
+
+source: cisco-eti/repo-template
+version: "1.0.0"
+pinned_at: "2026-03-13"
+
+# Files this repo has intentionally diverged from the template.
+# The sync workflow will skip these files on updates.
+# Add an entry here BEFORE making local modifications to a template-owned file.
+overrides: []
+# Examples:
+#   - docs/plan/CONSTITUTION.md   # Extended with project-specific principles
+#   - docs/plan/ARCHITECTURE.md   # Project architecture differs from template scaffold

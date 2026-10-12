@@ -1,0 +1,186 @@
+name: CI
+
+on:
+  # we want pull requests so we can build(test) but not push to image registry
+  push:
+    branches:
+      - 'main'
+
+    # only build when important files change
+    #paths:
+    #  - 'app/**'
+    #  - '.github/workflows/ci.yaml'
+    #tags:
+    #  - "[0-9]+.[0-9]+.[0-9]+"
+  pull_request:
+    branches:
+      - 'main'
+  workflow_dispatch:
+
+# Grant read access for GITHUB_TOKEN on all jobs
+permissions:
+  id-token: write # This is required for requesting the JWT
+  contents: read  # This is required for actions/checkout
+  packages: write # needed to push docker image to gar or ecr
+
+jobs:
+  placeholder:
+    name: Placeholder (jobs disabled)
+    runs-on:
+      group: ${{ vars.DEFAULT_ARC_RUNNERS }}
+    steps:
+      - run: echo "Jobs are disabled. Uncomment jobs in this workflow when ready."
+
+  ################################## Code Checkout ##############################
+  ###############################################################################
+  # checkout-unit-tests:
+  #   name: checkout & unit test
+  #   runs-on:
+  #     group: ${{ vars.DEFAULT_ARC_RUNNERS }}
+  #   container:
+  #     image:  ${{ vars.DEFAULT_CONTAINER_RUNNER }}
+  #     options: --user root
+  #     credentials:
+  #       username: ${{ secrets.GHCR_USERNAME }}
+  #       password: ${{ secrets.GHCR_TOKEN }}
+
+  #   steps:
+  #     - name: Checkout repository
+  #       uses: actions/checkout@v4
+  #       with:
+  #         ref: ${{ github.ref }}
+  #         path: ''
+  #         clean: true
+  #         lfs: ''
+  #         submodules: ''
+
+  ################################## Unit Test ##################################
+  ###############################################################################
+
+  #     - name: Unit Tests
+  #       run: |
+  #         ls -l /usr/local/bin
+  #         #chmod +x scripts/unit-test.sh
+  #         bash scripts/unit-test.sh
+
+  #################### Docker build & push ######################
+  ###############################################################################
+  # call-docker-build-push:
+  #   name: Call Docker Build Panoptica Scan & Push
+  #   needs: [ checkout-unit-tests ]
+  #   uses: cisco-eti/gh-reusable-workflows/.github/workflows/build-push-docker.yaml@production
+
+  #   secrets:
+  #     vault-approle-role-id: ${{ secrets.VAULT_APPROLE_ROLE_ID }}
+  #     vault-approle-secret-id: ${{ secrets.VAULT_APPROLE_SECRET_ID }}
+  #     github-app-id: ${{ secrets.GHA_APP_ID }}
+  #     github-app-private-key: ${{ secrets.GHA_APP_PRIVATE_KEY }}
+  #     github-app-private-key: ${{ secrets.GHA_APP_PRIVATE_KEY }}
+
+  #   with:
+  #     runner-group: ${{ vars.DEFAULT_ARC_RUNNERS }}
+  #     image-name: "${{ github.event.repository.name }}"
+  #     dockerfile: Dockerfile
+  #     ecr-enabled: true
+  #     ghcr-enabled: true
+  #     ghcr-org-registry: ${{ vars.GHCR_REGISTRY }}
+
+  ################################# Corona & blackduck ###########################
+  ################################################################################
+  # call-corona-blackduck-scan:
+  #   name: Call Corona & Blackduck scan
+  #   if: github.ref == 'refs/heads/main'
+  #   needs: [ call-docker-build-push ]
+  #   uses: cisco-eti/gh-reusable-workflows/.github/workflows/corona-blackduck-scan.yaml@production
+
+  #   secrets:
+  #     vault-approle-role-id: ${{ secrets.VAULT_APPROLE_ROLE_ID }}
+  #     vault-approle-secret-id: ${{ secrets.VAULT_APPROLE_SECRET_ID }}
+  #     github-app-id: ${{ secrets.GHA_APP_ID }}
+  #     github-app-private-key: ${{ secrets.GHA_APP_PRIVATE_KEY }}
+  #     github-app-id: ${{ secrets.GHA_APP_ID }}
+  #     github-app-private-key: ${{ secrets.GHA_APP_PRIVATE_KEY }}
+
+  #   with:
+  #     runner: ${{ vars.DEFAULT_ARC_RUNNERS }}
+  #     runner-docker-image: ${{ vars.DEFAULT_CONTAINER_RUNNER }}
+  #     enable-corona: true
+  #     enable-blackduck: true
+  #     corona-product-name: ${{ vars.CORONA_PRODUCT_NAME }}
+  #     corona-product-id: ${{ vars.CORONA_PRODUCT_ID }}
+  #     corona-release-id: ${{ vars.CORONA_RELEASE_ID }}
+  #     corona-csdl-id: ${{ vars.CORONA_CSDL_ID }}
+  #     corona-security-contact: ${{ vars.CORONA_SECURITY_CONTACT }}
+  #     corona-engineering-contact: ${{ vars.CORONA_ENGINEERING_CONTACT }}
+  #     corona-image-admins: ${{ vars.CORONA_IMAGE_ADMINS }}
+  #     ghcr-org-registry: ${{ vars.GHCR_REGISTRY }}
+  #     image-name: "eti-sre/${{ github.event.repository.name }}"
+
+  ################################## SonarQube  Scan ##############################
+  #################################################################################
+  # call-sonar-scan:
+  #   name: Call SonarQube scan
+  #   needs: [ call-corona-blackduck-scan ]
+  #   uses: cisco-eti/gh-reusable-workflows/.github/workflows/sonar-scan.yaml@production
+  #   with:
+  #     sonar-properties-file: "./build/sonar-project.properties"
+  #   secrets:
+  #     vault-approle-role-id: ${{ secrets.VAULT_APPROLE_ROLE_ID }}
+  #     vault-approle-secret-id: ${{ secrets.VAULT_APPROLE_SECRET_ID }}
+  #     github-app-id: ${{ secrets.GHA_APP_ID }}
+  #     github-app-private-key: ${{ secrets.GHA_APP_PRIVATE_KEY }}
+
+  ################################## Helm Publish #################################
+  #################################################################################
+  # call-helm-publish:
+  #   name: Helm publish
+  #   needs: [ call-docker-build-push ]
+  #   uses: cisco-eti/gh-reusable-workflows/.github/workflows/helm-publish.yaml@production
+  #   with:
+  #     runner-group: ${{ vars.DEFAULT_ARC_RUNNERS }}
+  #     enable-private-ecr: false
+  #     enable-public-ecr: false
+  #     chart-path: "deploy/charts/${{ github.event.repository.name }}"
+  #     enable-chartmuseum: true
+  #   secrets:
+  #     github-app-id: ${{ secrets.GHA_APP_ID }}
+  #     github-app-private-key: ${{ secrets.GHA_APP_PRIVATE_KEY }}
+  #     vault-approle-role-id: ${{ secrets.VAULT_APPROLE_ROLE_ID }}
+  #     vault-approle-secret-id: ${{ secrets.VAULT_APPROLE_SECRET_ID }}
+
+  ################################## Trigger Deployment ###########################
+  #################################################################################
+  # call-trigger-cd:
+  #   name: Trigger CD
+  #   needs: [ call-helm-publish ]
+  #   uses: cisco-eti/gh-reusable-workflows/.github/workflows/trigger-deploy.yaml@production
+  #   with:
+  #     deployment-repo: "${{ github.repository }}-deployment"
+  #     client-payload: '{"app-repository": "${{ github.repository }}", "values-file-path": "applications/${{ github.event.repository.name }}", "property-path": "tagversion", "value": ""}'
+  #   secrets:
+  #     github-app-id: ${{ secrets.GHA_APP_ID }}
+  #     github-app-private-key: ${{ secrets.GHA_APP_PRIVATE_KEY }}
+  #     github-app-id: ${{ secrets.GHA_APP_ID }}
+  #     github-app-private-key: ${{ secrets.GHA_APP_PRIVATE_KEY }}
+  #     vault-approle-role-id: ${{ secrets.VAULT_APPROLE_ROLE_ID }}
+  #     vault-approle-secret-id: ${{ secrets.VAULT_APPROLE_SECRET_ID }}
+
+  ################################## Send Status for PR Checks ###########################
+  ########################################################################################
+  # This Job is REQUIRED, it is what allows for the WHOLE workflow to show up in the PR status checks as a requirement for branch rules
+  # reusable-workflow-ci-status:
+  #   name: Reusable Workflow CI Status
+  #   needs: [ checkout-unit-tests, call-docker-build-push, call-helm-publish, call-trigger-cd ]
+  #   if: always()
+  #   runs-on:
+  #     group: ${{ vars.DEFAULT_ARC_RUNNERS }}
+  #   steps:
+  #     - name: report failure
+  #       if: ${{ cancelled() || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'failure') }}
+  #       run: |
+  #         echo -e "\033[31m*** WORKFLOW FAILED ***\033[0m"
+  #         exit 1
+  #     - name: report success
+  #       run: |
+  #         echo -e "\033[1;36m*** WORKFLOW SUCCESS ***\033[0m"
+  #         exit 0

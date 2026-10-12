@@ -1,0 +1,52 @@
+name: Generate Agent Skill Files
+
+# Regenerates .claude/skills/ and .agents/skills/ from the single source of truth:
+#   .specify/templates/commands/*.md
+#
+# .claude/skills/  — Claude Code skills (auto-discovered by Claude Code)
+# .agents/skills/  — Universal skills (Cursor, OpenCode, and other agents)
+#
+# Each template produces a SKILL.md inside a named subdirectory:
+#   specify.md  → speckit.specify/SKILL.md
+#   plan.md     → speckit.plan/SKILL.md
+#   skills.md   → skills/SKILL.md   (Grid catalog browser — no prefix)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.specify/templates/commands/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Generate skill files
+        run: make generate-agent-files
+
+      - name: Commit generated files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          git add .claude/skills/ .agents/skills/ 2>/dev/null || true
+
+          if git diff --staged --quiet; then
+            echo "No changes to skill files. Nothing to commit."
+          else
+            CHANGED=$(git diff --staged --name-only | head -20 | tr '\n' ' ')
+            git commit -m "chore: regenerate agent skill files from templates
+
+Source: .specify/templates/commands/
+Changed: $CHANGED
+
+Signed-off-by: github-actions[bot] <github-actions[bot]@users.noreply.github.com>"
+            git push
+          fi

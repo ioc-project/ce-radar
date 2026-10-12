@@ -1,0 +1,139 @@
+name: Verify Bootstrap Scripts
+
+# Runs after a new GitHub Release is published to confirm that
+# bootstrap.sh and install-skills.sh can successfully download and
+# extract the release artifacts.
+#
+# Also available via manual dispatch for pre-release testing.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release tag to test (e.g. v1.2.0). Defaults to latest.'
+        required: false
+        default: ''
+
+jobs:
+  verify-bootstrap:
+    name: Verify bootstrap.sh
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve version
+        id: version
+        run: |
+          if [ -n "${{ github.event.release.tag_name }}" ]; then
+            echo "tag=${{ github.event.release.tag_name }}" >> "$GITHUB_OUTPUT"
+          elif [ -n "${{ github.event.inputs.version }}" ]; then
+            echo "tag=${{ github.event.inputs.version }}" >> "$GITHUB_OUTPUT"
+          else
+            TAG=$(gh release view --repo "${{ github.repository }}" --json tagName -q .tagName)
+            echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Smoke-test bootstrap.sh (dry-run, greenfield)
+        run: |
+          mkdir -p /tmp/test-greenfield
+          cd /tmp/test-greenfield
+          git init -q
+          bash "$GITHUB_WORKSPACE/scripts/bash/bootstrap.sh" \
+            --version "${{ steps.version.outputs.tag }}" \
+            --dry-run
+          echo "bootstrap.sh dry-run passed"
+
+      - name: Smoke-test bootstrap.sh (real install, brownfield)
+        run: |
+          mkdir -p /tmp/test-brownfield
+          cd /tmp/test-brownfield
+          git init -q
+          # Pre-populate with a dummy file to trigger brownfield mode
+          echo "# existing repo" > README.md
+          bash "$GITHUB_WORKSPACE/scripts/bash/bootstrap.sh" \
+            --version "${{ steps.version.outputs.tag }}" \
+            --force
+          echo "bootstrap.sh brownfield install passed"
+
+          # Verify key files were installed
+          for f in CLAUDE.md AGENTS.md .specify/upstream.yml; do
+            [ -f "$f" ] || { echo "MISSING: $f"; exit 1; }
+          done
+          echo "All required files present"
+
+      - name: Smoke-test install-skills.sh
+        run: |
+          mkdir -p /tmp/test-skills
+          cd /tmp/test-skills
+          git init -q
+          bash "$GITHUB_WORKSPACE/scripts/bash/install-skills.sh" \
+            --version "${{ steps.version.outputs.tag }}" \
+            --agents claude,cursor
+          echo "install-skills.sh passed"
+
+          # Verify key files were installed
+          for f in CLAUDE.md AGENTS.md; do
+            [ -f "$f" ] || { echo "MISSING: $f"; exit 1; }
+          done
+          [ -d ".claude/commands" ] || { echo "MISSING: .claude/commands/"; exit 1; }
+          echo "All required skill files present"
+
+  verify-release-zip:
+    name: Verify release ZIP contents
+    runs-on: ubuntu-latest
+    steps:
+      - name: Resolve version
+        id: version
+        run: |
+          if [ -n "${{ github.event.release.tag_name }}" ]; then
+            echo "tag=${{ github.event.release.tag_name }}" >> "$GITHUB_OUTPUT"
+          elif [ -n "${{ github.event.inputs.version }}" ]; then
+            echo "tag=${{ github.event.inputs.version }}" >> "$GITHUB_OUTPUT"
+          else
+            TAG=$(gh release view --repo "${{ github.repository }}" --json tagName -q .tagName)
+            echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Download and inspect release ZIP
+        run: |
+          TAG="${{ steps.version.outputs.tag }}"
+          ZIP="cisco-eti-repo-template-${TAG}.zip"
+          gh release download "$TAG" \
+            --repo "${{ github.repository }}" \
+            --pattern "$ZIP" \
+            --dir /tmp/release
+          unzip -q "/tmp/release/${ZIP}" -d /tmp/release/extracted
+
+          echo "Release ZIP contents:"
+          find /tmp/release/extracted -type f | sort
+
+          # Required files
+          REQUIRED=(
+            "CLAUDE.md"
+            "AGENTS.md"
+            ".specify/upstream.yml"
+            ".claude/commands/speckit.specify.md"
+            ".claude/commands/skills.md"
+            "scripts/bash/bootstrap.sh"
+            "scripts/bash/install-skills.sh"
+            "scripts/bash/outshift-skills.sh"
+            "docs/plans/ARCHITECTURE.md"
+            "renovate.json"
+          )
+          missing=0
+          for f in "${REQUIRED[@]}"; do
+            if [ ! -f "/tmp/release/extracted/$f" ]; then
+              echo "MISSING from ZIP: $f"
+              missing=$((missing+1))
+            fi
+          done
+          [ "$missing" -eq 0 ] || exit 1
+          echo "All required files present in release ZIP"
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -1,0 +1,13 @@
+# Legit Pipeline Scanner ignores
+# These are known-safe patterns used in our CI workflows.
+
+# actions/checkout@v4 is the standard GitHub-maintained checkout action.
+# Pinning to a full SHA is impractical for first-party GitHub actions.
+value_image_actions/checkout@v4
+
+# spec-kit packaging script downloaded from the upstream spec-kit repo.
+# This is an intentional dependency on the upstream project.
+value_url_https://raw.githubusercontent.com/github/spec-kit/main/.github/workflows/scripts/create-release-packages.sh
+
+# GitHub release asset upload uses the GitHub API URL with repo context.
+instance_DF1CEA1C35E34FF9EF749B4D183D8DF1

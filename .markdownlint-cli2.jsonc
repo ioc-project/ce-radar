@@ -1,0 +1,37 @@
+{
+  // https://github.com/DavidAnson/markdownlint/blob/main/doc/Rules.md
+  "config": {
+    "default": true,
+    // Headings must use ATX style (# Heading)
+    "MD003": { "style": "atx" },
+    // List indentation: 2 spaces
+    "MD007": { "indent": 2 },
+    // Line length: disabled — AI prompt files and tables routinely exceed 80 chars
+    "MD013": false,
+    // Duplicate headings: allow within different sections
+    "MD024": { "siblings_only": true },
+    // Inline HTML: disabled — used in spec-kit command templates
+    "MD033": false,
+    // First line heading: disabled — spec-kit commands start with YAML frontmatter
+    "MD041": false,
+    // Emphasis style: asterisks
+    "MD049": { "style": "asterisk" },
+    "MD050": { "style": "asterisk" },
+    // Bold/italic on words: disabled
+    "MD036": false,
+    // Code block style: disabled (fenced preferred but not enforced)
+    "MD060": false
+  },
+  "ignores": [
+    ".genreleases/",
+    "node_modules/",
+    // Generated skill files — edit .specify/templates/commands/ instead
+    ".claude/skills/",
+    ".agents/skills/",
+    // Upstream spec-kit command templates — not owned by this repo
+    ".specify/templates/commands/implement.md",
+    ".specify/templates/commands/tasks.md",
+    ".specify/templates/commands/specify.md",
+    ".specify/templates/commands/plan.md"
+  ]
+}

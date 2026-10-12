@@ -1,0 +1,163 @@
+name: Apply Template Sync
+
+# Triggered when Renovate opens or updates a PR that bumps .specify/upstream.yml.
+# Downloads the new release ZIP, applies non-overridden files, and commits them to the PR branch.
+
+on:
+  pull_request:
+    paths:
+      - '.specify/upstream.yml'
+    types: [opened, synchronize]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    # Only run on Renovate PRs (or manual PRs bumping upstream.yml)
+    if: |
+      contains(github.head_ref, 'renovate/') ||
+      contains(github.head_ref, 'template-sync')
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Read upstream.yml
+        id: upstream
+        run: |
+          SOURCE=$(grep '^source:' .specify/upstream.yml | sed 's/source: *//')
+          VERSION=$(grep '^version:' .specify/upstream.yml | sed 's/version: *"\([^"]*\)".*/\1/')
+          OVERRIDES=$(awk '/^overrides:/{flag=1;next} flag && /^  - /{print $2} flag && !/^  -/{flag=0}' .specify/upstream.yml | tr '\n' '|')
+          echo "source=$SOURCE" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "overrides=$OVERRIDES" >> "$GITHUB_OUTPUT"
+
+      - name: Download release manifest
+        id: manifest
+        run: |
+          SOURCE="${{ steps.upstream.outputs.source }}"
+          VERSION="${{ steps.upstream.outputs.version }}"
+          TAG="v${VERSION}"
+
+          gh api "repos/${SOURCE}/releases/tags/${TAG}" \
+            --jq '.assets[] | select(.name == "manifest.json") | .browser_download_url' \
+            > manifest_url.txt
+
+          MANIFEST_URL=$(cat manifest_url.txt)
+          curl -sL "$MANIFEST_URL" -o manifest.json
+          cat manifest.json
+
+          BUMP=$(jq -r '.semver_bump' manifest.json)
+          echo "bump=$BUMP" >> "$GITHUB_OUTPUT"
+          echo "manifest_ok=true" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Download and extract release ZIP
+        run: |
+          SOURCE="${{ steps.upstream.outputs.source }}"
+          VERSION="${{ steps.upstream.outputs.version }}"
+          TAG="v${VERSION}"
+
+          ZIP_URL=$(gh api "repos/${SOURCE}/releases/tags/${TAG}" \
+            --jq '.assets[] | select(.name | endswith(".zip")) | .browser_download_url')
+
+          curl -sL "$ZIP_URL" -o template.zip
+          mkdir -p template_extracted
+          unzip -q template.zip -d template_extracted
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Apply non-overridden files
+        id: apply
+        run: |
+          OVERRIDES="${{ steps.upstream.outputs.overrides }}"
+          CHANGED_FILES=$(jq -r '.changed_files[]' manifest.json)
+          APPLIED=0
+          SKIPPED=0
+
+          for f in $CHANGED_FILES; do
+            # Check if file is in overrides
+            if echo "$OVERRIDES" | tr '|' '\n' | grep -qx "$f"; then
+              echo "SKIP (override): $f"
+              SKIPPED=$((SKIPPED + 1))
+              continue
+            fi
+
+            SRC="template_extracted/$f"
+            if [ -f "$SRC" ]; then
+              mkdir -p "$(dirname "$f")"
+              cp "$SRC" "$f"
+              echo "APPLY: $f"
+              APPLIED=$((APPLIED + 1))
+            fi
+          done
+
+          echo "applied=$APPLIED" >> "$GITHUB_OUTPUT"
+          echo "skipped=$SKIPPED" >> "$GITHUB_OUTPUT"
+
+      - name: Commit applied files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --staged --quiet; then
+            echo "No file changes to commit (all files already up to date or overridden)."
+          else
+            git commit -m "chore: apply template sync v${{ steps.upstream.outputs.version }}
+
+Applied ${{ steps.apply.outputs.applied }} file(s), skipped ${{ steps.apply.outputs.skipped }} override(s).
+
+Signed-off-by: github-actions[bot] <github-actions[bot]@users.noreply.github.com>"
+            git push
+          fi
+
+      - name: Comment on PR
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const bump = '${{ steps.manifest.outputs.bump }}';
+            const version = '${{ steps.upstream.outputs.version }}';
+            const applied = '${{ steps.apply.outputs.applied }}';
+            const skipped = '${{ steps.apply.outputs.skipped }}';
+
+            let body = `## Template Sync v${version}\n\n`;
+            body += `| | |\n|---|---|\n`;
+            body += `| **Version bump** | \`${bump.toUpperCase()}\` |\n`;
+            body += `| **Files applied** | ${applied} |\n`;
+            body += `| **Files skipped (overrides)** | ${skipped} |\n\n`;
+
+            if (bump === 'major') {
+              body += `> ⚠️ **MAJOR version bump** — this release contains constitutional or breaking changes.\n`;
+              body += `> Review \`docs/plan/CONSTITUTION.md\` and any breaking files before merging.\n`;
+              body += `> Human approval is required.\n\n`;
+            } else {
+              body += `✅ This is a \`${bump}\` bump — safe to merge after a quick review.\n\n`;
+            }
+
+            body += `See [CHANGELOG](https://github.com/cisco-eti/repo-template/blob/main/docs/plan/CHANGELOG.md) for details.`;
+
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body
+            });
+
+            // Add label for major bumps
+            if (bump === 'major') {
+              try {
+                await github.rest.issues.addLabels({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: context.issue.number,
+                  labels: ['template:breaking']
+                });
+              } catch (e) {
+                console.log('Label template:breaking not found, skipping.');
+              }
+            }
