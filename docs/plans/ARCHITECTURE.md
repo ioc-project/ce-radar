@@ -148,6 +148,12 @@ Source code + tests  ──► CI quality gates (TESTING.md)
 Pull Request  ──► Engineer review against spec acceptance criteria
 ```
 
+## Services
+
+### oxp-health-monitor
+
+A FastAPI service (`oxp-health-monitor/`, spec in `specs/001-oxp-health-monitor/`) that checks the OXP API on an interval and exposes `GET /health` and `GET /metrics`. A single asyncio task sends `GET <OXP API base URL>/healthz` using `httpx`; the latest result and Prometheus metrics are kept in memory and the endpoints only read them. It does not import `oxp.client` or any OXP code, and the `/healthz` it checks is a liveness probe that does not verify the OXP databases. See `oxp-health-monitor/README.md` for configuration.
+
 ## Quality Gates
 
 See [TESTING.md](./TESTING.md) for the complete quality gate definitions. At minimum:

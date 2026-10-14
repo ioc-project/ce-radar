@@ -12,7 +12,6 @@ pinned_at: "2026-03-13"
 # Files this repo has intentionally diverged from the template.
 # The sync workflow will skip these files on updates.
 # Add an entry here BEFORE making local modifications to a template-owned file.
-overrides: []
-# Examples:
-#   - docs/plan/CONSTITUTION.md   # Extended with project-specific principles
-#   - docs/plan/ARCHITECTURE.md   # Project architecture differs from template scaffold
+overrides:
+- docs/plan/CONSTITUTION.md   # Extended with project-specific principles
+- docs/plan/ARCHITECTURE.md   # Project architecture differs from template scaffold

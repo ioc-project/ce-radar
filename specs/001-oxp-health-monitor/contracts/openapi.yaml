@@ -1,0 +1,49 @@
+openapi: 3.1.0
+info:
+  title: OXP Health Monitor
+  version: 0.1.0
+paths:
+  /health:
+    get:
+      summary: Service liveness plus latest OXP check result
+      description: Always 200 while the process is running. Never triggers a live OXP check.
+      responses:
+        "200":
+          description: Health report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthReport"
+              examples:
+                unknown:
+                  value: {status: alive, oxp: {status: unknown, last_check_at: null, reason: null}}
+                unreachable:
+                  value:
+                    status: alive
+                    oxp:
+                      status: unreachable
+                      last_check_at: "2026-10-14T12:00:30Z"
+                      reason: "connection error: ConnectError"
+  /metrics:
+    get:
+      summary: Prometheus text exposition
+      responses:
+        "200":
+          description: Prometheus metrics (text/plain; version=0.0.4)
+          content:
+            text/plain:
+              schema: {type: string}
+components:
+  schemas:
+    HealthReport:
+      type: object
+      required: [status, oxp]
+      properties:
+        status: {type: string, enum: [alive]}
+        oxp:
+          type: object
+          required: [status, last_check_at, reason]
+          properties:
+            status: {type: string, enum: [reachable, unreachable, unknown]}
+            last_check_at: {type: [string, "null"], format: date-time}
+            reason: {type: [string, "null"]}
