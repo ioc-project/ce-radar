@@ -129,7 +129,7 @@ The callback endpoint only does what the exporter needs. Other request styles an
 
 ## Assumptions
 
-- This feature extends the service from `001-oxp-health-monitor`. It adds the callback endpoint next to the existing health and metrics endpoints, and is built on the same service.
+- This feature extends the service from `001-oxp-health-monitor`. It adds the callback endpoint next to the existing health and metrics endpoints, and is built on the same service, which now lives in `ioc-ce-security-detections/` (renamed from `oxp-health-monitor/`).
 - For now, "handling" an event means validating it, acknowledging it, and recording it in logs and metrics. Storing events, forwarding them, raising alerts, or acting on them in any way is out of scope for this feature.
 - The exporter's callbacks use plain HTTP POST and do not retry failed deliveries (events that fail are logged on its side and not replayed). The service is therefore expected to acknowledge quickly and not rely on re-delivery.
 - The exporter does not send authentication credentials today, and none is required. The service is expected to be deployed on a trusted internal network, as the HTTP-only requirement implies. Adding authentication is out of scope.

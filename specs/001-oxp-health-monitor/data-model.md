@@ -26,7 +26,7 @@ Holds `latest: CheckResult | None`, replaced after each check (single writer in 
 
 ## Settings
 
-| Env var (prefix `OXPMON_`) | Type | Default | Validation |
+| Env var (prefix `IOCCE_`) | Type | Default | Validation |
 |----------------------------|------|---------|-----------|
 | `HOST` | str | `0.0.0.0` | non-empty |
 | `PORT` | int | `8080` | 1-65535 |

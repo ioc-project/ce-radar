@@ -8,30 +8,30 @@
 ## Run
 
 ```bash
-cd oxp-health-monitor
-cp .env.example .env        # set OXPMON_OXP_API_BASE_URL, e.g. http://localhost:8000
+cd ioc-ce-security-detections
+cp .env.example .env        # set IOCCE_OXP_API_BASE_URL, e.g. http://localhost:8000
 uv sync
-uv run oxp-health-monitor
+uv run ioc-ce-security-detections
 ```
 
 ## Validation scenarios
 
 | # | Scenario | Steps | Expected | Spec |
 |---|----------|-------|----------|------|
-| 1 | Unknown before first check | Start with `OXPMON_OXP_API_BASE_URL=http://localhost:9999` and `nc -l 9999` running (accepts, never answers), then request `/health` within the 10 s timeout. Deterministic coverage is also in unit test T010. | HTTP 200, `oxp.status` is `unknown`; after the timeout it becomes `unreachable` with reason `timeout after 10s` | US1.4, SC-001 |
+| 1 | Unknown before first check | Start with `IOCCE_OXP_API_BASE_URL=http://localhost:9999` and `nc -l 9999` running (accepts, never answers), then request `/health` within the 10 s timeout. Deterministic coverage is also in unit test T010. | HTTP 200, `oxp.status` is `unknown`; after the timeout it becomes `unreachable` with reason `timeout after 10s` | US1.4, SC-001 |
 | 2 | Reachable | `curl localhost:8080/health` with the OXP API up | `reachable`, `last_check_at` set | US1.2 |
 | 3 | Unreachable | Stop the OXP API, wait one interval plus timeout | `unreachable`, reason `connection error: ...`, HTTP 200 | US1.3, SC-003 |
 | 4 | Recovery | Start the OXP API | `reachable` within one interval, no restart | US2.3, SC-004 |
 | 5 | Non-200 | Point at a URL returning 500 or a redirect | `unreachable`, reason `HTTP 500` or `HTTP 302` | FR-006 |
 | 6 | Metrics | `curl localhost:8080/metrics` | `oxp_checks_total{outcome="success"}` and `{outcome="failure"}`, duration histogram, `oxp_up`, `oxp_last_success_timestamp_seconds` | US3 |
 | 7 | Metrics before any check | Scrape right after start | Valid response, zero counts | US3.3 |
-| 8 | Invalid config | `OXPMON_CHECK_INTERVAL_SECONDS=0`, a missing `OXPMON_OXP_API_BASE_URL`, and a URL like `http://user:pw@host` | Exit code 2; message names the setting; the password text never appears | SC-007, FR-014 |
+| 8 | Invalid config | `IOCCE_CHECK_INTERVAL_SECONDS=0`, a missing `IOCCE_OXP_API_BASE_URL`, and a URL like `http://user:pw@host` | Exit code 2; message names the setting; the password text never appears | SC-007, FR-014 |
 | 9 | Only two endpoints | `curl -i localhost:8080/docs` and `/openapi.json` | 404 | FR-015 |
 | 10 | Slow API | Point at a host that accepts but never answers (for example `nc -l 9999`) | Failure `timeout after 10s`; `/health` still answers in under 1 s | FR-007, SC-002 |
 
 ## Validation results (2026-10-14)
 
-Run against a local fake OXP API (`/healthz` returning 200, 500, 302 or hanging) with interval 2 s and timeout 1 s, using the real `oxp-health-monitor` process.
+Run against a local fake OXP API (`/healthz` returning 200, 500, 302 or hanging) with interval 2 s and timeout 1 s, using the real `ioc-ce-security-detections` process.
 
 | # | Result |
 |---|--------|

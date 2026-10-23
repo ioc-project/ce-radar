@@ -23,7 +23,7 @@
 - **Alternatives**: httpx timeout alone (rejected: not a total bound); thread plus `wait_for` (rejected: only needed for blocking clients).
 
 ## R5: Redirects, TLS, status handling
-- **Decision**: `follow_redirects=False`; `verify` comes from `OXPMON_OXP_VERIFY_TLS` (default true); success iff `status_code == 200`. Body not read beyond what httpx buffers (response is tiny).
+- **Decision**: `follow_redirects=False`; `verify` comes from `IOCCE_OXP_VERIFY_TLS` (default true); success iff `status_code == 200`. Body not read beyond what httpx buffers (response is tiny).
 - **Rationale**: Matches the clarified FR-006. A redirect (for example to a login page) means the health endpoint isn't answering, so it is a failure.
 - **Failure reasons**: `HTTP <code>`, `timeout after <n>s`, `connection error: <exception class name>`. Exception class name only, not the full message, to keep reasons short and avoid leaking URLs with odd content. Truncated to 200 chars.
 
@@ -33,7 +33,7 @@
 - **Alternatives**: OpenTelemetry metrics (rejected: more moving parts).
 
 ## R7: Configuration
-- **Decision**: `pydantic-settings`, env prefix `OXPMON_`, optional `.env`. Settings: `HOST` (0.0.0.0), `PORT` (8080), `CHECK_INTERVAL_SECONDS` (30, > 0), `CHECK_TIMEOUT_SECONDS` (10, > 0), `OXP_API_BASE_URL` (required), `OXP_VERIFY_TLS` (true). A validator requires scheme `http`/`https`, a host, and no userinfo, query or fragment. Validation errors are caught in `run()`, printed as `<setting>: <message>` without input values, exit code 2.
+- **Decision**: `pydantic-settings`, env prefix `IOCCE_`, optional `.env`. Settings: `HOST` (0.0.0.0), `PORT` (8080), `CHECK_INTERVAL_SECONDS` (30, > 0), `CHECK_TIMEOUT_SECONDS` (10, > 0), `OXP_API_BASE_URL` (required), `OXP_VERIFY_TLS` (true). A validator requires scheme `http`/`https`, a host, and no userinfo, query or fragment. Validation errors are caught in `run()`, printed as `<setting>: <message>` without input values, exit code 2.
 - **Rationale**: Maps to FR-011/012/013/014. Printing without input values means a mistakenly embedded credential is never echoed.
 - **Alternatives**: YAML config file (rejected: not needed).
 - **Decision on timeout > interval**: allowed, with a startup warning, since the spec does not forbid it.

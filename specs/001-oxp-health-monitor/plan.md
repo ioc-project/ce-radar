@@ -3,6 +3,8 @@
 **Branch**: `feat/001-oxp-health-monitor` | **Date**: 2026-10-14 | **Spec**: [spec.md](spec.md)
 **Input**: Feature specification from `/specs/001-oxp-health-monitor/spec.md` (including the 2026-10-14 clarifications)
 
+> **Renamed 2026-10-23**: the project directory `oxp-health-monitor/` is now `ioc-ce-security-detections/`, the package is `ioc_ce_security_detections`, and the env prefix `OXPMON_` is now `IOCCE_`. This document uses the new names; the spec directory keeps its original name.
+
 ## Summary
 
 A small FastAPI service exposing only `GET /health` and `GET /metrics`. A background asyncio task, started in the app lifespan, sends `GET {OXP_API_BASE_URL}/healthz` every `CHECK_INTERVAL_SECONDS` using a shared `httpx.AsyncClient`. HTTP 200 within the timeout is success; any other status, timeout or connection error is a failure. The latest result and Prometheus metrics are held in memory, and the endpoints only read them. The service does not use `oxp.client` and has no dependency on the OXP codebase (see [research.md](research.md) R1).
@@ -50,10 +52,10 @@ specs/001-oxp-health-monitor/
 ### Source Code (repository root)
 
 ```text
-oxp-health-monitor/
+ioc-ce-security-detections/
 ├── pyproject.toml
 ├── .env.example
-├── src/oxp_health_monitor/
+├── src/ioc_ce_security_detections/
 │   ├── __init__.py
 │   ├── main.py          # create_app(), lifespan (start/stop checker), run() entrypoint
 │   ├── config.py        # Settings (pydantic-settings) and URL validation
@@ -67,7 +69,7 @@ oxp-health-monitor/
     └── contract/
 ```
 
-**Structure Decision**: A new top-level `oxp-health-monitor/` project. The `ioc-scaling-oxp` directory is a submodule and is not modified or imported.
+**Structure Decision**: A new top-level `ioc-ce-security-detections/` project. The `ioc-scaling-oxp` directory is a submodule and is not modified or imported.
 
 ## Complexity Tracking
 
