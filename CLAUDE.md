@@ -25,11 +25,12 @@ Additional commands:
 <!-- SPECKIT:BEGIN -->
 ## Tech Stack (auto-generated from plan.md)
 
-- Markdown (GitHub-flavored)
-- None (static file consumed by GitHub)
-- markdownlint-cli2 (already configured in repo), manual GitHub rendering validation
-- GitHub (web UI + CLI)
-- Template repo configuration file
-- Must render correctly in GitHub's Markdown renderer; checkboxes must be interactive; HTML comments must be invisible in rendered view
-- 1 file, ~60-80 lines of Markdown
+- Python 3.13 (matches the OXP codebase's `requires-python >=3.13`)
+- FastAPI, uvicorn, httpx, pydantic-settings, prometheus-client
+- pytest, pytest-asyncio, pytest-cov, `httpx.MockTransport` for the OXP API, FastAPI `TestClient`
+- Linux server / container; developed on macOS
+- web-service (single project)
+- `/health` and `/metrics` respond < 1 s (SC-002); in practice milliseconds since they read memory
+- endpoints never trigger a check; checks never overlap; bounded memory during a 24 h outage (SC-005); no redirects followed; no credentials in config
+- one instance, one check loop, 2 endpoints, 6 source modules
 <!-- SPECKIT:END -->

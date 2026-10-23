@@ -1,0 +1,41 @@
+"""HTTP routes. Handlers read stored state only and never trigger a check."""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Literal
+
+from fastapi import FastAPI, Response
+from pydantic import BaseModel
+
+from ioc_ce_security_detections.metrics import CONTENT_TYPE, Metrics
+from ioc_ce_security_detections.state import HealthState, OxpStatus
+
+
+class OxpHealth(BaseModel):
+    status: OxpStatus
+    last_check_at: datetime | None
+    reason: str | None
+
+
+class HealthReport(BaseModel):
+    status: Literal["alive"]
+    oxp: OxpHealth
+
+
+def register_routes(app: FastAPI, state: HealthState, metrics: Metrics) -> None:
+    @app.get("/health", response_model=HealthReport)
+    def health() -> HealthReport:
+        latest = state.latest
+        return HealthReport(
+            status="alive",
+            oxp=OxpHealth(
+                status=state.oxp_status,
+                last_check_at=latest.checked_at if latest else None,
+                reason=latest.reason if latest else None,
+            ),
+        )
+
+    @app.get("/metrics")
+    def prometheus_metrics() -> Response:
+        return Response(content=metrics.render(), media_type=CONTENT_TYPE)

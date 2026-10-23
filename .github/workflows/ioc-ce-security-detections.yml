@@ -1,0 +1,51 @@
+name: ioc-ce-security-detections
+
+on:
+  pull_request:
+    branches: ['main']
+    paths:
+      - 'ioc-ce-security-detections/**'
+      - '.github/workflows/ioc-ce-security-detections.yml'
+  push:
+    branches: ['main']
+    paths:
+      - 'ioc-ce-security-detections/**'
+      - '.github/workflows/ioc-ce-security-detections.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: lint, type-check, test
+    runs-on:
+      group: ${{ vars.DEFAULT_ARC_RUNNERS }}
+    defaults:
+      run:
+        working-directory: ioc-ce-security-detections
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy
+      - run: uv run pytest --cov=ioc_ce_security_detections --cov-fail-under=80
+
+  security:
+    name: dependency audit and secret scan
+    runs-on:
+      group: ${{ vars.DEFAULT_ARC_RUNNERS }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v5
+      - name: pip-audit
+        working-directory: ioc-ce-security-detections
+        run: uv export --frozen --no-dev --no-emit-project | uvx pip-audit --disable-pip --no-deps -r /dev/stdin
+      - name: gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

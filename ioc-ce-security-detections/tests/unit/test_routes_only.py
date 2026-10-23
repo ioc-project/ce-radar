@@ -1,0 +1,21 @@
+import pytest
+from fastapi.testclient import TestClient
+
+from ioc_ce_security_detections.main import create_app
+
+
+@pytest.fixture
+def client(settings, state):
+    with TestClient(create_app(settings, state, run_checker=False)) as c:
+        yield c
+
+
+@pytest.mark.parametrize("path", ["/docs", "/redoc", "/openapi.json", "/", "/healthz"])
+def test_other_paths_return_404(client, path):
+    assert client.get(path).status_code == 404
+
+
+def test_only_health_and_metrics_routes(settings, state):
+    app = create_app(settings, state, run_checker=False)
+    paths = {getattr(r, "path", None) for r in app.routes}
+    assert paths == {"/health", "/metrics"}
