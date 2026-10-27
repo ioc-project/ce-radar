@@ -15,6 +15,7 @@ from pydantic import ValidationError
 
 from ioc_ce_security_detections.checker import OxpChecker, Sleep
 from ioc_ce_security_detections.config import Settings, format_errors
+from ioc_ce_security_detections.events import EventValidator, SchemaLoadError
 from ioc_ce_security_detections.metrics import Metrics
 from ioc_ce_security_detections.routes import register_routes
 from ioc_ce_security_detections.state import HealthState
@@ -27,10 +28,14 @@ def create_app(
     state: HealthState | None = None,
     *,
     run_checker: bool = True,
+    validator: EventValidator | None = None,
     transport: httpx.AsyncBaseTransport | None = None,
     sleep: Sleep = asyncio.sleep,
 ) -> FastAPI:
-    """Build the app. ``run_checker``, ``transport`` and ``sleep`` exist for tests."""
+    """Build the app. ``run_checker``, ``transport`` and ``sleep`` exist for tests.
+
+    The callback route is registered only when a ``validator`` is given.
+    """
     state = state if state is not None else HealthState()
     metrics = Metrics()
 
@@ -47,7 +52,7 @@ def create_app(
         finally:
             await checker.stop()
 
-    # Docs and schema endpoints are disabled: only /health and /metrics may be exposed.
+    # Docs and schema endpoints are disabled: only /health, /metrics and the callback are exposed.
     app = FastAPI(
         title="IoC CE Security Detections",
         docs_url=None,
@@ -55,19 +60,23 @@ def create_app(
         openapi_url=None,
         lifespan=lifespan,
     )
-    register_routes(app, state, metrics)
+    register_routes(app, state, metrics, settings=settings, validator=validator)
     return app
 
 
 def log_startup(settings: Settings) -> None:
     logger.info(
-        "Starting: listen=%s:%d oxp_api=%s verify_tls=%s interval=%gs timeout=%gs",
+        "Starting: listen=%s:%d oxp_api=%s verify_tls=%s interval=%gs timeout=%gs "
+        "callback=%s schema=%s max_body=%d",
         settings.host,
         settings.port,
         settings.oxp_api_base_url,
         settings.oxp_verify_tls,
         settings.check_interval_seconds,
         settings.check_timeout_seconds,
+        settings.callback_path,
+        settings.event_schema_path,
+        settings.max_body_bytes,
     )
     if settings.check_timeout_seconds > settings.check_interval_seconds:
         logger.warning(
@@ -89,5 +98,11 @@ def run() -> None:
         for line in format_errors(exc):
             print(f"  {line}", file=sys.stderr)
         raise SystemExit(2) from None
+    try:
+        validator = EventValidator.load(settings.event_schema_path)
+    except SchemaLoadError as exc:
+        print("Invalid configuration:", file=sys.stderr)
+        print(f"  {exc}", file=sys.stderr)
+        raise SystemExit(2) from None
     log_startup(settings)
-    uvicorn.run(create_app(settings), host=settings.host, port=settings.port)
+    uvicorn.run(create_app(settings, validator=validator), host=settings.host, port=settings.port)

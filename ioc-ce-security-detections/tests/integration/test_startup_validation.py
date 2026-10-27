@@ -1,6 +1,7 @@
 import pytest
 
 from ioc_ce_security_detections import main
+from tests.conftest import SCHEMA_PATH
 
 ENV = [
     "IOCCE_OXP_API_BASE_URL",
@@ -9,6 +10,9 @@ ENV = [
     "IOCCE_CHECK_TIMEOUT_SECONDS",
     "IOCCE_HOST",
     "IOCCE_PORT",
+    "IOCCE_EVENT_SCHEMA_PATH",
+    "IOCCE_CALLBACK_PATH",
+    "IOCCE_MAX_BODY_BYTES",
 ]
 
 
@@ -17,6 +21,7 @@ def _env(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)  # no stray .env
     for k in ENV:
         monkeypatch.delenv(k, raising=False)
+    monkeypatch.setenv("IOCCE_EVENT_SCHEMA_PATH", str(SCHEMA_PATH))  # cwd is a tmp dir
 
 
 @pytest.fixture

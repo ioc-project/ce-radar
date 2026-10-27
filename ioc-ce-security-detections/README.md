@@ -4,7 +4,8 @@ A small FastAPI service. Today it periodically checks the OXP API and exposes th
 
 - `GET /health` returns service liveness plus the latest OXP check result. The HTTP status is always 200 while the process runs; OXP availability is in the body (`reachable`, `unreachable` or `unknown`).
 - `GET /metrics` returns Prometheus metrics.
-- Nothing else is served (no `/docs`, no `/openapi.json`).
+- `POST /callback` receives realtime client events from the OXP event exporter (see below).
+- Nothing else is served (no `/docs`, no `/openapi.json`). Everything is plain HTTP; there is no TLS and no redirect.
 
 Every `IOCCE_CHECK_INTERVAL_SECONDS` the service sends `GET <IOCCE_OXP_API_BASE_URL>/healthz` and treats HTTP 200 within `IOCCE_CHECK_TIMEOUT_SECONDS` as success. Any other status, a timeout, a connection error, or a redirect (not followed) is a failure.
 
@@ -33,6 +34,38 @@ All settings are environment variables (or `.env`). Invalid configuration exits 
 | `IOCCE_CHECK_TIMEOUT_SECONDS` | `10` | Total deadline per check; must be > 0. A value above the interval logs a warning. |
 | `IOCCE_HOST` | `0.0.0.0` | Listen address |
 | `IOCCE_PORT` | `8080` | Listen port, 1-65535 |
+| `IOCCE_EVENT_SCHEMA_PATH` | `../ioc-scaling-oxp/event-exporter/internal/otlp/realtime-client-event.schema.json` | Event schema file. The service exits with code 2 if it cannot be loaded. The container sets it to `/app/schema/...`. |
+| `IOCCE_CALLBACK_PATH` | `/callback` | Must start with `/` and not be `/health` or `/metrics` |
+| `IOCCE_MAX_BODY_BYTES` | `1048576` | Largest accepted callback body; must be > 0 |
+
+## Callback
+
+`POST /callback` takes a JSON body that conforms to the event exporter's `realtime-client-event.schema.json` (owned by the `ioc-scaling-oxp` submodule, read as-is). The exporter's shipped configuration posts to `http://localhost:9100/callback`, so start the service with `IOCCE_PORT=9100` to receive its events without changing the exporter.
+
+| Status | When |
+|--------|------|
+| 200 `{"status":"accepted"}` | The event conforms. It is logged (type, session id, source service) and counted. Events are not stored or forwarded. |
+| 400 | Body is empty, not JSON, or not a JSON object |
+| 405 | Any method other than POST (`Allow: POST`) |
+| 413 | Body larger than `IOCCE_MAX_BODY_BYTES` |
+| 415 | Content type is not JSON |
+| 422 | Valid JSON that does not match the schema |
+
+Rejections (400, 413, 415, 422) return `{"status":"rejected","reason":...,"errors":[{"path","keyword","detail"}]}`. The errors name the failing part but never contain submitted values, and event `input`/`output` content is never logged.
+
+## Container
+
+Build from the repository root (the schema lives in the submodule, so `git submodule update --init ioc-scaling-oxp` first). Compose does this for you:
+
+```bash
+cd ioc-ce-security-detections
+export IOCCE_OXP_API_BASE_URL=http://host.docker.internal:8000   # or an uncommitted .env
+docker compose up --build
+```
+
+Compose takes every `IOCCE_*` setting from the environment (defaults match the table above) and publishes `IOCCE_PORT` on the same host port. `host.docker.internal` reaches an OXP API running on the host. The image runs as a non-root user, has an HTTP health check, and contains no `.env`, tests or dev dependencies. **Rebuild the image after updating the schema submodule**: the schema is copied in at build time.
+
+`scripts/smoke-container.sh` builds the image under its own compose project and port (`SMOKE_PORT`, default 18080) and checks the container scenarios end to end.
 
 ## Metrics
 
@@ -42,6 +75,8 @@ All settings are environment variables (or `.env`). Invalid configuration exits 
 | `oxp_check_duration_seconds` | Histogram of check durations |
 | `oxp_up` | 1 if the latest check succeeded, else 0. Absent until the first check. |
 | `oxp_last_success_timestamp_seconds` | Unix time of the last success. Absent until the first success. |
+| `callback_events_total{type}` | Accepted callback events by event type |
+| `callback_rejected_total{reason}` | Rejected deliveries: `unsupported_media_type`, `payload_too_large`, `invalid_json`, `schema_violation` (all start at 0). Wrong-method requests are not counted. |
 
 ## Develop
 
@@ -51,4 +86,4 @@ uv run ruff check . && uv run ruff format --check .
 uv run mypy
 ```
 
-Design documents: `specs/001-oxp-health-monitor/`.
+Design documents: `specs/001-oxp-health-monitor/` and `specs/002-event-exporter-callback/`.

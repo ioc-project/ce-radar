@@ -26,11 +26,11 @@ Additional commands:
 ## Tech Stack (auto-generated from plan.md)
 
 - Python 3.13 (matches the OXP codebase's `requires-python >=3.13`)
-- FastAPI, uvicorn, httpx, pydantic-settings, prometheus-client
-- pytest, pytest-asyncio, pytest-cov, `httpx.MockTransport` for the OXP API, FastAPI `TestClient`
-- Linux server / container; developed on macOS
+- FastAPI, uvicorn, httpx, pydantic-settings, prometheus-client, jsonschema, rfc3339-validator
+- pytest, pytest-asyncio, pytest-cov, `httpx.MockTransport` for the OXP API, FastAPI `TestClient`; container checks via `ioc-ce-security-detections/scripts/smoke-container.sh`
+- Linux container (`python:3.13-slim-trixie`); developed on macOS
 - web-service (single project)
-- `/health` and `/metrics` respond < 1 s (SC-002); in practice milliseconds since they read memory
-- endpoints never trigger a check; checks never overlap; bounded memory during a 24 h outage (SC-005); no redirects followed; no credentials in config
-- one instance, one check loop, 2 endpoints, 6 source modules
+- `/health`, `/metrics` and `/callback` respond < 1 s; 100 events/s sustained (SC-003, SC-004)
+- plain HTTP only; callback body cap 1 MiB; event `input`/`output` never logged or echoed; endpoints never trigger an OXP check; no credentials in config or image
+- one instance, one check loop, 3 endpoints (`/health`, `/metrics`, `POST /callback`), Dockerfile + docker-compose
 <!-- SPECKIT:END -->

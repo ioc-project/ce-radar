@@ -4,6 +4,7 @@
 **Created**: 2026-10-14  
 **Status**: Draft  
 **Input**: User description: "add an endpoint for the oxp-event-exporter callback. The endpoint should support a POST action and the schema for the BODY in JSON is in the file `ioc-scaling-oxp/event-exporter/internal/otlp/realtime-client-event.schema.json` . All of the endpoints (including metrics and health) should be reachable over HTTP, i.e., they do not require HTTPS."
+**Added input (2026-10-23)**: "using the file `ioc-scaling-oxp/ioc-analytics-api/api/Dockerfile` as an example, create a Dockerfile for the `ioc-ce-security-detections` app to run. Also add a docker-compose config file to build and run the image. Also add a POST endpoint to the app that accepts JSON in the body according to the following schema in `ioc-scaling-oxp/event-exporter/internal/otlp/realtime-client-event.schema.json`." (The POST endpoint is already covered by User Stories 1-4; this input adds User Story 5.)
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -18,7 +19,7 @@ The OXP event exporter evaluates notification rules against incoming telemetry a
 **Acceptance Scenarios**:
 
 1. **Given** the service is running, **When** the exporter POSTs a JSON body that conforms to the realtime client event schema, **Then** the service responds with a success status.
-2. **Given** a conforming event of each supported type (session, agent node, topology edge, LLM call, tool call, and A2A/SLIM/MCP message events), **When** it is POSTed, **Then** every type is accepted.
+2. **Given** a conforming event of each supported type (session, agent node, topology edge, LLM call, tool call, A2A/SLIM/MCP message events, and the A2A agent card and MCP tools definition events), **When** it is POSTed, **Then** every type is accepted.
 3. **Given** a conforming event, **When** it is received, **Then** the receipt is recorded in logs and metrics with the event type, so operators can see what has arrived.
 4. **Given** the exporter's rules point at the service's callback URL, **When** a rule matches, **Then** the exporter's delivery is acknowledged without any change to the exporter's behavior.
 
@@ -74,6 +75,25 @@ The callback endpoint only does what the exporter needs. Other request styles an
 
 ---
 
+### User Story 5 - Run the Service as a Container (Priority: P2)
+
+An operator or developer wants to build and start the whole service, including the callback endpoint, with one command and no local Python setup. The service is packaged as a container image, modeled on how the analytics API in the OXP repository is packaged, and a compose configuration builds and runs that image with the settings an operator needs.
+
+**Why this priority**: The callback is only useful when deployed next to the exporter, and the exporter's own deployment is container-based. The service works without packaging, so this follows the endpoint stories.
+
+**Independent Test**: From a fresh checkout with submodules, run the compose configuration with only the OXP API address supplied. Then request the health and metrics endpoints and POST a valid event to the callback, all over HTTP on the published port.
+
+**Acceptance Scenarios**:
+
+1. **Given** a fresh checkout and the OXP API address set, **When** the operator runs the compose build-and-run command, **Then** the image builds and the service starts with health, metrics, and callback reachable from the host.
+2. **Given** the service is running in its container, **When** a valid event is POSTed to the callback from the host, **Then** it is accepted exactly as when the service runs outside a container, which shows the event schema is available inside the image.
+3. **Given** the container is running, **When** the operator stops it, **Then** in-flight requests finish and it exits cleanly.
+4. **Given** the container is running, **When** its process is inspected, **Then** it does not run as the administrative user.
+5. **Given** the compose configuration, **When** the operator changes a service setting (such as the OXP API address, port, or maximum body size) through the environment or an env file, **Then** the container uses it without rebuilding the image.
+6. **Given** the OXP API address is missing or invalid, **When** the container starts, **Then** it exits with the same configuration error as outside a container, naming the setting and not its value.
+
+---
+
 ### Edge Cases
 
 - The exporter sends the same event more than once (it has no retry, but a sender might): each delivery is acknowledged. De-duplication is not attempted.
@@ -85,6 +105,10 @@ The callback endpoint only does what the exporter needs. Other request styles an
 - Timestamps that are not valid date-times, or trace and span ids that are not the required hex format: these are rejected.
 - The service is shutting down while a delivery is in flight: in-flight requests are allowed to finish.
 - The callback endpoint is hit while the OXP status check is failing: event receipt is unaffected, since the two features are independent.
+- The event schema submodule is not checked out when the image is built: the build fails with a message that names the missing schema, rather than producing an image that cannot start.
+- The OXP API runs on the host machine rather than in a container: the compose configuration lets the service reach it using an address the operator can set.
+- The published host port is already in use: the compose start fails and reports the conflict. The service's own port setting is unaffected.
+- Real credentials or secrets are never baked into the image or committed in the compose configuration.
 
 ## Requirements *(mandatory)*
 
@@ -100,7 +124,7 @@ The callback endpoint only does what the exporter needs. Other request styles an
 - **FR-008**: The service MUST refuse request bodies over a configurable maximum size, with a default of 1 MiB.
 - **FR-009**: The service MUST refuse requests that do not declare a JSON content type.
 - **FR-010**: The service MUST record each received event with its type, session id, and source service name in logs, without logging the event's free-form input and output content.
-- **FR-011**: The service MUST add received events and rejected deliveries to the metrics endpoint, counted separately and broken down by event type for received events.
+- **FR-011**: The service MUST add received events and rejected deliveries to the metrics endpoint, counted separately and broken down by event type for received events. Requests refused for using a method other than POST are not counted as rejected deliveries.
 - **FR-012**: The callback, health, and metrics endpoints MUST all be reachable over plain HTTP without TLS configuration.
 - **FR-013**: The service MUST NOT redirect HTTP requests to HTTPS or require HTTPS for any endpoint.
 - **FR-014**: The service MUST keep the callback path, health, and metrics endpoints independent: a problem with one MUST NOT make the others unavailable.
@@ -108,11 +132,22 @@ The callback endpoint only does what the exporter needs. Other request styles an
 - **FR-016**: The schema location, the maximum body size, and the callback path default MUST be configurable through the service's configuration, alongside its other settings.
 - **FR-017**: If the schema file cannot be loaded or is invalid at startup, the service MUST refuse to start with a message identifying the problem.
 
+- **FR-018**: The repository MUST provide a container image definition for the service, modeled on the analytics API's image definition in `ioc-scaling-oxp/ioc-analytics-api/api/Dockerfile`.
+- **FR-019**: The image MUST contain the event schema that FR-003 requires, so the callback validates events identically inside and outside a container.
+- **FR-020**: The image MUST run the service as a non-administrative user, listen on the service's configured port, and start the service with no extra arguments.
+- **FR-021**: The image MUST NOT contain credentials, `.env` files, test code, or development-only dependencies.
+- **FR-022**: The repository MUST provide a compose configuration that builds the image and runs the service, publishing the service port to the host.
+- **FR-023**: The compose configuration MUST pass all of the service's settings through the environment, with the OXP API address supplied by the operator and the other settings defaulting to the service's own defaults.
+- **FR-024**: The compose configuration MUST let the container reach an OXP API running on the host machine.
+- **FR-025**: The compose configuration MUST define a container health check that uses the service's health endpoint, and MUST restart the service if it exits unexpectedly.
+
 ### Key Entities
 
-- **Realtime Client Event**: A normalized event sent by the exporter after a notification rule matches. It has an envelope (event type, time of the source event, session id and sequence number, source service name and version, correlation ids such as trace, span, call, message and fork ids) and a type-specific data section. Supported types are session started/completed, node started/completed, edge updated, LLM started/completed, tool started/completed, and A2A, SLIM and MCP message sent/received.
+- **Realtime Client Event**: A normalized event sent by the exporter after a notification rule matches. It has an envelope (event type, time of the source event, session id and sequence number, source service name and version, correlation ids such as trace, span, call, message and fork ids) and a type-specific data section. Supported types are session started/completed, node started/completed, edge updated, LLM started/completed, tool started/completed, A2A/SLIM/MCP message sent/received (and completed, where the schema defines it), and the definition events (A2A agent card, MCP tools discovered/published).
 - **Delivery Outcome**: The result of one POST to the callback: accepted, or rejected with a reason. It is reflected in the response, logs, and metrics.
 - **Event Schema**: The published contract for the event body, owned by the event exporter and consumed unchanged by this service.
+- **Service Image**: The packaged, runnable form of the service, containing the service, its dependencies, and the event schema.
+- **Compose Configuration**: The operator-facing definition that builds the image and runs it with its settings and published port.
 
 ## Success Criteria *(mandatory)*
 
@@ -124,8 +159,12 @@ The callback endpoint only does what the exporter needs. Other request styles an
 - **SC-004**: The service handles a sustained rate of at least 100 events per second without health and metrics responses slowing beyond 1 second.
 - **SC-005**: All three endpoints work over plain HTTP in a fresh deployment, with no certificate or encryption setup.
 - **SC-006**: An operator can see how many events were received and rejected, by event type, from the metrics endpoint alone, with no log searching.
-- **SC-007**: Running the event exporter with its shipped configuration pointed at the service delivers events end to end, with no changes to the exporter.
+- **SC-007**: With the service listening on port 9100 (the callback port in the exporter's shipped configuration), the exporter delivers events end to end with no changes to the exporter.
 - **SC-008**: No event input or output content appears in service logs in 100% of tested deliveries.
+- **SC-009**: From a fresh checkout, an operator can go from one build-and-run command to a working health response in under 5 minutes, excluding the first download of base images.
+- **SC-010**: The sample events accepted in SC-001 are also accepted by the containerized service, with identical results.
+- **SC-011**: A scan of the built image finds 0 credentials, `.env` files, or test files.
+- **SC-012**: The container reports healthy within 1 minute of starting, and reports unhealthy within 3 minutes if the service stops responding.
 
 ## Assumptions
 
@@ -137,4 +176,13 @@ The callback endpoint only does what the exporter needs. Other request styles an
 - A "success" response means the exporter's convention of HTTP 200 OK; the exporter does not read or depend on the response body.
 - The schema file is read from the exporter's source tree (the submodule) rather than copied, so that a change to the schema is picked up when the submodule is updated.
 - The default maximum body size of 1 MiB is a reasonable limit for single events. It is configurable if real events are larger.
+- The analytics API's image definition is a pattern to follow, not a file to copy. Its private package index credentials are not needed by this service, which only uses public dependencies, so its build secrets are omitted unless the service gains private dependencies.
+- The service's image must be built from the repository root, because the event schema lives in the exporter submodule outside the service's own folder. Submodules must be checked out before building.
+- The image and compose configuration live with the service in `ioc-ce-security-detections/`, with the compose configuration building from the repository root.
+- The compose configuration runs only this service. It does not start OXP, the exporter, or any monitoring stack. Pointing the exporter at the container is an operator step outside this feature.
+- The service port defaults to the service's own default (8080) and is published on the same port number on the host.
+- The OXP API address is the only required setting. Operators supply it through the environment or an env file that is not committed.
+- Out of scope: publishing the image to a registry, orchestrator manifests (such as Kubernetes), multi-instance deployment, image signing, and serving HTTPS or terminating TLS.
+- The exporter's shipped configuration posts to port 9100, while the service's own default is 8080. Operators align them by setting the service port to 9100; the exporter is never changed.
+- Status codes: 200 accepted; 400 body empty, not JSON, or not an object; 413 body too large; 415 non-JSON content type; 422 schema violation; 405 wrong method.
 - Out of scope: serving HTTPS or terminating TLS, request signing, rate limiting, de-duplication, ordering guarantees, and changes to the event exporter or its schema.

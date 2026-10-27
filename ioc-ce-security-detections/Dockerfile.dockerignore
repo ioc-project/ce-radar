@@ -1,0 +1,9 @@
+# Allow-list: nothing enters the build context except what the image needs.
+# Keeps .env, .venv, tests, .git and the other submodules out of the build (FR-021).
+*
+!ioc-ce-security-detections/pyproject.toml
+!ioc-ce-security-detections/uv.lock
+!ioc-ce-security-detections/src
+!ioc-scaling-oxp/event-exporter/internal/otlp/realtime-client-event.schema.json
+**/__pycache__
+**/*.pyc
