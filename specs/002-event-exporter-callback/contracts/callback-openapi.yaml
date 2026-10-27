@@ -1,0 +1,73 @@
+openapi: 3.1.0
+info:
+  title: IoC CE Security Detections - callback
+  version: 0.2.0
+  description: >
+    Documentation only. The service does not serve /docs or /openapi.json.
+    The request body schema is owned by the event exporter and referenced, not copied.
+servers:
+  - url: http://localhost:8080
+paths:
+  /callback:
+    post:
+      summary: Receive a realtime client event from the event exporter
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../../../ioc-scaling-oxp/event-exporter/internal/otlp/realtime-client-event.schema.json
+      responses:
+        "200":
+          description: Event conforms to the schema and was recorded.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: {const: accepted}
+        "400":
+          description: Body is empty, not JSON, or not a JSON object.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Rejection"}
+        "413":
+          description: Body exceeds the configured maximum (default 1 MiB).
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Rejection"}
+        "415":
+          description: Content type is not JSON.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Rejection"}
+        "422":
+          description: JSON does not conform to the event schema.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Rejection"}
+        "405":
+          description: Method other than POST. The Allow header lists POST.
+          headers:
+            Allow:
+              schema: {type: string, const: POST}
+components:
+  schemas:
+    Rejection:
+      type: object
+      required: [status, reason, errors]
+      properties:
+        status: {const: rejected}
+        reason:
+          enum: [unsupported_media_type, payload_too_large, invalid_json, schema_violation]
+        errors:
+          type: array
+          maxItems: 10
+          items:
+            type: object
+            required: [path, keyword, detail]
+            properties:
+              path: {type: string, description: JSON pointer to the failing part}
+              keyword: {type: string, description: Failing schema keyword}
+              detail: {type: string, description: Never contains submitted values}

@@ -1,17 +1,85 @@
-# Outshift Agentic Software Development using Spec-kit
+# IoC Governance — Security Detections (CE)
 
-This is the Outshift engineering repo template, configured for **agentic-era software development**. It provides the foundational structure, institutional memory, and AI tool configurations that enable AI coding agents to operate at high autonomy levels (Level 6+) from day one.
+Workspace for the Cognition Engine (CE) side of IoC governance security detections. It holds the service that receives runtime events from the OXP event exporter and watches the OXP API, plus the OXP and detection-research code it builds on, pulled in as git submodules.
 
-## Quick start
+## Repository layout
 
-### New repo from template
+| Path | What it is |
+|------|------------|
+| [`ioc-ce-security-detections/`](ioc-ce-security-detections/README.md) | The application in this repo: a FastAPI service (Python 3.13, uv). Dockerfile and docker-compose included. |
+| `ioc-scaling-oxp/` | Submodule: OXP (Observability & Explainability Platform). Supplies the event schema this service validates against and the Dockerfile it is modeled on. Read only; not modified here. |
+| `ioc-governance-security-detections-techniques/` | Submodule: research workspace for multi-agent debates, adversarial-participant detection and detector evaluation. |
+| `oxp-sample-apps/` | Submodule: sample multi-agent apps for OXP. |
+| [`specs/`](specs/) | Feature specs (spec, plan, research, contracts, tasks) for each feature. |
+| [`docs/plans/`](docs/plans/) | Living docs: [constitution](docs/plans/CONSTITUTION.md), [architecture](docs/plans/ARCHITECTURE.md), [testing](docs/plans/TESTING.md), [specs conventions](docs/plans/SPECS.md). |
+| `.specify/`, `.claude/`, `.agents/`, `.cursor/` | Spec-kit templates and generated agent skills. |
+| `.github/workflows/` | CI (see below). |
+
+Clone with submodules, or initialise them afterwards:
 
 ```bash
-gh repo create my-new-repo --template cisco-eti/repo-template --private
-cd my-new-repo
+git clone --recurse-submodules <repo-url>
+# or, in an existing clone
+git submodule update --init
 ```
 
-Then open your AI tool (Claude Code, Cursor, Kiro, etc.) and run:
+The container build needs at least `ioc-scaling-oxp` checked out.
+
+## The service
+
+`ioc-ce-security-detections` is a small HTTP service with three endpoints:
+
+| Endpoint | Purpose |
+|----------|---------|
+| `GET /health` | Service liveness plus the latest OXP API check result (`reachable`, `unreachable` or `unknown`). |
+| `GET /metrics` | Prometheus metrics. |
+| `POST /callback` | Receives realtime client events from the OXP event exporter, validated against `realtime-client-event.schema.json`. Invalid bodies get a specific 400, 413, 415 or 422. Events are logged and counted, not stored. |
+
+In the background it calls the OXP API's `/healthz` every 30 seconds by default. It is plain HTTP only, with no TLS and no `/docs`.
+
+### Quick start
+
+Local:
+
+```bash
+cd ioc-ce-security-detections
+cp .env.example .env        # set IOCCE_OXP_API_BASE_URL
+uv sync
+uv run ioc-ce-security-detections
+```
+
+Container (builds from the repository root, so the schema is baked into the image):
+
+```bash
+cd ioc-ce-security-detections
+export IOCCE_OXP_API_BASE_URL=http://host.docker.internal:8000
+docker compose up --build
+```
+
+The event exporter's shipped config posts to `http://localhost:9100/callback`, while the service listens on 8080 by default. Run with `IOCCE_PORT=9100` to receive its events without changing the exporter.
+
+Configuration, status codes and container details are in the [service README](ioc-ce-security-detections/README.md).
+
+### Development
+
+```bash
+cd ioc-ce-security-detections
+uv run pytest --cov=ioc_ce_security_detections
+uv run ruff check . && uv run ruff format --check .
+uv run mypy              # strict
+./scripts/smoke-container.sh   # builds and exercises the container (needs Docker)
+```
+
+## Features
+
+| Spec | Summary |
+|------|---------|
+| [001-oxp-health-monitor](specs/001-oxp-health-monitor/spec.md) | `/health` and `/metrics`, with periodic OXP API checks. Merged. |
+| [002-event-exporter-callback](specs/002-event-exporter-callback/spec.md) | `POST /callback` for exporter events, plus the Dockerfile and docker-compose packaging. In progress on `feat/002-event-exporter-callback`. |
+
+## Working in this repo
+
+Features follow spec-driven development with [spec-kit](https://github.com/github/spec-kit). Run the steps in order from your AI tool (Claude Code, Cursor, and others):
 
 ```text
 /speckit.specify <what you want to build>
@@ -20,227 +88,21 @@ Then open your AI tool (Claude Code, Cursor, Kiro, etc.) and run:
 /speckit.implement
 ```
 
-### Existing repo (brownfield)
+Optional: `/speckit.clarify`, `/speckit.analyze`, `/speckit.checklist`, `/speckit.constitution`. Specs are the source of truth; do not write feature code before the first three steps. See [CLAUDE.md](CLAUDE.md) and [AGENTS.md](AGENTS.md) for agent context.
 
-```bash
-git clone --depth 1 git@github.com:cisco-eti/repo-template.git /tmp/repo-template
-bash /tmp/repo-template/scripts/bash/bootstrap.sh
-```
+Skill files under `.claude/skills/` and `.agents/skills/` are generated. Edit `.specify/templates/commands/` and run `make generate-agent-files`.
 
-### Skills only (no full speckit)
+Conventions: [Conventional Commits](https://www.conventionalcommits.org/) with DCO sign-off, and branches named `<type>/<description>`. No secrets in source.
 
-```bash
-git clone --depth 1 git@github.com:cisco-eti/repo-template.git /tmp/repo-template
-bash /tmp/repo-template/scripts/bash/install-skills.sh
-```
+## CI
 
----
+| Workflow | Purpose |
+|----------|---------|
+| `ioc-ce-security-detections.yml` | Lint, type-check and test the service (coverage floor 80%) on changes under `ioc-ce-security-detections/`. |
+| `generate-agent-files.yml` | Regenerates agent skill files when the spec-kit command templates change. |
+| `sync-template.yml`, `release.yml`, `verify-bootstrap.yml` | Template sync from `cisco-eti/repo-template`, tracked in `.specify/upstream.yml`. |
+| `ci.yaml` | Placeholder; its jobs are disabled. |
 
-## Advanced
+## Ownership
 
-<details>
-<summary>Why spec-kit?</summary>
-
-Our goal is for AI agents to own the full development loop — not just copilot coding agents, but write, test, and deploy code with minimal per-step human guidance. Reaching that requires more than a capable model; it requires the model to carry **institutional context**: what the system is, what principles govern it, what "done" looks like, and how to work within the team's conventions.
-
-Spec-kit solves exactly this. It is a GitHub-native, methodology-level framework built around [Spec-Driven Development (SDD)](https://github.com/github/spec-kit/blob/main/spec-driven.md) — the idea that **specifications are the source of truth and code is their generated expression**. We chose it for three concrete reasons:
-
-**1. It inverts the usual relationship between docs and code.**
-In traditional development, documentation drifts from reality the moment code is written. Spec-kit reverses this: specs live in the repo, are version-controlled alongside code, and are the artifact that agents read before generating anything. When requirements change, you update the spec and regenerate — not the other way around.
-
-**2. It provides agent-agnostic, multi-tool skill distribution out of the box.**
-Outshift engineers use Claude Code, Cursor, Kiro, VS Code Copilot, and others. Spec-kit's packaging script generates the right command format for every tool from a single Markdown source (`.specify/templates/commands/`). One edit propagates to all tools via CI.
-
-**3. It is the community convergence point for structured AI development.**
-Spec-kit is actively maintained by GitHub, has a published [spec-driven methodology](https://github.com/github/spec-kit/blob/main/spec-driven.md), and integrates with the emerging [agentskills.io](https://agentskills.io/specification) standard.
-
-</details>
-
-<details>
-<summary>What's included</summary>
-
-### Spec-Driven Development (spec-kit)
-
-```text
-/speckit.specify <description>   → specs/<###>/spec.md
-/speckit.plan <tech choices>     → specs/<###>/plan.md + research + contracts
-/speckit.tasks                   → specs/<###>/tasks.md
-/speckit.implement               → source code + tests
-```
-
-### Skills for every major AI tool
-
-Skills are authored once in `.specify/templates/commands/` and auto-generated by CI into two locations:
-
-| Directory | Consumer |
-|-----------|----------|
-| **`.claude/skills/`** | Claude Code (each skill = `speckit.<name>/SKILL.md`) |
-| **`.agents/skills/`** | Universal — Cursor, OpenCode, and any agent that reads `.agents/skills/` |
-
-> **Rule**: Never edit generated skill files directly. Edit `.specify/templates/commands/` — the `generate-agent-files.yml` workflow runs `make generate-agent-files` to regenerate both skill directories on every push to `main`.
-
-### Living documentation (`docs/plans/`)
-
-| File | Purpose |
-|------|---------|
-| [docs/plans/CONSTITUTION.md](docs/plans/CONSTITUTION.md) | Governing principles (semver-versioned) |
-| [docs/plans/ARCHITECTURE.md](docs/plans/ARCHITECTURE.md) | Repo layout and architectural decisions |
-| [docs/plans/TESTING.md](docs/plans/TESTING.md) | 7-gate quality framework |
-| [docs/plans/SKILLS.md](docs/plans/SKILLS.md) | Skills inventory and sourcing policy |
-| [docs/plans/SPECS.md](docs/plans/SPECS.md) | Spec/plan conventions and lifecycle |
-| [docs/plans/VERSIONING.md](docs/plans/VERSIONING.md) | How downstream repos track template updates |
-| [docs/plans/CHANGELOG.md](docs/plans/CHANGELOG.md) | Template version history |
-
-### Agent context files
-
-| File | Audience | Purpose |
-|------|----------|---------|
-| `CLAUDE.md` | Claude Code | Speckit workflow table + auto-managed tech stack block |
-| `AGENTS.md` | Codex, Copilot, and other agents | Project overview, workflow table, key rules |
-
-### Grid skills integration
-
-The `/skills` command lets you browse and install skills from the [Outshift Grid](https://grid.outshift.io) catalog directly into your project.
-
-```text
-/skills              # list all available skills
-/skills aws          # search for AWS-related skills
-/skills kubernetes   # search for Kubernetes skills
-```
-
-**API key setup** — set your Grid catalog key in any of these locations (checked in priority order):
-
-```bash
-# Option 1: config file (recommended — machine-wide, never accidentally committed)
-mkdir -p ~/.config/grid
-echo '{"api_key": "your_key_id.secret"}' > ~/.config/grid/config.json
-
-# Option 2: .env file in repo root
-echo "CAIPE_CATALOG_KEY=your_key_id.secret" >> .env
-
-# Option 3: environment variable (useful in CI)
-export CAIPE_CATALOG_KEY=your_key_id.secret
-```
-
-</details>
-
-<details>
-<summary>Post-clone checklist</summary>
-
-After creating your repo from this template:
-
-- [ ] Update `docs/plans/ARCHITECTURE.md` to describe your actual system (not the scaffold)
-- [ ] Update `docs/plans/CONSTITUTION.md` with any project-specific governing principles — then add it to `.specify/upstream.yml` `overrides` so template syncs don't overwrite it
-- [ ] Set `CODEOWNERS` for your team
-- [ ] Enable [Renovate](https://github.com/apps/renovate) at the org level to receive automatic template update PRs
-- [ ] Set your Grid API key (`CAIPE_CATALOG_KEY`) if you plan to use `/skills`
-
-</details>
-
-<details>
-<summary>Template versioning with Renovate</summary>
-
-This template is semantically versioned (`MAJOR.MINOR.PATCH`). Downstream repos stay automatically in sync using **[Renovate](https://docs.renovatebot.com/)** combined with a GitHub Actions workflow that does the actual file sync.
-
-#### How it works end-to-end
-
-```text
-1. A maintainer tags this repo  →  v1.1.0
-        │
-        ▼
-2. release.yml runs
-   └── packages docs/plans/ + .specify/ + agent commands into
-       cisco-eti-repo-template-v1.1.0.zip + manifest.json
-   └── publishes a GitHub Release
-
-        │  (Renovate polls GitHub Releases every few hours)
-        ▼
-
-3. Renovate in your downstream repo detects v1.0.0 → v1.1.0
-   └── opens a PR bumping .specify/upstream.yml version
-   └── PR triggers sync-template.yml
-
-        │
-        ▼
-
-4. sync-template.yml applies changed files and posts a summary comment
-
-        │
-        ▼
-
-5. Engineer reviews and merges the PR
-```
-
-#### Bump types
-
-| Bump | Example change | Action required |
-|------|---------------|----------------|
-| `PATCH` | Typo fix in SKILLS.md | Review and merge |
-| `MINOR` | New `/speckit.analyze` skill added | Review and merge |
-| `MAJOR` | New mandatory constitutional principle | **Human review required** |
-
-#### Opting out of syncing specific files
-
-```yaml
-# .specify/upstream.yml
-overrides:
-  - docs/plans/CONSTITUTION.md   # extended with project-specific principles
-  - docs/plans/ARCHITECTURE.md   # project architecture differs from scaffold
-```
-
-#### On-demand sync
-
-```text
-/speckit.sync-template           # apply latest
-/speckit.sync-template --check   # preview only, no writes
-/speckit.sync-template v1.2.0    # apply a specific version
-```
-
-See [docs/plans/VERSIONING.md](docs/plans/VERSIONING.md) for the full design and override policy.
-
-</details>
-
-<details>
-<summary>Customizing for your project</summary>
-
-1. **Amend the constitution** if your project has additional principles:
-
-   ```text
-   /speckit.constitution
-   ```
-
-   Then add `docs/plans/CONSTITUTION.md` to `.specify/upstream.yml` `overrides`.
-
-2. **Update `docs/plans/ARCHITECTURE.md`** to describe your actual system.
-
-3. **Set `CODEOWNERS`** for your team.
-
-4. **Add or modify skills** — edit `.specify/templates/commands/<skill-name>.md`. CI regenerates all agent command directories on every push to `main`.
-
-</details>
-
-<details>
-<summary>GitHub Actions workflows</summary>
-
-| Workflow | Trigger | Purpose |
-|----------|---------|---------|
-| `generate-agent-files.yml` | Push to `main` touching `.specify/templates/commands/` | Regenerates all agent command dirs from templates |
-| `release.yml` | Push tag `v*.*.*` | Packages and publishes GitHub Release with per-agent ZIPs |
-| `sync-template.yml` | PR bumping `.specify/upstream.yml` | Applies template files to downstream repos |
-| `verify-bootstrap.yml` | Release published | Smoke-tests bootstrap.sh and install-skills.sh against the release ZIP |
-
-</details>
-
-## CODEOWNERS
-
-Please modify [CODEOWNERS](CODEOWNERS) to include your team's GitHub handles and ownership rules.
-
-Refer to the [GitHub Actions platform documentation](https://platform-docs.eticloud.io/services/pipeline-services/ci/github-actions/) for further information on modifying CI workflows.
-
-## References
-
-- [Spec-Driven Development](https://github.com/github/spec-kit/blob/main/spec-driven.md) — the methodology this template implements
-- [agentskills.io](https://agentskills.io/specification) — the skills standard
-- [spec-kit AGENTS.md](https://github.com/github/spec-kit/blob/main/AGENTS.md) — full list of supported AI agents
-- [docs/plans/CONSTITUTION.md](docs/plans/CONSTITUTION.md) — the principles behind this template
-- [A Spec for Specs](https://cisco.sharepoint.com/:w:/r/sites/outshift-Engineering/Shared%20Documents/Explorations-FY26/Agentic%20SW%20Development/A%20Spec%20for%20specs.docx?d=wf290246ad3904f2ea51e66898052cfd2&csf=1&web=1&e=996ehw) — Outshift internal specification standards document
+See [CODEOWNERS](CODEOWNERS).

@@ -37,6 +37,14 @@ class _LatestCollector(Collector):
         yield last
 
 
+REJECTION_REASONS = (
+    "unsupported_media_type",
+    "payload_too_large",
+    "invalid_json",
+    "schema_violation",
+)
+
+
 class Metrics:
     def __init__(self) -> None:
         self.registry = CollectorRegistry()
@@ -46,6 +54,20 @@ class Metrics:
         self._duration = Histogram(
             "oxp_check_duration_seconds", "OXP check duration", registry=self.registry
         )
+        self._events = Counter(
+            "callback_events",
+            "Callback events accepted, by event type",
+            ["type"],
+            registry=self.registry,
+        )
+        self._rejected = Counter(
+            "callback_rejected",
+            "Callback deliveries rejected, by reason",
+            ["reason"],
+            registry=self.registry,
+        )
+        for reason in REJECTION_REASONS:
+            self._rejected.labels(reason=reason)
         self._latest = _LatestCollector()
         self.registry.register(self._latest)
         # Create both outcome series so a scrape before any check shows zeros.
@@ -58,6 +80,12 @@ class Metrics:
         self._latest.up = 1.0 if result.success else 0.0
         if result.success:
             self._latest.last_success = result.checked_at.timestamp()
+
+    def record_event(self, event_type: str) -> None:
+        self._events.labels(type=event_type).inc()
+
+    def record_rejection(self, reason: str) -> None:
+        self._rejected.labels(reason=reason).inc()
 
     def render(self) -> bytes:
         return generate_latest(self.registry)

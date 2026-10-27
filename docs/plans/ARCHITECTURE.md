@@ -154,6 +154,11 @@ Pull Request  ──► Engineer review against spec acceptance criteria
 
 A FastAPI service (`ioc-ce-security-detections/`, spec in `specs/001-oxp-health-monitor/`) that checks the OXP API on an interval and exposes `GET /health` and `GET /metrics`. It was created as `oxp-health-monitor` and renamed because it is intended to grow beyond health monitoring. A single asyncio task sends `GET <OXP API base URL>/healthz` using `httpx`; the latest result and Prometheus metrics are kept in memory and the endpoints only read them. It does not import `oxp.client` or any OXP code, and the `/healthz` it checks is a liveness probe that does not verify the OXP databases. See `ioc-ce-security-detections/README.md` for configuration.
 
+Spec `specs/002-event-exporter-callback/` adds two components:
+
+- **Callback endpoint** (`POST /callback`, `callback.py` and `events.py`): receives realtime client events from the `ioc-scaling-oxp` event exporter. Each body is validated against the exporter's `realtime-client-event.schema.json`, which is read from the submodule and never copied into the source tree. Valid events are acknowledged with 200, logged (type, session id, source service; never the free-form `input`/`output`) and counted in Prometheus. Invalid ones get a 4xx whose error names the failing JSON path and keyword but never echoes submitted values. The body is size-capped and the content type checked. Events are not stored or forwarded.
+- **Container packaging** (`Dockerfile`, `Dockerfile.dockerignore`, `docker-compose.yml`): a multi-stage image modeled on the analytics API's, built from the repository root so the schema file can be baked in at `/app/schema/`. It runs as a non-root user with an HTTP health check. Rebuild the image after updating the submodule. `scripts/smoke-container.sh` checks the container scenarios end to end.
+
 ## Quality Gates
 
 See [TESTING.md](./TESTING.md) for the complete quality gate definitions. At minimum:

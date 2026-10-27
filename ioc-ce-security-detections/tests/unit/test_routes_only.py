@@ -19,3 +19,13 @@ def test_only_health_and_metrics_routes(settings, state):
     app = create_app(settings, state, run_checker=False)
     paths = {getattr(r, "path", None) for r in app.routes}
     assert paths == {"/health", "/metrics"}
+
+
+def test_callback_route_is_added_without_exposing_docs(callback_app):
+    paths = {getattr(r, "path", None) for r in callback_app.routes}
+    assert paths == {"/health", "/metrics", "/callback"}
+
+
+@pytest.mark.parametrize("path", ["/docs", "/redoc", "/openapi.json"])
+def test_docs_stay_disabled_with_callback(client, path):
+    assert client.get(path).status_code == 404

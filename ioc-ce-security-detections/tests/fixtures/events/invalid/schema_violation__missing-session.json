@@ -1,0 +1,21 @@
+{
+  "type": "tool.started",
+  "time": "2026-10-23T12:00:00Z",
+  "source": {
+    "service_name": "demo-agent",
+    "service_version": "1.0.0"
+  },
+  "correlation": {
+    "trace_id": "0af7651916cd43dd8448eb211c80319c",
+    "span_id": "b7ad6b7169203331"
+  },
+  "data": {
+    "tool": {
+      "name": "search",
+      "call_id": "t-1"
+    },
+    "input": {
+      "q": "x"
+    }
+  }
+}

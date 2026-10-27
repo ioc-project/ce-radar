@@ -1,0 +1,25 @@
+{
+  "type": "topology.edge.updated",
+  "time": "2026-10-23T12:00:00Z",
+  "session": {
+    "id": "s-1",
+    "sequence": 1
+  },
+  "source": {
+    "service_name": "demo-agent",
+    "service_version": "1.0.0"
+  },
+  "correlation": {
+    "trace_id": "0af7651916cd43dd8448eb211c80319c",
+    "span_id": "b7ad6b7169203331"
+  },
+  "data": {
+    "edge": {
+      "id": "e-1",
+      "kind": "handoff",
+      "status": "observed",
+      "source_agent": "planner",
+      "target_agent": "coder"
+    }
+  }
+}

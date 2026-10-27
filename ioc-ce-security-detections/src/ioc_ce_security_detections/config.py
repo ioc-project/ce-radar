@@ -8,6 +8,10 @@ from pydantic import Field, ValidationError, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ENV_PREFIX = "IOCCE_"
+RESERVED_PATHS = ("/health", "/metrics")
+DEFAULT_SCHEMA_PATH = (
+    "../ioc-scaling-oxp/event-exporter/internal/otlp/realtime-client-event.schema.json"
+)
 
 
 class Settings(BaseSettings):
@@ -19,6 +23,16 @@ class Settings(BaseSettings):
     check_timeout_seconds: float = Field(default=10, gt=0)
     oxp_api_base_url: str
     oxp_verify_tls: bool = True
+    event_schema_path: str = Field(default=DEFAULT_SCHEMA_PATH, min_length=1)
+    callback_path: str = "/callback"
+    max_body_bytes: int = Field(default=1_048_576, gt=0)
+
+    @field_validator("callback_path")
+    @classmethod
+    def _validate_callback_path(cls, value: str) -> str:
+        if not value.startswith("/") or value.rstrip("/") in RESERVED_PATHS:
+            raise ValueError("must start with '/' and must not use a path reserved by the service")
+        return value
 
     @field_validator("oxp_api_base_url")
     @classmethod
