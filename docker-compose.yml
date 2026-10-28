@@ -1,0 +1,31 @@
+# Full-stack local environment: sample app -> OTel collector -> ClickHouse + event exporter -> CE callback.
+# Service definitions come from their own compose files (not copied here); start with `make stack-up`.
+# Cross-stack hops use host-published ports via host.docker.internal (Docker Desktop on macOS).
+name: ioc-governance-security-detections-ce
+
+include:
+  # OXP platform: claris-api, event-exporter, workers, rabbitmq, redis, neo4j.
+  # The override replaces Neo4j's $HOME bind mounts with named volumes.
+  - path:
+      - ioc-scaling-oxp/docker-compose.yml
+      - deploy/docker-compose.neo4j-volumes.yml
+  # CE service. Port and OXP API address come from .env (IOCCE_PORT, IOCCE_OXP_API_BASE_URL).
+  - ioc-ce-security-detections/docker-compose.yml
+  # Telemetry: OTel collector and ClickHouse, plus named volumes for stored data.
+  - path:
+      - deploy/docker-compose.overlay.yml
+      - deploy/docker-compose.volumes.yml
+
+services:
+  noa-trip-planner:
+    extends:
+      file: oxp-sample-apps/noa-trip-planner/docker-compose.yml
+      service: noa-trip-planner
+    environment:
+      # The collector runs in the deploy/ stack, so it is reached through its published port.
+      OTLP_HTTP_ENDPOINT: http://host.docker.internal:4318
+
+# Network the extended sample-app service refers to.
+networks:
+  app_network:
+    driver: bridge

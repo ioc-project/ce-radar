@@ -36,3 +36,6 @@ vendor
 *.tgz
 
 helloworld.bin
+
+# Local stack settings (credentials); created from .env.example by `make stack-setup`
+.env

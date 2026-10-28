@@ -1,0 +1,13 @@
+# Override applied on top of docker-compose.overlay.yml so that ClickHouse data survives
+# `make stack-down` and is removed by `make stack-clean`. The overlay has no volume of its own,
+# so its data would otherwise be lost on every stop.
+# The Neo4j counterpart is docker-compose.neo4j-volumes.yml (an override only merges into the
+# include entry it is attached to).
+
+services:
+  clickhouse-server:
+    volumes:
+      - clickhouse-data:/var/lib/clickhouse
+
+volumes:
+  clickhouse-data:
