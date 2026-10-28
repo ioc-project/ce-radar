@@ -9,6 +9,7 @@ ENV_KEYS = [
     "IOCCE_CHECK_TIMEOUT_SECONDS",
     "IOCCE_HOST",
     "IOCCE_PORT",
+    "IOCCE_LOG_LEVEL",
 ]
 
 
@@ -27,6 +28,7 @@ def test_defaults(monkeypatch):
     assert s.check_timeout_seconds == 10
     assert s.host == "0.0.0.0"
     assert s.port == 8080
+    assert s.log_level == "info"
 
 
 def test_env_overrides(monkeypatch):
@@ -48,3 +50,24 @@ def test_base_url_has_no_default():
     with pytest.raises(Exception) as exc:
         Settings(_env_file=None)
     assert "oxp_api_base_url" in str(exc.value).lower()
+
+
+@pytest.mark.parametrize("raw", ["debug", "DEBUG", " Warning "])
+def test_log_level_is_normalised(monkeypatch, raw):
+    monkeypatch.setenv("IOCCE_OXP_API_BASE_URL", "http://oxp:8000")
+    monkeypatch.setenv("IOCCE_LOG_LEVEL", raw)
+    assert Settings(_env_file=None).log_level == raw.strip().lower()
+
+
+def test_invalid_log_level_is_rejected_without_echoing_value(monkeypatch):
+    from pydantic import ValidationError
+
+    from ioc_ce_security_detections.config import format_errors
+
+    monkeypatch.setenv("IOCCE_OXP_API_BASE_URL", "http://oxp:8000")
+    monkeypatch.setenv("IOCCE_LOG_LEVEL", "verbose-s3cret")
+    with pytest.raises(ValidationError) as exc:
+        Settings(_env_file=None)
+    (line,) = format_errors(exc.value)
+    assert line.startswith("IOCCE_LOG_LEVEL:")
+    assert "verbose-s3cret" not in line

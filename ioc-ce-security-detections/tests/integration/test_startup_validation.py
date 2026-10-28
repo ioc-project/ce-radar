@@ -10,6 +10,7 @@ ENV = [
     "IOCCE_CHECK_TIMEOUT_SECONDS",
     "IOCCE_HOST",
     "IOCCE_PORT",
+    "IOCCE_LOG_LEVEL",
     "IOCCE_EVENT_SCHEMA_PATH",
     "IOCCE_CALLBACK_PATH",
     "IOCCE_MAX_BODY_BYTES",
@@ -75,7 +76,7 @@ def test_valid_config_is_used_by_server_and_checker(monkeypatch, served):
     monkeypatch.setattr(main, "OxpChecker", SpyChecker)
     main.run()
     ((app, kw),) = served
-    assert kw == {"host": "127.0.0.1", "port": 9123}
+    assert kw == {"host": "127.0.0.1", "port": 9123, "log_level": "info"}
 
     from fastapi.testclient import TestClient
 
@@ -84,3 +85,31 @@ def test_valid_config_is_used_by_server_and_checker(monkeypatch, served):
     (s,) = built
     assert s.oxp_api_base_url == "http://oxp.internal:9000"
     assert s.check_interval_seconds == 12 and s.check_timeout_seconds == 3
+
+
+def test_log_level_setting_reaches_root_logger_and_uvicorn(monkeypatch, served):
+    import logging
+
+    monkeypatch.setenv("IOCCE_OXP_API_BASE_URL", "http://oxp.internal:9000")
+    monkeypatch.setenv("IOCCE_LOG_LEVEL", "WARNING")
+    root = logging.getLogger()
+    saved_level, saved_handlers = root.level, root.handlers[:]
+    root.handlers.clear()  # basicConfig is a no-op when handlers exist (pytest adds some)
+    try:
+        main.run()
+        assert root.level == logging.WARNING
+    finally:
+        root.handlers[:] = saved_handlers
+        root.setLevel(saved_level)
+    ((_, kw),) = served
+    assert kw["log_level"] == "warning"
+
+
+def test_invalid_log_level_exits_2(monkeypatch, capsys, served):
+    monkeypatch.setenv("IOCCE_OXP_API_BASE_URL", "http://oxp.internal:9000")
+    monkeypatch.setenv("IOCCE_LOG_LEVEL", "loud")
+    with pytest.raises(SystemExit) as exc:
+        main.run()
+    assert exc.value.code == 2
+    assert "IOCCE_LOG_LEVEL" in capsys.readouterr().err
+    assert served == []

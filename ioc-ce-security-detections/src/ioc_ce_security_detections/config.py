@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from typing import Literal
 from urllib.parse import urlsplit
 
 from pydantic import Field, ValidationError, field_validator
@@ -26,6 +27,12 @@ class Settings(BaseSettings):
     event_schema_path: str = Field(default=DEFAULT_SCHEMA_PATH, min_length=1)
     callback_path: str = "/callback"
     max_body_bytes: int = Field(default=1_048_576, gt=0)
+    log_level: Literal["debug", "info", "warning", "error", "critical"] = "info"
+
+    @field_validator("log_level", mode="before")
+    @classmethod
+    def _normalise_log_level(cls, value: object) -> object:
+        return value.strip().lower() if isinstance(value, str) else value
 
     @field_validator("callback_path")
     @classmethod

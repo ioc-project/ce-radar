@@ -14,6 +14,7 @@ services:
       IOCCE_PORT: ${IOCCE_PORT:-8080}
       IOCCE_CALLBACK_PATH: ${IOCCE_CALLBACK_PATH:-/callback}
       IOCCE_MAX_BODY_BYTES: ${IOCCE_MAX_BODY_BYTES:-1048576}
+      IOCCE_LOG_LEVEL: ${IOCCE_LOG_LEVEL:-info}
     ports:
       - "${IOCCE_PORT:-8080}:${IOCCE_PORT:-8080}"
     extra_hosts:

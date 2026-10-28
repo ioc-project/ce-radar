@@ -88,9 +88,6 @@ def log_startup(settings: Settings) -> None:
 
 
 def run() -> None:
-    logging.basicConfig(
-        level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
-    )
     try:
         settings = Settings()  # type: ignore[call-arg]
     except ValidationError as exc:
@@ -98,6 +95,10 @@ def run() -> None:
         for line in format_errors(exc):
             print(f"  {line}", file=sys.stderr)
         raise SystemExit(2) from None
+    logging.basicConfig(
+        level=settings.log_level.upper(),
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+    )
     try:
         validator = EventValidator.load(settings.event_schema_path)
     except SchemaLoadError as exc:
@@ -105,4 +106,9 @@ def run() -> None:
         print(f"  {exc}", file=sys.stderr)
         raise SystemExit(2) from None
     log_startup(settings)
-    uvicorn.run(create_app(settings, validator=validator), host=settings.host, port=settings.port)
+    uvicorn.run(
+        create_app(settings, validator=validator),
+        host=settings.host,
+        port=settings.port,
+        log_level=settings.log_level,
+    )
