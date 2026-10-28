@@ -75,7 +75,7 @@ cleanup_fixture() { [ -n "$FIXTURE" ] && rm -rf "$FIXTURE"; FIXTURE=""; }
 CREATED_ENVS=""
 ensure_submodule_envs() {
   local f
-  for f in ioc-scaling-oxp/.env oxp-sample-apps/noa-trip-planner/.env; do
+  for f in ioc-scaling-oxp/.env oxp-sample-apps/noa-trip-planner-a2a/.env; do
     if [ ! -e "$ROOT/$f" ]; then
       : >"$ROOT/$f"
       CREATED_ENVS="$CREATED_ENVS $ROOT/$f"
@@ -114,8 +114,10 @@ for s in svcs.values():
         ports.append(str(p.get("published")))
 print("ports_unique=" + str(len(ports) == len(set(ports))))
 print("ports=" + ",".join(sorted(ports, key=int)))
-app = svcs.get("noa-trip-planner", {})
+app = svcs.get("trip-planner", {})
 print("app_otlp=" + str(app.get("environment", {}).get("OTLP_HTTP_ENDPOINT")))
+print("armcap=" + ",".join(str(svcs.get(n, {}).get("environment", {}).get("OPENSSL_armcap")) for n in ("trip-planner", "mcp-server")))
+print("app_depends=" + ",".join(sorted(app.get("depends_on", {}))))
 exp = svcs.get("event-exporter", {})
 mounts = [(v.get("source"), v.get("target")) for v in exp.get("volumes", [])]
 print("exporter_rules=" + str((os.environ["ROOT"] + "/deploy/event-exporter-rules.yaml", "/config.yaml") in mounts))
@@ -149,13 +151,16 @@ test_11_config_wiring() {
   local services
   services="$(fact services)"
   local s
-  for s in noa-trip-planner otel-collector clickhouse-server claris-api event-exporter \
+  for s in trip-planner slim mcp-server otel-collector clickhouse-server claris-api event-exporter \
     rabbitmq neo4j redis ioc-ce-security-detections; do
     assert_contains "service present: $s" ",$services," ",$s,"
   done
   assert_eq "each host port has one publisher" "True" "$(fact ports_unique)"
   assert_eq "sample app sends OTLP to the collector via the host" \
     "http://host.docker.internal:4318" "$(fact app_otlp)"
+  assert_eq "sample app waits for SLIM and the MCP server" "mcp-server,slim" "$(fact app_depends)"
+  assert_eq "a2a services get the arm64 OpenSSL workaround" "0,0" "$(fact armcap)"
+  assert_not_contains "old single-service sample app is gone" ",$services," ",noa-trip-planner,"
   assert_eq "exporter mounts the absolute rules path on /config.yaml" "True" "$(fact exporter_rules)"
   assert_eq "CE listens on 9100" "9100" "$(fact ce_port)"
   assert_eq "CE checks the OXP API on the published port" \
@@ -189,7 +194,7 @@ test_12_rules_contract() {
 
 # --- stack.sh tests: a fixture with a stubbed `docker` on PATH ---
 
-ALL_SERVICES="claris-api event-exporter otel-collector clickhouse-server noa-trip-planner ioc-ce-security-detections rabbitmq neo4j redis"
+ALL_SERVICES="claris-api event-exporter otel-collector clickhouse-server trip-planner slim mcp-server ioc-ce-security-detections rabbitmq neo4j redis"
 
 # Records every call in $FIXTURE/docker.log; behaviour is steered by STUB_* variables.
 write_docker_stub() {
@@ -215,11 +220,11 @@ new_stack_fixture() {
   cp "$ROOT/scripts/bash/stack.sh" "$FIXTURE/scripts/bash/stack.sh" 2>/dev/null
   cp "$ROOT/.env.example" "$FIXTURE/.env.example"
   cp "$ROOT/.env.example" "$FIXTURE/.env"
-  mkdir -p "$FIXTURE/ioc-scaling-oxp" "$FIXTURE/oxp-sample-apps/noa-trip-planner" "$FIXTURE/ioc-ce-security-detections"
+  mkdir -p "$FIXTURE/ioc-scaling-oxp" "$FIXTURE/oxp-sample-apps/noa-trip-planner-a2a" "$FIXTURE/ioc-ce-security-detections"
   : >"$FIXTURE/ioc-scaling-oxp/docker-compose.yml"
-  : >"$FIXTURE/oxp-sample-apps/noa-trip-planner/docker-compose.yml"
+  : >"$FIXTURE/oxp-sample-apps/noa-trip-planner-a2a/docker-compose.yml"
   printf 'OPENAI_API_KEY=test-key\nAI_GATEWAY_API_KEY=test-key\nAI_GATEWAY_BASE_URL=https://gateway.example.test/v1\n' >"$FIXTURE/ioc-scaling-oxp/.env"
-  printf 'AI_GATEWAY_API_KEY=test-key\nAI_GATEWAY_BASE_URL=https://gateway.example.test/v1\n' >"$FIXTURE/oxp-sample-apps/noa-trip-planner/.env"
+  printf 'AI_GATEWAY_API_KEY=test-key\nAI_GATEWAY_BASE_URL=https://gateway.example.test/v1\n' >"$FIXTURE/oxp-sample-apps/noa-trip-planner-a2a/.env"
   write_docker_stub
   : >"$FIXTURE/docker.log"
 }
@@ -319,7 +324,7 @@ test_25_up_service_not_ready() {
 
 test_26_up_missing_service_after_submodule_update() {
   new_stack_fixture
-  run_stack up "STACK_PORTS=59999:x" "STUB_SERVICES=claris-api otel-collector clickhouse-server noa-trip-planner ioc-ce-security-detections"
+  run_stack up "STACK_PORTS=59999:x" "STUB_SERVICES=claris-api otel-collector clickhouse-server trip-planner slim mcp-server ioc-ce-security-detections"
   assert_nonzero "missing service fails" "$RC"
   assert_contains "names the missing service" "$OUT" "event-exporter"
   assert_contains "says a submodule update removed it" "$OUT" "submodule"
@@ -360,12 +365,12 @@ test_29_up_warns_on_low_docker_memory() {
 # Fresh clone: templates present, no settings files yet.
 new_setup_fixture() {
   new_stack_fixture
-  rm -f "$FIXTURE/.env" "$FIXTURE/ioc-scaling-oxp/.env" "$FIXTURE/oxp-sample-apps/noa-trip-planner/.env"
+  rm -f "$FIXTURE/.env" "$FIXTURE/ioc-scaling-oxp/.env" "$FIXTURE/oxp-sample-apps/noa-trip-planner-a2a/.env"
   cp "$ROOT/ioc-scaling-oxp/.env.template" "$FIXTURE/ioc-scaling-oxp/.env.template"
-  cp "$ROOT/oxp-sample-apps/noa-trip-planner/.env.example" "$FIXTURE/oxp-sample-apps/noa-trip-planner/.env.example"
+  cp "$ROOT/oxp-sample-apps/noa-trip-planner-a2a/.env.example" "$FIXTURE/oxp-sample-apps/noa-trip-planner-a2a/.env.example"
 }
 
-SETTINGS_FILES=".env ioc-scaling-oxp/.env oxp-sample-apps/noa-trip-planner/.env"
+SETTINGS_FILES=".env ioc-scaling-oxp/.env oxp-sample-apps/noa-trip-planner-a2a/.env"
 
 settings_sums() {
   local f
@@ -386,7 +391,7 @@ test_30_setup_creates_files() {
   assert_contains "lists OXP key to fill in" "$OUT" "ioc-scaling-oxp/.env: OPENAI_API_KEY"
   assert_contains "lists OXP gateway key" "$OUT" "ioc-scaling-oxp/.env: AI_GATEWAY_API_KEY"
   assert_contains "lists OXP gateway URL" "$OUT" "ioc-scaling-oxp/.env: AI_GATEWAY_BASE_URL"
-  assert_contains "lists sample app key" "$OUT" "oxp-sample-apps/noa-trip-planner/.env: AI_GATEWAY_API_KEY"
+  assert_contains "lists sample app key" "$OUT" "oxp-sample-apps/noa-trip-planner-a2a/.env: AI_GATEWAY_API_KEY"
   assert_not_contains "no docker call in setup" "$(docker_calls)" "compose"
   cleanup_fixture
 }
@@ -434,13 +439,13 @@ test_33_up_needs_settings_files() {
 test_34_up_blank_credentials() {
   new_stack_fixture
   printf 'OPENAI_API_KEY=\nAI_GATEWAY_API_KEY=real\nAI_GATEWAY_BASE_URL=\n' >"$FIXTURE/ioc-scaling-oxp/.env"
-  printf 'AI_GATEWAY_BASE_URL=https://your-ai-gateway-url.com/v1\nAI_GATEWAY_API_KEY=your-api-key-here\n' >"$FIXTURE/oxp-sample-apps/noa-trip-planner/.env"
+  printf 'AI_GATEWAY_BASE_URL=https://your-ai-gateway-url.com/v1\nAI_GATEWAY_API_KEY=your-api-key-here\n' >"$FIXTURE/oxp-sample-apps/noa-trip-planner-a2a/.env"
   run_stack up
   assert_nonzero "up fails on blank or placeholder credentials" "$RC"
   assert_contains "blank OXP key" "$OUT" "ioc-scaling-oxp/.env: OPENAI_API_KEY"
   assert_contains "blank OXP gateway URL" "$OUT" "ioc-scaling-oxp/.env: AI_GATEWAY_BASE_URL"
-  assert_contains "placeholder sample app key" "$OUT" "oxp-sample-apps/noa-trip-planner/.env: AI_GATEWAY_API_KEY"
-  assert_contains "placeholder sample app URL" "$OUT" "oxp-sample-apps/noa-trip-planner/.env: AI_GATEWAY_BASE_URL"
+  assert_contains "placeholder sample app key" "$OUT" "oxp-sample-apps/noa-trip-planner-a2a/.env: AI_GATEWAY_API_KEY"
+  assert_contains "placeholder sample app URL" "$OUT" "oxp-sample-apps/noa-trip-planner-a2a/.env: AI_GATEWAY_BASE_URL"
   assert_not_contains "a filled key is not reported" "$OUT" "ioc-scaling-oxp/.env: AI_GATEWAY_API_KEY"
   assert_not_contains "values are never printed" "$OUT" "your-api-key-here"
   assert_eq "no docker call before credentials are checked" "" "$(docker_calls)"
@@ -458,6 +463,71 @@ test_40_clean_removes_volumes_only_through_docker() {
   body="$(awk '/^cmd_clean\(\)/,/^}/' "$ROOT/scripts/bash/stack.sh")"
   assert_eq "cmd_clean exists" "yes" "${body:+yes}"
   assert_not_contains "cmd_clean never calls rm" "$body" "rm "
+  cleanup_fixture
+}
+
+# --- experiment (make stack-experiment) ---
+
+# Fixture plus the HTTP runner marker and stubbed `uv` and `curl` (recorded in $FIXTURE/tool.log).
+new_experiment_fixture() {
+  new_stack_fixture
+  mkdir -p "$FIXTURE/oxp-sample-apps/noa-trip-planner/experiments"
+  : >"$FIXTURE/oxp-sample-apps/noa-trip-planner/experiments/run_experiment_http.py"
+  printf '#!/usr/bin/env bash\necho "uv $*" >>"$FIXTURE_LOG"\n' >"$FIXTURE/bin/uv"
+  printf '#!/usr/bin/env bash\necho "curl $*" >>"$FIXTURE_LOG"\n[ -z "${STUB_APP_DOWN:-}" ]\n' >"$FIXTURE/bin/curl"
+  chmod +x "$FIXTURE/bin/uv" "$FIXTURE/bin/curl"
+  : >"$FIXTURE/tool.log"
+}
+
+run_experiment() { # [VAR=value ...]
+  run_stack experiment "FIXTURE_LOG=$FIXTURE/tool.log" "$@"
+}
+
+test_50_experiment_runs_runner_against_app() {
+  new_experiment_fixture
+  run_experiment
+  assert_eq "experiment succeeds" "0" "$RC"
+  assert_contains "checks the app is ready" "$(cat "$FIXTURE/tool.log")" "http://localhost:8000/ready"
+  assert_contains "runs the runner module" "$(cat "$FIXTURE/tool.log")" "-m experiments.run_experiment_http"
+  assert_contains "uses the experiments group without rewriting the lock" "$(cat "$FIXTURE/tool.log")" "uv run --frozen --group experiments"
+  assert_contains "targets the app URL" "$(cat "$FIXTURE/tool.log")" "--base-url http://localhost:8000"
+  assert_contains "defaults to one coalition" "$(cat "$FIXTURE/tool.log")" "--coalition all_agents"
+  assert_contains "points at the CE check" "$OUT" "callback_events_total"
+  assert_eq "no docker call" "" "$(docker_calls)"
+  cleanup_fixture
+}
+
+test_51_experiment_options() {
+  new_experiment_fixture
+  run_experiment APP_URL=http://app.test:9 EXPERIMENT_COALITION=all "EXPERIMENT_ARGS=--retries 2 --timeout 30"
+  assert_eq "experiment with options succeeds" "0" "$RC"
+  assert_contains "honours APP_URL" "$(cat "$FIXTURE/tool.log")" "--base-url http://app.test:9"
+  assert_not_contains "all means no coalition filter" "$(cat "$FIXTURE/tool.log")" "--coalition"
+  assert_contains "passes extra args" "$(cat "$FIXTURE/tool.log")" "--retries 2 --timeout 30"
+  cleanup_fixture
+}
+
+test_52_experiment_fails_fast() {
+  new_experiment_fixture
+  rm -f "$FIXTURE/oxp-sample-apps/noa-trip-planner/experiments/run_experiment_http.py"
+  run_experiment
+  assert_nonzero "missing runner fails" "$RC"
+  assert_contains "names the runner" "$OUT" "experiments/run_experiment_http.py"
+  cleanup_fixture
+
+  new_experiment_fixture
+  rm -f "$FIXTURE/bin/uv"
+  run_experiment "PATH=$FIXTURE/bin:/usr/bin:/bin"
+  assert_nonzero "missing uv fails" "$RC"
+  assert_contains "names uv" "$OUT" "uv is required"
+  cleanup_fixture
+
+  new_experiment_fixture
+  run_experiment STUB_APP_DOWN=1
+  assert_nonzero "unreachable app fails" "$RC"
+  assert_contains "names the app URL" "$OUT" "http://localhost:8000"
+  assert_contains "points at stack-up" "$OUT" "make stack-up"
+  assert_not_contains "runner never started" "$(cat "$FIXTURE/tool.log")" "uv run"
   cleanup_fixture
 }
 

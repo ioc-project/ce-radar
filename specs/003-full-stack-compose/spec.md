@@ -122,7 +122,7 @@ A developer wants to throw away stored telemetry and database contents between e
 ## Assumptions
 
 - The developer runs Docker Desktop on macOS, the same setup the existing `deploy/` files and the OXP compose already assume. Linux support is out of scope unless host-name resolution works without extra work.
-- The sample app is `noa-trip-planner` only; the larger `noa` sample is out of scope.
+- The sample app is `noa-trip-planner-a2a` (`trip-planner`, `slim`, `mcp-server`; originally `noa-trip-planner`); the larger `noa` sample is out of scope. The experiment CLI still comes from `noa-trip-planner/experiments`.
 - The OXP container images come from a private registry, so the developer signs in once beforehand. Documented, not automated.
 - Model gateway credentials are the developer's own and are supplied through the local settings file.
 - Existing `deploy/` files are the developer's telemetry design and are used as written, apart from removing the obsolete version line, which only causes a warning.

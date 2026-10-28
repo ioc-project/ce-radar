@@ -15,17 +15,8 @@ include:
   - path:
       - deploy/docker-compose.overlay.yml
       - deploy/docker-compose.volumes.yml
-
-services:
-  noa-trip-planner:
-    extends:
-      file: oxp-sample-apps/noa-trip-planner/docker-compose.yml
-      service: noa-trip-planner
-    environment:
-      # The collector runs in the deploy/ stack, so it is reached through its published port.
-      OTLP_HTTP_ENDPOINT: http://host.docker.internal:4318
-
-# Network the extended sample-app service refers to.
-networks:
-  app_network:
-    driver: bridge
+  # Sample app (A2A variant): trip-planner, slim, mcp-server. The override points its tracing
+  # at the collector above and sets the arm64 OpenSSL workaround.
+  - path:
+      - oxp-sample-apps/noa-trip-planner-a2a/docker-compose.yml
+      - deploy/docker-compose.a2a-overrides.yml
