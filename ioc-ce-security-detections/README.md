@@ -34,6 +34,7 @@ All settings are environment variables (or `.env`). Invalid configuration exits 
 | `IOCCE_CHECK_TIMEOUT_SECONDS` | `10` | Total deadline per check; must be > 0. A value above the interval logs a warning. |
 | `IOCCE_HOST` | `0.0.0.0` | Listen address |
 | `IOCCE_PORT` | `8080` | Listen port, 1-65535 |
+| `IOCCE_LOG_LEVEL` | `info` | `debug`, `info`, `warning`, `error` or `critical` (case-insensitive). Applies to the service and uvicorn logs. An invalid value exits with code 2. |
 | `IOCCE_EVENT_SCHEMA_PATH` | `../ioc-scaling-oxp/event-exporter/internal/otlp/realtime-client-event.schema.json` | Event schema file. The service exits with code 2 if it cannot be loaded. The container sets it to `/app/schema/...`. |
 | `IOCCE_CALLBACK_PATH` | `/callback` | Must start with `/` and not be `/health` or `/metrics` |
 | `IOCCE_MAX_BODY_BYTES` | `1048576` | Largest accepted callback body; must be > 0 |

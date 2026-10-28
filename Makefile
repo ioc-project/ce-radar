@@ -1,4 +1,4 @@
-.PHONY: generate-agent-files test-scripts help
+.PHONY: generate-agent-files test-scripts help stack-setup stack-up stack-down stack-clean test-stack
 
 TEMPLATE_DIR := .specify/templates/commands
 
@@ -51,3 +51,18 @@ test-scripts: ## Run bootstrap script smoke tests
 	@bash scripts/bash/update-agent-context.sh invalid 2>/dev/null | grep -q '"error"' && echo "  PASS: unknown agent type"
 	@echo ""
 	@echo "All smoke tests complete."
+
+stack-setup: ## Create missing local settings files and list values to fill in
+	@scripts/bash/stack.sh setup
+
+stack-up: ## Start the full stack and wait until ready
+	@scripts/bash/stack.sh up
+
+stack-down: ## Stop the full stack and keep stored data
+	@scripts/bash/stack.sh down
+
+stack-clean: ## Stop the full stack and delete stored data
+	@scripts/bash/stack.sh clean
+
+test-stack: ## Run the full-stack environment smoke tests
+	@scripts/bash/test-stack.sh

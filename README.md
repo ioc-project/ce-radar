@@ -10,6 +10,7 @@ Workspace for the Cognition Engine (CE) side of IoC governance security detectio
 | `ioc-scaling-oxp/` | Submodule: OXP (Observability & Explainability Platform). Supplies the event schema this service validates against and the Dockerfile it is modeled on. Read only; not modified here. |
 | `ioc-governance-security-detections-techniques/` | Submodule: research workspace for multi-agent debates, adversarial-participant detection and detector evaluation. |
 | `oxp-sample-apps/` | Submodule: sample multi-agent apps for OXP. |
+| `docker-compose.yml`, `deploy/`, `.env.example`, `scripts/bash/stack.sh` | The [full-stack local environment](#full-stack-local-environment): root compose file, collector and ClickHouse definitions, exporter rules, and the script behind `make stack-*`. |
 | [`specs/`](specs/) | Feature specs (spec, plan, research, contracts, tasks) for each feature. |
 | [`docs/plans/`](docs/plans/) | Living docs: [constitution](docs/plans/CONSTITUTION.md), [architecture](docs/plans/ARCHITECTURE.md), [testing](docs/plans/TESTING.md), [specs conventions](docs/plans/SPECS.md). |
 | `.specify/`, `.claude/`, `.agents/`, `.cursor/` | Spec-kit templates and generated agent skills. |
@@ -70,12 +71,65 @@ uv run mypy              # strict
 ./scripts/smoke-container.sh   # builds and exercises the container (needs Docker)
 ```
 
+## Full-stack local environment
+
+One command starts the whole pipeline on your machine: the `noa-trip-planner` sample app, the OXP platform (API, workers, RabbitMQ, Redis, Neo4j), the OTel collector and ClickHouse from `deploy/`, the OXP event exporter, and the CE service. Events flow sample app → collector → event exporter → `POST /callback` on the CE. Service definitions come from their own compose files (see [the architecture notes](docs/plans/ARCHITECTURE.md)); the submodules are not modified.
+
+**Prerequisites**
+
+- Docker Desktop (or Colima) on macOS with Docker Compose 2.24 or newer. Linux is not supported: the stack reaches other containers through `host.docker.internal`.
+- **About 8 GiB of memory for Docker** (Docker Desktop > Settings > Resources; with Colima, `colima stop && colima start --cpu 4 --memory 8`, because its default VM is 2 GiB). On a 2 GiB VM, ClickHouse and RabbitMQ were OOM-killed shortly after a start that reported success. `make stack-up` prints a warning below 8 GiB; the threshold is a recommendation, not a measured minimum.
+- Signed in to the OXP image registry once: `docker login ghcr.io`.
+- A model gateway key and base URL.
+
+**Steps**
+
+```bash
+git clone --recurse-submodules <repo-url> && cd ioc-governance-security-detections-ce   # 1
+make stack-setup                                                                        # 2 creates the settings files, lists what is blank
+$EDITOR ioc-scaling-oxp/.env oxp-sample-apps/noa-trip-planner/.env                      # 3 gateway key and URL (the same gateway in both)
+make stack-up                                                                           # 4 waits until services are ready
+curl -s localhost:9100/health                                                           # 5 CE health; "oxp": "reachable" once the OXP API is up
+```
+
+`make stack-up` checks submodules, settings, Compose version and free ports first and names whatever is missing. A first start downloads images and builds three; later starts take under a minute.
+
+| Target | What it does |
+|--------|--------------|
+| `make stack-setup` | Creates `.env`, `ioc-scaling-oxp/.env` and `oxp-sample-apps/noa-trip-planner/.env` from their templates if absent, never overwrites, never writes credentials. |
+| `make stack-up` | Starts everything and waits until ready; prints the endpoints. |
+| `make stack-down` | Removes containers and networks; **keeps** stored data (ClickHouse, Neo4j named volumes). |
+| `make stack-clean` | Same as `stack-down`, and **deletes** the stored data. |
+| `make test-stack` | Runs the smoke tests for the scripts and the compose wiring (no Docker containers needed). |
+
+**Endpoints**: CE health `http://localhost:9100/health` and metrics `/metrics`; OXP API `http://localhost:8081`; sample app `http://localhost:8000`; RabbitMQ console `http://localhost:15672`; Neo4j browser `http://localhost:7474`; ClickHouse HTTP `http://localhost:8123`.
+
+**Check that events reach the CE**
+
+```bash
+scripts/bash/verify-events.sh          # asks the sample app one question, waits for the CE counter to rise
+# by hand:
+curl -s localhost:9100/metrics | grep '^callback_events_total'
+curl -s -X POST localhost:8000/ask -H 'Content-Type: application/json' \
+  -d '{"question": "Plan a 2-day trip to Lisbon", "thread_id": "demo"}'
+curl -s localhost:9100/metrics | grep '^callback_events_total'      # counts per event type rise within seconds
+```
+
+**Troubleshooting**
+
+- *CE stopped or unreachable*: everything else keeps running. The exporter logs `callback to http://host.docker.internal:9100/callback failed: ... connection refused` (`docker compose logs event-exporter`) for each missed delivery.
+- *Wrong or missing gateway credentials*: the platform, collector and CE still start. The sample app answers `POST /ask` with HTTP 200 and an empty `final_answer`, and logs `APIConnectionError: Connection error.` (`docker compose logs noa-trip-planner`). Fix the key and URL in the two `.env` files and run `make stack-up` again.
+- *Image pull denied*: run `docker login ghcr.io`.
+- *`claris-api` unreachable for a minute or two after start*: it waits for Neo4j; the CE health check turns `reachable` on its next 30 s cycle.
+- Containers disappearing after a start: check Docker's memory limit (see prerequisites).
+
 ## Features
 
 | Spec | Summary |
 |------|---------|
 | [001-oxp-health-monitor](specs/001-oxp-health-monitor/spec.md) | `/health` and `/metrics`, with periodic OXP API checks. Merged. |
 | [002-event-exporter-callback](specs/002-event-exporter-callback/spec.md) | `POST /callback` for exporter events, plus the Dockerfile and docker-compose packaging. In progress on `feat/002-event-exporter-callback`. |
+| [003-full-stack-compose](specs/003-full-stack-compose/spec.md) | Root compose file and `make stack-*` targets that start the sample app, OXP, collector, ClickHouse and the CE together. In progress on `feat/003-full-stack-compose`. |
 
 ## Working in this repo
 

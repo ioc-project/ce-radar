@@ -40,6 +40,7 @@ Error body: `{"status":"rejected","reason":"<reason>","errors":[{"path":"/data/t
 | `IOCCE_EVENT_SCHEMA_PATH` | `../ioc-scaling-oxp/event-exporter/internal/otlp/realtime-client-event.schema.json` | File must load and be a valid 2020-12 schema, else exit 2 |
 | `IOCCE_CALLBACK_PATH` | `/callback` | Must start with `/`, must not collide with `/health` or `/metrics` |
 | `IOCCE_MAX_BODY_BYTES` | `1048576` | Integer > 0 |
+| `IOCCE_LOG_LEVEL` | `info` | One of `debug`, `info`, `warning`, `error`, `critical` (case-insensitive) |
 
 ## Metrics added
 

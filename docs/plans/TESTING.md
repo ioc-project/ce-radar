@@ -67,6 +67,17 @@ From `specs/<###>/quickstart.md`:
 - [ ] All key validation scenarios pass manually or via automated E2E tests
 - [ ] Performance goals stated in `plan.md` are met (benchmarks run if applicable)
 
+## Infrastructure and Shell Features
+
+Features that add compose files, Makefile targets and shell scripts but no Python, Go or TypeScript (for example `specs/003-full-stack-compose/`) apply the gates as follows:
+
+| Gate | Applied as |
+|------|-----------|
+| 2–4 (unit, integration, contract) | `scripts/bash/test-stack.sh` (`make test-stack`): `docker compose config` assertions on the merged stack, rules-file contract checks, and `stack.sh` behaviour against a stubbed `docker` on `PATH` |
+| 5 (lint) | `shellcheck` on every script under `scripts/bash/`, and `docker compose config -q` |
+| 6 (security) | the repository's Legit secret scan on the PR, plus `gitleaks detect` locally when installed; local `.env` files stay git-ignored |
+| 7 (quickstart) | the live scenarios in the feature's `quickstart.md`, run against real Docker |
+
 ## Test Organization
 
 ```text

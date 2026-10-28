@@ -1,0 +1,18 @@
+# Override applied on top of ioc-scaling-oxp/docker-compose.yml. That file bind-mounts
+# $HOME/neo4j/... (outside the repository), which `make stack-clean` must not delete.
+# Volumes merge by container path, so the named volumes below replace those bind mounts and
+# are removed by `docker compose down --volumes`.
+
+services:
+  neo4j:
+    volumes:
+      - neo4j-data:/data
+      - neo4j-logs:/logs
+      - neo4j-config:/config
+      - neo4j-plugins:/plugins
+
+volumes:
+  neo4j-data:
+  neo4j-logs:
+  neo4j-config:
+  neo4j-plugins:

@@ -159,6 +159,25 @@ Spec `specs/002-event-exporter-callback/` adds two components:
 - **Callback endpoint** (`POST /callback`, `callback.py` and `events.py`): receives realtime client events from the `ioc-scaling-oxp` event exporter. Each body is validated against the exporter's `realtime-client-event.schema.json`, which is read from the submodule and never copied into the source tree. Valid events are acknowledged with 200, logged (type, session id, source service; never the free-form `input`/`output`) and counted in Prometheus. Invalid ones get a 4xx whose error names the failing JSON path and keyword but never echoes submitted values. The body is size-capped and the content type checked. Events are not stored or forwarded.
 - **Container packaging** (`Dockerfile`, `Dockerfile.dockerignore`, `docker-compose.yml`): a multi-stage image modeled on the analytics API's, built from the repository root so the schema file can be baked in at `/app/schema/`. It runs as a non-root user with an HTTP health check. Rebuild the image after updating the submodule. `scripts/smoke-container.sh` checks the container scenarios end to end.
 
+### Full-stack local environment
+
+Spec `specs/003-full-stack-compose/` adds a root `docker-compose.yml` and `make stack-setup | stack-up | stack-down | stack-clean` (backed by `scripts/bash/stack.sh`) that start the whole pipeline on Docker Desktop for macOS. Service definitions are composed from their owners, not copied: the OXP platform and the CE service by Compose `include`, `deploy/` (OTel collector and ClickHouse) by `include` with a volume override, and the `noa-trip-planner` sample app by `extends`. Submodule tracked files are never edited.
+
+```text
+noa-trip-planner :8000
+      │ OTLP/HTTP  host.docker.internal:4318
+      ▼
+otel-collector :4317/:4318 ──► clickhouse-server :8123/:9000   (database "default")
+      │ OTLP/gRPC  host.docker.internal:4417
+      ▼
+event-exporter :4417 ──► clickhouse-server (normalized_events)
+      │ POST host.docker.internal:9100/callback   (rules: deploy/event-exporter-rules.yaml)
+      ▼
+ioc-ce-security-detections :9100 ──► GET host.docker.internal:8081/healthz (claris-api)
+```
+
+Hops between stacks use host-published ports through `host.docker.internal`, the convention `deploy/` and the OXP compose already follow, so no shared network is needed. The consequence is that Linux is unsupported. The exporter's rules file lives in `deploy/` and is selected through `EVENT_EXPORTER_CONFIG_FILE`, which `stack.sh` exports as an absolute path (a relative path would resolve against the submodule). ClickHouse and Neo4j data live in named volumes: `stack-down` keeps them and `stack-clean` removes them.
+
 ## Quality Gates
 
 See [TESTING.md](./TESTING.md) for the complete quality gate definitions. At minimum:
