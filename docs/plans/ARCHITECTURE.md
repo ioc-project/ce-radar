@@ -161,10 +161,10 @@ Spec `specs/002-event-exporter-callback/` adds two components:
 
 ### Full-stack local environment
 
-Spec `specs/003-full-stack-compose/` adds a root `docker-compose.yml` and `make stack-setup | stack-up | stack-down | stack-clean` (backed by `scripts/bash/stack.sh`) that start the whole pipeline on Docker Desktop for macOS. Service definitions are composed from their owners, not copied: the OXP platform and the CE service by Compose `include`, `deploy/` (OTel collector and ClickHouse) by `include` with a volume override, and the `noa-trip-planner` sample app by `extends`. Submodule tracked files are never edited.
+Spec `specs/003-full-stack-compose/` adds a root `docker-compose.yml` and `make stack-setup | stack-up | stack-down | stack-clean | stack-experiment` (backed by `scripts/bash/stack.sh`) that start the whole pipeline on Docker Desktop for macOS. Service definitions are composed from their owners, not copied: the OXP platform and the CE service by Compose `include`, `deploy/` (OTel collector and ClickHouse) by `include` with a volume override, and the `noa-trip-planner-a2a` sample app (`trip-planner`, `slim`, `mcp-server`) by `include` with a small OTLP override. `make stack-experiment` still drives it with the experiment CLI from `noa-trip-planner/experiments`. Submodule tracked files are never edited.
 
 ```text
-noa-trip-planner :8000
+trip-planner :8000 (a2a app; also slim :46357, mcp-server :8001)
       │ OTLP/HTTP  host.docker.internal:4318
       ▼
 otel-collector :4317/:4318 ──► clickhouse-server :8123/:9000   (database "default")

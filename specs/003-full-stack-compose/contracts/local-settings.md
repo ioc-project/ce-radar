@@ -22,7 +22,7 @@ No secrets. Every value is a local-development default.
 | File | Keys |
 |------|------|
 | `ioc-scaling-oxp/.env` | `OPENAI_API_KEY`, `AI_GATEWAY_API_KEY` (same gateway key for both), `AI_GATEWAY_BASE_URL`, `LLM_BASE_MODEL_URL_MCE`, `LLM_MODEL_NAME` |
-| `oxp-sample-apps/noa-trip-planner/.env` | `AI_GATEWAY_API_KEY`, `AI_GATEWAY_BASE_URL`, `NOA_LLM_MODEL` |
+| `oxp-sample-apps/noa-trip-planner-a2a/.env` | `AI_GATEWAY_API_KEY`, `AI_GATEWAY_BASE_URL`, `NOA_LLM_MODEL` |
 
 `stack-up` treats an empty value or the template placeholder (`your-api-key-here`, `https://your-ai-gateway-url.com/v1`) as unset.
 

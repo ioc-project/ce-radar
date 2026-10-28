@@ -47,7 +47,7 @@ done
 
 echo "accepted events after: $after (no increase in ${WAIT_SECONDS}s)" >&2
 if [ "$status" != "200" ]; then
-  echo "hint: the sample app returned HTTP $status; check the model gateway key and URL in oxp-sample-apps/noa-trip-planner/.env" >&2
+  echo "hint: the sample app returned HTTP $status; check the model gateway key and URL in oxp-sample-apps/noa-trip-planner-a2a/.env" >&2
 fi
 echo "hint: trace the hops with 'docker compose logs otel-collector event-exporter ioc-ce-security-detections'" >&2
 exit 1

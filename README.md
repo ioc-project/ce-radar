@@ -73,7 +73,7 @@ uv run mypy              # strict
 
 ## Full-stack local environment
 
-One command starts the whole pipeline on your machine: the `noa-trip-planner` sample app, the OXP platform (API, workers, RabbitMQ, Redis, Neo4j), the OTel collector and ClickHouse from `deploy/`, the OXP event exporter, and the CE service. Events flow sample app → collector → event exporter → `POST /callback` on the CE. Service definitions come from their own compose files (see [the architecture notes](docs/plans/ARCHITECTURE.md)); the submodules are not modified.
+One command starts the whole pipeline on your machine: the `noa-trip-planner-a2a` sample app (trip planner, SLIM and MCP server containers), the OXP platform (API, workers, RabbitMQ, Redis, Neo4j), the OTel collector and ClickHouse from `deploy/`, the OXP event exporter, and the CE service. Events flow sample app → collector → event exporter → `POST /callback` on the CE. Service definitions come from their own compose files (see [the architecture notes](docs/plans/ARCHITECTURE.md)); the submodules are not modified.
 
 **Prerequisites**
 
@@ -87,22 +87,23 @@ One command starts the whole pipeline on your machine: the `noa-trip-planner` sa
 ```bash
 git clone --recurse-submodules <repo-url> && cd ioc-governance-security-detections-ce   # 1
 make stack-setup                                                                        # 2 creates the settings files, lists what is blank
-$EDITOR ioc-scaling-oxp/.env oxp-sample-apps/noa-trip-planner/.env                      # 3 gateway key and URL (the same gateway in both)
+$EDITOR ioc-scaling-oxp/.env oxp-sample-apps/noa-trip-planner-a2a/.env                  # 3 gateway key and URL (the same gateway in both)
 make stack-up                                                                           # 4 waits until services are ready
 curl -s localhost:9100/health                                                           # 5 CE health; "oxp": "reachable" once the OXP API is up
 ```
 
-`make stack-up` checks submodules, settings, Compose version and free ports first and names whatever is missing. A first start downloads images and builds three; later starts take under a minute.
+`make stack-up` checks submodules, settings, Compose version and free ports first and names whatever is missing. A first start downloads images and builds the OXP images and the sample app image; later starts take under a minute.
 
 | Target | What it does |
 |--------|--------------|
-| `make stack-setup` | Creates `.env`, `ioc-scaling-oxp/.env` and `oxp-sample-apps/noa-trip-planner/.env` from their templates if absent, never overwrites, never writes credentials. |
+| `make stack-setup` | Creates `.env`, `ioc-scaling-oxp/.env` and `oxp-sample-apps/noa-trip-planner-a2a/.env` from their templates if absent, never overwrites, never writes credentials. |
 | `make stack-up` | Starts everything and waits until ready; prints the endpoints. |
 | `make stack-down` | Removes containers and networks; **keeps** stored data (ClickHouse, Neo4j named volumes). |
 | `make stack-clean` | Same as `stack-down`, and **deletes** the stored data. |
+| `make stack-experiment` | Runs the sample app's `experiments/run_experiment_http.py` against the running stack so every service, including the CE, receives events. Defaults to the `all_agents` coalition; `EXPERIMENT_COALITION=all` runs all of them, `APP_URL` and `EXPERIMENT_ARGS` (e.g. `"--retries 2"`) are passed through. Needs `uv`; results go to the git-ignored `experiments/results/`. |
 | `make test-stack` | Runs the smoke tests for the scripts and the compose wiring (no Docker containers needed). |
 
-**Endpoints**: CE health `http://localhost:9100/health` and metrics `/metrics`; OXP API `http://localhost:8081`; sample app `http://localhost:8000`; RabbitMQ console `http://localhost:15672`; Neo4j browser `http://localhost:7474`; ClickHouse HTTP `http://localhost:8123`.
+**Endpoints**: CE health `http://localhost:9100/health` and metrics `/metrics`; OXP API `http://localhost:8081`; sample app `http://localhost:8000` (`POST /ask` answers 503 until `GET /ready` succeeds; SLIM `:46357` and MCP server `:8001` are also published); RabbitMQ console `http://localhost:15672`; Neo4j browser `http://localhost:7474`; ClickHouse HTTP `http://localhost:8123`.
 
 **Check that events reach the CE**
 
@@ -118,7 +119,7 @@ curl -s localhost:9100/metrics | grep '^callback_events_total'      # counts per
 **Troubleshooting**
 
 - *CE stopped or unreachable*: everything else keeps running. The exporter logs `callback to http://host.docker.internal:9100/callback failed: ... connection refused` (`docker compose logs event-exporter`) for each missed delivery.
-- *Wrong or missing gateway credentials*: the platform, collector and CE still start. The sample app answers `POST /ask` with HTTP 200 and an empty `final_answer`, and logs `APIConnectionError: Connection error.` (`docker compose logs noa-trip-planner`). Fix the key and URL in the two `.env` files and run `make stack-up` again.
+- *Wrong or missing gateway credentials*: the platform, collector and CE still start. The sample app answers `POST /ask` with HTTP 200 and an empty `final_answer`, and logs `APIConnectionError: Connection error.` (`docker compose logs trip-planner`). Fix the key and URL in the two `.env` files and run `make stack-up` again.
 - *Image pull denied*: run `docker login ghcr.io`.
 - *`claris-api` unreachable for a minute or two after start*: it waits for Neo4j; the CE health check turns `reachable` on its next 30 s cycle.
 - Containers disappearing after a start: check Docker's memory limit (see prerequisites).

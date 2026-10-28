@@ -1,4 +1,4 @@
-.PHONY: generate-agent-files test-scripts help stack-setup stack-up stack-down stack-clean test-stack
+.PHONY: generate-agent-files test-scripts help stack-setup stack-up stack-down stack-clean stack-experiment test-stack
 
 TEMPLATE_DIR := .specify/templates/commands
 
@@ -63,6 +63,9 @@ stack-down: ## Stop the full stack and keep stored data
 
 stack-clean: ## Stop the full stack and delete stored data
 	@scripts/bash/stack.sh clean
+
+stack-experiment: ## Run sample-app experiments to generate events for the stack
+	@scripts/bash/stack.sh experiment
 
 test-stack: ## Run the full-stack environment smoke tests
 	@scripts/bash/test-stack.sh

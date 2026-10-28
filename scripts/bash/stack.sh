@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# Full-stack local environment: setup, up, down, clean.
+# Full-stack local environment: setup, up, down, clean, experiment.
 # See specs/003-full-stack-compose/contracts/make-targets.md. Bash 3.2 compatible.
 #
 #   stack.sh setup   create missing local settings files from their templates
 #   stack.sh up      preflight checks, then start everything and wait until ready
 #   stack.sh down    stop and remove containers and networks, keep stored data
 #   stack.sh clean   like down, and also remove stored data (named volumes)
+#   stack.sh experiment  run the sample app's experiments against the running stack
+#                        (APP_URL, EXPERIMENT_COALITION=<name>|all, EXPERIMENT_ARGS)
 
 set -euo pipefail
 
@@ -21,17 +23,17 @@ RECOMMENDED_DOCKER_GIB=8
 # Settings files: "<file>|<template>|<keys the developer must fill in>".
 SETTINGS_FILES=".env|.env.example|
 ioc-scaling-oxp/.env|ioc-scaling-oxp/.env.template|OPENAI_API_KEY AI_GATEWAY_API_KEY AI_GATEWAY_BASE_URL
-oxp-sample-apps/noa-trip-planner/.env|oxp-sample-apps/noa-trip-planner/.env.example|AI_GATEWAY_API_KEY AI_GATEWAY_BASE_URL"
+oxp-sample-apps/noa-trip-planner-a2a/.env|oxp-sample-apps/noa-trip-planner-a2a/.env.example|AI_GATEWAY_API_KEY AI_GATEWAY_BASE_URL"
 
 # Submodule files that must exist (FR-012): "<submodule path>|<file inside it>".
 SUBMODULE_FILES="ioc-scaling-oxp|ioc-scaling-oxp/docker-compose.yml
-oxp-sample-apps|oxp-sample-apps/noa-trip-planner/docker-compose.yml"
+oxp-sample-apps|oxp-sample-apps/noa-trip-planner-a2a/docker-compose.yml"
 
 # Services this repo depends on in the merged config; a submodule update could remove one.
-REQUIRED_SERVICES="claris-api event-exporter otel-collector clickhouse-server noa-trip-planner ioc-ce-security-detections"
+REQUIRED_SERVICES="claris-api event-exporter otel-collector clickhouse-server trip-planner slim mcp-server ioc-ce-security-detections"
 
 # Published host ports and the service that publishes each (override with STACK_PORTS in tests).
-DEFAULT_PORTS="8000:noa-trip-planner 4317:otel-collector 4318:otel-collector 8123:clickhouse-server 9000:clickhouse-server 8081:claris-api 4417:event-exporter 5672:rabbitmq 15672:rabbitmq 6379:redis 7474:neo4j 7687:neo4j 9100:ioc-ce-security-detections"
+DEFAULT_PORTS="8000:trip-planner 8001:mcp-server 46357:slim 4317:otel-collector 4318:otel-collector 8123:clickhouse-server 9000:clickhouse-server 8081:claris-api 4417:event-exporter 5672:rabbitmq 15672:rabbitmq 6379:redis 7474:neo4j 7687:neo4j 9100:ioc-ce-security-detections"
 PORTS="${STACK_PORTS:-$DEFAULT_PORTS}"
 
 die() {
@@ -258,6 +260,36 @@ cmd_up() {
   print_endpoints
 }
 
+# Drives the running sample app with its experiment questions so the whole pipeline (OTel
+# collector, event exporter, ClickHouse, the CE) receives traffic. Never starts the stack.
+cmd_experiment() {
+  local app_url="${APP_URL:-http://localhost:8000}"
+  local app_dir="oxp-sample-apps/noa-trip-planner"
+  local runner="$app_dir/experiments/run_experiment_http.py"
+  local coalition="${EXPERIMENT_COALITION:-all_agents}"
+  local args=() extra=()
+  check_submodules
+  [ -f "$runner" ] ||
+    die "$runner not found. The checked-out oxp-sample-apps commit does not include the HTTP experiment runner; update the submodule to a commit that does."
+  command -v uv >/dev/null 2>&1 || die "uv is required to run the experiments; install it from https://docs.astral.sh/uv/"
+  curl -fsS --max-time 10 "$app_url/ready" >/dev/null 2>&1 ||
+    die "the sample app is not ready at $app_url/ready (not running, or still starting); start the stack with: make stack-up, or wait and retry"
+  args=(--base-url "$app_url")
+  [ "$coalition" = "all" ] || args+=(--coalition "$coalition")
+  if [ -n "${EXPERIMENT_ARGS:-}" ]; then
+    read -r -a extra <<<"$EXPERIMENT_ARGS"
+    args+=("${extra[@]}")
+  fi
+  # --frozen: use the submodule's uv.lock as is, never rewrite it.
+  (cd "$app_dir" && uv run --frozen --group experiments -m experiments.run_experiment_http "${args[@]}")
+  cat <<EOF
+
+Experiments finished. Results: $app_dir/experiments/results/ (git-ignored)
+Check that events reached the CE:
+  curl -s http://localhost:\${IOCCE_PORT:-9100}/metrics | grep callback_events_total
+EOF
+}
+
 cmd_down() {
   compose down --remove-orphans
 }
@@ -271,5 +303,6 @@ case "${1:-}" in
   up) cmd_up ;;
   down) cmd_down ;;
   clean) cmd_clean ;;
-  *) die "usage: stack.sh {setup|up|down|clean}" ;;
+  experiment) cmd_experiment ;;
+  *) die "usage: stack.sh {setup|up|down|clean|experiment}" ;;
 esac
