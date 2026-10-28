@@ -16,7 +16,7 @@ include:
       - deploy/docker-compose.overlay.yml
       - deploy/docker-compose.volumes.yml
   # Sample app (A2A variant): trip-planner, slim, mcp-server. The override points its tracing
-  # at the collector above.
+  # at the collector above and sets the arm64 OpenSSL workaround.
   - path:
       - oxp-sample-apps/noa-trip-planner-a2a/docker-compose.yml
-      - deploy/docker-compose.a2a-otlp.yml
+      - deploy/docker-compose.a2a-overrides.yml

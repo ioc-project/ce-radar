@@ -1,7 +1,0 @@
-# Override merged into the a2a sample app's compose file (see the root docker-compose.yml).
-# The app's .env.example leaves OTLP_HTTP_ENDPOINT commented out, which silently disables tracing.
-# The collector runs in the deploy/ stack, so it is reached through its published port.
-services:
-  trip-planner:
-    environment:
-      OTLP_HTTP_ENDPOINT: http://host.docker.internal:4318

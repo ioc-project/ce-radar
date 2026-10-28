@@ -121,6 +121,7 @@ curl -s localhost:9100/metrics | grep '^callback_events_total'      # counts per
 - *CE stopped or unreachable*: everything else keeps running. The exporter logs `callback to http://host.docker.internal:9100/callback failed: ... connection refused` (`docker compose logs event-exporter`) for each missed delivery.
 - *Wrong or missing gateway credentials*: the platform, collector and CE still start. The sample app answers `POST /ask` with HTTP 200 and an empty `final_answer`, and logs `APIConnectionError: Connection error.` (`docker compose logs trip-planner`). Fix the key and URL in the two `.env` files and run `make stack-up` again.
 - *Image pull denied*: run `docker login ghcr.io`.
+- *`mcp-server` exits with code 132 and `trip-planner` keeps restarting*: SIGILL from OpenSSL on arm64 Docker VMs. `deploy/docker-compose.a2a-overrides.yml` sets `OPENSSL_armcap=0` for both; if you changed that file, restore it and run `make stack-up`.
 - *`claris-api` unreachable for a minute or two after start*: it waits for Neo4j; the CE health check turns `reachable` on its next 30 s cycle.
 - Containers disappearing after a start: check Docker's memory limit (see prerequisites).
 

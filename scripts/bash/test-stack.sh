@@ -116,6 +116,7 @@ print("ports_unique=" + str(len(ports) == len(set(ports))))
 print("ports=" + ",".join(sorted(ports, key=int)))
 app = svcs.get("trip-planner", {})
 print("app_otlp=" + str(app.get("environment", {}).get("OTLP_HTTP_ENDPOINT")))
+print("armcap=" + ",".join(str(svcs.get(n, {}).get("environment", {}).get("OPENSSL_armcap")) for n in ("trip-planner", "mcp-server")))
 print("app_depends=" + ",".join(sorted(app.get("depends_on", {}))))
 exp = svcs.get("event-exporter", {})
 mounts = [(v.get("source"), v.get("target")) for v in exp.get("volumes", [])]
@@ -158,6 +159,7 @@ test_11_config_wiring() {
   assert_eq "sample app sends OTLP to the collector via the host" \
     "http://host.docker.internal:4318" "$(fact app_otlp)"
   assert_eq "sample app waits for SLIM and the MCP server" "mcp-server,slim" "$(fact app_depends)"
+  assert_eq "a2a services get the arm64 OpenSSL workaround" "0,0" "$(fact armcap)"
   assert_not_contains "old single-service sample app is gone" ",$services," ",noa-trip-planner,"
   assert_eq "exporter mounts the absolute rules path on /config.yaml" "True" "$(fact exporter_rules)"
   assert_eq "CE listens on 9100" "9100" "$(fact ce_port)"
