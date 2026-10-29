@@ -6,11 +6,6 @@ on:
     paths:
       - 'ioc-ce-security-detections/**'
       - '.github/workflows/ioc-ce-security-detections.yml'
-  push:
-    branches: ['main']
-    paths:
-      - 'ioc-ce-security-detections/**'
-      - '.github/workflows/ioc-ce-security-detections.yml'
   workflow_dispatch:
 
 permissions:
