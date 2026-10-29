@@ -201,6 +201,7 @@ write_docker_stub() {
   cat >"$FIXTURE/bin/docker" <<'STUB'
 #!/usr/bin/env bash
 echo "$*" >>"$STUB_LOG"
+[ -n "${STUB_LOG_ENV:-}" ] && echo "ARTIFACTORY_USERNAME=${ARTIFACTORY_USERNAME:-}" >>"$STUB_LOG"
 case " $* " in
   *" compose version "*) echo "${STUB_COMPOSE_VERSION:-2.30.0}"; exit 0 ;;
   *" config --services"*) for s in ${STUB_SERVICES}; do echo "$s"; done; exit 0 ;;
@@ -236,7 +237,8 @@ run_stack() {
   local sub="$1"
   shift
   OUT="$(cd "$FIXTURE" && env PATH="$FIXTURE/bin:$PATH" STUB_LOG="$FIXTURE/docker.log" \
-    STUB_SERVICES="$ALL_SERVICES" "$@" bash scripts/bash/stack.sh "$sub" 2>&1)"
+    STUB_SERVICES="$ALL_SERVICES" HOME="$FIXTURE" ARTIFACTORY_USERNAME=test-user ARTIFACTORY_PASSWORD=test-pass \
+    "$@" bash scripts/bash/stack.sh "$sub" 2>&1)"
   RC=$?
 }
 
@@ -449,6 +451,64 @@ test_34_up_blank_credentials() {
   assert_not_contains "a filled key is not reported" "$OUT" "ioc-scaling-oxp/.env: AI_GATEWAY_API_KEY"
   assert_not_contains "values are never printed" "$OUT" "your-api-key-here"
   assert_eq "no docker call before credentials are checked" "" "$(docker_calls)"
+  cleanup_fixture
+}
+
+test_35_up_needs_registry_credentials() {
+  new_stack_fixture
+  run_stack up ARTIFACTORY_USERNAME= ARTIFACTORY_PASSWORD= \
+    UV_INDEX_OUTSHIFT_PYPI_USERNAME= UV_INDEX_OUTSHIFT_PYPI_PASSWORD=
+  assert_nonzero "up fails without registry credentials" "$RC"
+  assert_contains "names the registry" "$OUT" "outshift-pypi"
+  assert_contains "names the username variable" "$OUT" "ARTIFACTORY_USERNAME"
+  assert_contains "names the password variable" "$OUT" "ARTIFACTORY_PASSWORD"
+  assert_eq "no docker call before credentials are checked" "" "$(docker_calls)"
+  cleanup_fixture
+}
+
+test_36_up_reads_registry_credentials_from_dotenv() {
+  new_stack_fixture
+  printf 'ARTIFACTORY_USERNAME=env-file-user\nARTIFACTORY_PASSWORD=env-file-pass\n' >>"$FIXTURE/.env"
+  run_stack up ARTIFACTORY_USERNAME= ARTIFACTORY_PASSWORD= STACK_PORTS=59999:x \
+    UV_INDEX_OUTSHIFT_PYPI_USERNAME= UV_INDEX_OUTSHIFT_PYPI_PASSWORD= STUB_LOG_ENV=1
+  assert_not_contains "values in .env pass the preflight" "$OUT" "ARTIFACTORY_USERNAME"
+  assert_contains "build gets the .env values exported" "$(docker_calls)" "ARTIFACTORY_USERNAME=env-file-user"
+  assert_not_contains "values are never printed" "$OUT" "env-file-pass"
+  cleanup_fixture
+}
+
+test_37_up_accepts_uv_index_credentials() {
+  new_stack_fixture
+  run_stack up ARTIFACTORY_USERNAME= ARTIFACTORY_PASSWORD= STACK_PORTS=59999:x \
+    UV_INDEX_OUTSHIFT_PYPI_USERNAME=uv-user UV_INDEX_OUTSHIFT_PYPI_PASSWORD=uv-pass STUB_LOG_ENV=1
+  assert_not_contains "uv variables pass the preflight" "$OUT" "ARTIFACTORY_USERNAME"
+  assert_contains "mapped to the build names" "$(docker_calls)" "ARTIFACTORY_USERNAME=uv-user"
+  cleanup_fixture
+}
+
+test_38_up_reads_registry_credentials_from_netrc() {
+  new_stack_fixture
+  printf 'machine buf.build\n  login other\n  password other-pass\nmachine artifactory.devhub-cloud.cisco.com\n  login netrc-user\n  password netrc-pass\n' >"$FIXTURE/.netrc"
+  run_stack up ARTIFACTORY_USERNAME= ARTIFACTORY_PASSWORD= STACK_PORTS=59999:x \
+    UV_INDEX_OUTSHIFT_PYPI_USERNAME= UV_INDEX_OUTSHIFT_PYPI_PASSWORD= STUB_LOG_ENV=1
+  assert_not_contains "a netrc entry passes the preflight" "$OUT" "registry credentials are missing"
+  assert_contains "uses the registry host's login, not another machine's" "$(docker_calls)" "ARTIFACTORY_USERNAME=netrc-user"
+  assert_not_contains "values are never printed" "$OUT" "netrc-pass"
+  cleanup_fixture
+}
+
+test_39_netrc_one_line_layout_and_other_host_only() {
+  new_stack_fixture
+  printf 'machine artifactory.devhub-cloud.cisco.com login one-line password pw\n' >"$FIXTURE/.netrc"
+  run_stack up ARTIFACTORY_USERNAME= ARTIFACTORY_PASSWORD= STACK_PORTS=59999:x \
+    UV_INDEX_OUTSHIFT_PYPI_USERNAME= UV_INDEX_OUTSHIFT_PYPI_PASSWORD= STUB_LOG_ENV=1
+  assert_contains "one-line netrc works" "$(docker_calls)" "ARTIFACTORY_USERNAME=one-line"
+  cleanup_fixture
+  new_stack_fixture
+  printf 'machine buf.build login other password other-pass\n' >"$FIXTURE/.netrc"
+  run_stack up ARTIFACTORY_USERNAME= ARTIFACTORY_PASSWORD= \
+    UV_INDEX_OUTSHIFT_PYPI_USERNAME= UV_INDEX_OUTSHIFT_PYPI_PASSWORD=
+  assert_nonzero "a netrc without the registry host does not satisfy the preflight" "$RC"
   cleanup_fixture
 }
 

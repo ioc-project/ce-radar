@@ -127,10 +127,10 @@ async def test_stop_cancels_mid_check_and_closes_client():
     checker.start()
     await asyncio.wait_for(started.wait(), 2)
     await asyncio.wait_for(checker.stop(), 2)
-    assert checker.client.is_closed
+    assert checker.client.get_async_httpx_client().is_closed
 
 
 async def test_stop_without_start_closes_client():
     checker, _, _ = build(lambda r: httpx.Response(200))
     await checker.stop()
-    assert checker.client.is_closed
+    assert checker.client.get_async_httpx_client().is_closed

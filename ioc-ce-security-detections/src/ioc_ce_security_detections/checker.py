@@ -1,4 +1,4 @@
-"""Periodic OXP API health check: one HTTP GET to ``<base_url>/healthz``."""
+"""Periodic OXP API health check: ``GET <base_url>/healthz`` through the ``oxp-client`` library."""
 
 from __future__ import annotations
 
@@ -9,6 +9,8 @@ from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 
 import httpx
+from oxp_client import Client
+from oxp_client.api.health import health_check_healthz_get
 
 from ioc_ce_security_detections.config import Settings
 from ioc_ce_security_detections.metrics import Metrics
@@ -20,7 +22,7 @@ Sleep = Callable[[float], Awaitable[None]]
 
 
 class OxpChecker:
-    """Runs checks sequentially, so they can never overlap, and owns the HTTP client."""
+    """Runs checks sequentially, so they can never overlap, and owns the OXP client."""
 
     def __init__(
         self,
@@ -36,14 +38,15 @@ class OxpChecker:
         self._metrics = metrics
         self._sleep = sleep
         self._task: asyncio.Task[None] | None = None
-        self._url = settings.oxp_api_base_url.rstrip("/") + "/healthz"
         self._timeout = settings.check_timeout_seconds
         self.verify_tls = settings.oxp_verify_tls
-        self.client = httpx.AsyncClient(
-            transport=transport,
-            verify=self.verify_tls,
-            follow_redirects=False,
+        self.client = Client(
+            base_url=settings.oxp_api_base_url.rstrip("/"),
             timeout=httpx.Timeout(self._timeout),
+            verify_ssl=self.verify_tls,
+            follow_redirects=False,
+            raise_on_unexpected_status=False,
+            httpx_args={"transport": transport} if transport is not None else {},
         )
 
     async def run_once(self) -> CheckResult:
@@ -54,10 +57,10 @@ class OxpChecker:
         try:
             # httpx timeouts are per phase; this enforces a total deadline.
             async with asyncio.timeout(self._timeout):
-                async with self.client.stream("GET", self._url) as response:
-                    success = response.status_code == 200
-                    if not success:
-                        reason = f"HTTP {response.status_code}"
+                response = await health_check_healthz_get.asyncio_detailed(client=self.client)
+                success = response.status_code == 200
+                if not success:
+                    reason = f"HTTP {response.status_code}"
         except (TimeoutError, httpx.TimeoutException):
             reason = f"timeout after {self._timeout:g}s"
         except httpx.HTTPError as exc:
@@ -105,4 +108,4 @@ class OxpChecker:
         await self.aclose()
 
     async def aclose(self) -> None:
-        await self.client.aclose()
+        await self.client.get_async_httpx_client().aclose()

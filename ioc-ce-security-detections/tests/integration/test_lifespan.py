@@ -105,7 +105,7 @@ def test_shutdown_mid_check_cancels_and_releases_client():
             time.sleep(0.01)
         assert started
         checker = app.state.checker
-    assert checker.client.is_closed
+    assert checker.client.get_async_httpx_client().is_closed
 
 
 def test_service_starts_when_oxp_is_unreachable_at_startup():

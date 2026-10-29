@@ -2,7 +2,9 @@ import asyncio
 import logging
 
 import httpx
+import oxp_client
 import pytest
+from oxp_client.api.health import health_check_healthz_get
 
 from ioc_ce_security_detections.checker import OxpChecker
 from ioc_ce_security_detections.config import Settings
@@ -160,3 +162,45 @@ async def test_tls_verify_flag_is_passed_to_client(closer):
     )
     closer(checker)
     assert checker.verify_tls is False
+    assert checker.client._verify_ssl is False
+
+
+async def test_check_goes_through_oxp_client(closer, monkeypatch):
+    calls = []
+    original = health_check_healthz_get.asyncio_detailed
+
+    async def spy(*, client):
+        calls.append(client)
+        return await original(client=client)
+
+    monkeypatch.setattr(health_check_healthz_get, "asyncio_detailed", spy)
+    checker, _ = make_checker(lambda r: httpx.Response(200))
+    closer(checker)
+    assert isinstance(checker.client, oxp_client.Client)
+    await checker.run_once()
+    assert calls == [checker.client]
+
+
+async def test_library_error_reason_is_class_name_only(closer, monkeypatch):
+    async def boom(*, client):
+        raise oxp_client.errors.UnexpectedStatus(500, b"secret body http://user:pw@host")
+
+    monkeypatch.setattr(health_check_healthz_get, "asyncio_detailed", boom)
+    checker, _ = make_checker(lambda r: httpx.Response(200))
+    closer(checker)
+    result = await checker.run_once()
+    assert result.success is False
+    assert result.reason == "unexpected error: UnexpectedStatus"
+    assert "secret" not in result.reason and "pw" not in result.reason
+
+
+async def test_slow_response_returns_within_one_deadline(closer):
+    async def handler(request):
+        await asyncio.sleep(5)
+        return httpx.Response(200)
+
+    checker, _ = make_checker(handler, timeout=0.1)
+    closer(checker)
+    result = await checker.run_once()
+    assert result.reason == "timeout after 0.1s"
+    assert result.duration_seconds < 0.5

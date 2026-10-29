@@ -42,6 +42,25 @@ wait_for() { # wait_for <state> <timeout seconds>; prints elapsed seconds
   echo $((SECONDS - start))
 }
 
+# oxp-client is installed from the private registry at build time (repo outshift-pypi).
+ARTIFACTORY_USERNAME="${ARTIFACTORY_USERNAME:-${UV_INDEX_OUTSHIFT_PYPI_USERNAME:-}}"
+ARTIFACTORY_PASSWORD="${ARTIFACTORY_PASSWORD:-${UV_INDEX_OUTSHIFT_PYPI_PASSWORD:-}}"
+if [ -z "$ARTIFACTORY_USERNAME" ] || [ -z "$ARTIFACTORY_PASSWORD" ]; then # fall back to ~/.netrc
+  netrc_user="" netrc_pass=""
+  read -r netrc_user netrc_pass <<<"$(awk -v host="artifactory.devhub-cloud.cisco.com" '
+    { for (i = 1; i <= NF; i++) t[++n] = $i }
+    END { for (i = 1; i <= n; i++) {
+        if (t[i] == "machine") on = (t[i + 1] == host)
+        else if (on && t[i] == "login") l = t[i + 1]
+        else if (on && t[i] == "password") p = t[i + 1] }
+      if (l != "" && p != "") print l " " p }' "${NETRC:-$HOME/.netrc}" 2>/dev/null)" || true
+  ARTIFACTORY_USERNAME="${ARTIFACTORY_USERNAME:-$netrc_user}"
+  ARTIFACTORY_PASSWORD="${ARTIFACTORY_PASSWORD:-$netrc_pass}"
+fi
+[ -n "$ARTIFACTORY_USERNAME" ] && [ -n "$ARTIFACTORY_PASSWORD" ] ||
+  fail "registry credentials missing: add a ~/.netrc entry or set ARTIFACTORY_USERNAME and ARTIFACTORY_PASSWORD (registry artifactory.devhub-cloud.cisco.com, repo outshift-pypi)"
+export ARTIFACTORY_USERNAME ARTIFACTORY_PASSWORD
+
 [ -f "$SCHEMA" ] || fail "event schema missing: run 'git submodule update --init ioc-scaling-oxp'"
 pass "event schema present"
 
