@@ -8,6 +8,7 @@ from prometheus_client import CollectorRegistry, Counter, Histogram, generate_la
 from prometheus_client.core import GaugeMetricFamily, Metric
 from prometheus_client.registry import Collector
 
+from ioc_ce_security_detections.sessions import SessionStore
 from ioc_ce_security_detections.state import CheckResult
 
 CONTENT_TYPE = "text/plain; version=0.0.4; charset=utf-8"
@@ -25,17 +26,35 @@ class _LatestCollector(Collector):
         self.last_success: float | None = None
 
     def collect(self) -> Iterator[Metric]:
-        up = GaugeMetricFamily("oxp_up", "1 if the latest OXP check succeeded, else 0")
+        up = GaugeMetricFamily("oxp_up", "1 if the latest OXP request succeeded, else 0")
         if self.up is not None:
             up.add_metric([], self.up)
         yield up
         last = GaugeMetricFamily(
-            "oxp_last_success_timestamp_seconds", "Unix time of the last successful OXP check"
+            "oxp_last_success_timestamp_seconds", "Unix time of the last successful OXP request"
         )
         if self.last_success is not None:
             last.add_metric([], self.last_success)
         yield last
 
+
+class _SessionCollector(Collector):
+    """Session counts read from the store at scrape time."""
+
+    def __init__(self) -> None:
+        self.store: SessionStore | None = None
+
+    def collect(self) -> Iterator[Metric]:
+        running = GaugeMetricFamily("sessions_running", "Sessions currently running")
+        ended = GaugeMetricFamily("sessions_ended", "Ended sessions still held")
+        running.add_metric([], self.store.running_count if self.store else 0)
+        ended.add_metric([], self.store.ended_count if self.store else 0)
+        yield running
+        yield ended
+
+
+ROUND_OUTCOMES = ("ok", "partial", "failed", "idle")
+DROP_KINDS = ("events", "sessions", "stale")
 
 REJECTION_REASONS = (
     "unsupported_media_type",
@@ -49,10 +68,10 @@ class Metrics:
     def __init__(self) -> None:
         self.registry = CollectorRegistry()
         self._checks = Counter(
-            "oxp_checks", "Total OXP checks by outcome", ["outcome"], registry=self.registry
+            "oxp_checks", "Total OXP requests by outcome", ["outcome"], registry=self.registry
         )
         self._duration = Histogram(
-            "oxp_check_duration_seconds", "OXP check duration", registry=self.registry
+            "oxp_check_duration_seconds", "OXP request duration", registry=self.registry
         )
         self._events = Counter(
             "callback_events",
@@ -68,9 +87,35 @@ class Metrics:
         )
         for reason in REJECTION_REASONS:
             self._rejected.labels(reason=reason)
+        self._rounds = Counter(
+            "collection_rounds",
+            "Collection rounds, by outcome",
+            ["outcome"],
+            registry=self.registry,
+        )
+        self._collected = Counter(
+            "collected_events", "Events collected from OXP and stored", registry=self.registry
+        )
+        self._skipped = Counter(
+            "collection_events_skipped",
+            "Malformed events skipped during collection",
+            registry=self.registry,
+        )
+        self._dropped = Counter(
+            "store_dropped",
+            "Events, ended sessions or stale running sessions dropped by the store bounds",
+            ["kind"],
+            registry=self.registry,
+        )
+        for outcome in ROUND_OUTCOMES:
+            self._rounds.labels(outcome=outcome)
+        for kind in DROP_KINDS:
+            self._dropped.labels(kind=kind)
         self._latest = _LatestCollector()
         self.registry.register(self._latest)
-        # Create both outcome series so a scrape before any check shows zeros.
+        self._sessions = _SessionCollector()
+        self.registry.register(self._sessions)
+        # Create both outcome series so a scrape before any request shows zeros.
         self._checks.labels(outcome="success")
         self._checks.labels(outcome="failure")
 
@@ -80,6 +125,22 @@ class Metrics:
         self._latest.up = 1.0 if result.success else 0.0
         if result.success:
             self._latest.last_success = result.checked_at.timestamp()
+
+    def bind_sessions(self, store: SessionStore) -> None:
+        self._sessions.store = store
+
+    def record_round(self, outcome: str) -> None:
+        self._rounds.labels(outcome=outcome).inc()
+
+    def record_collected(self, count: int) -> None:
+        self._collected.inc(count)
+
+    def record_skipped(self, count: int) -> None:
+        if count:
+            self._skipped.inc(count)
+
+    def record_drop(self, kind: str, count: int) -> None:
+        self._dropped.labels(kind=kind).inc(count)
 
     def record_event(self, event_type: str) -> None:
         self._events.labels(type=event_type).inc()

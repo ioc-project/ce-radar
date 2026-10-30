@@ -1,0 +1,161 @@
+"""In-memory session store, shared by the callback (session lifecycle) and the checker (events).
+
+Everything runs on one asyncio loop and no method awaits, so each call is atomic.
+Event contents are held as received and are never logged.
+"""
+
+from __future__ import annotations
+
+from collections import OrderedDict, deque
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+from typing import Any, Literal
+
+STARTED = "topology.session.started"
+COMPLETED = "topology.session.completed"
+
+SessionState = Literal["running", "ended"]
+DropKind = Literal["events", "sessions", "stale"]
+DropHandler = Callable[[DropKind, int], None]
+
+
+@dataclass
+class Session:
+    id: str
+    first_seen_at: datetime
+    last_activity_at: datetime
+    max_events: int
+    state: SessionState = "running"
+    ended_at: datetime | None = None
+    # event_id of the newest stored event; the next request to OXP starts from it.
+    cursor: str | None = None
+    final_pending: bool = False
+    # Earliest time the final request may be sent: OXP may still be indexing events until then.
+    final_ready_at: datetime | None = None
+    events: deque[dict[str, Any]] = field(init=False)
+
+    def __post_init__(self) -> None:
+        self.events = deque(maxlen=self.max_events)
+
+
+class SessionStore:
+    def __init__(
+        self,
+        max_ended_sessions: int = 1_000,
+        max_events_per_session: int = 10_000,
+        max_running_age_seconds: float = 86_400,
+        *,
+        index_delay_seconds: float = 0,
+        clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+        on_drop: DropHandler | None = None,
+    ) -> None:
+        self._max_ended = max_ended_sessions
+        self._max_events = max_events_per_session
+        self._max_age = max_running_age_seconds
+        self._index_delay = timedelta(seconds=index_delay_seconds)
+        self._clock = clock
+        self._on_drop = on_drop
+        self._sessions: dict[str, Session] = {}
+        # Ended session ids, oldest ended first: the eviction order.
+        self._ended: OrderedDict[str, None] = OrderedDict()
+
+    @property
+    def running_count(self) -> int:
+        return len(self._sessions) - len(self._ended)
+
+    @property
+    def ended_count(self) -> int:
+        return len(self._ended)
+
+    def get(self, session_id: str) -> Session | None:
+        return self._sessions.get(session_id)
+
+    def due_sessions(self) -> list[Session]:
+        """Sessions to collect now: running ones, and ended ones whose final pass is ready."""
+        now = self._clock()
+        return [
+            s
+            for s in self._sessions.values()
+            if s.state == "running" or (s.final_pending and self._final_ready(s, now))
+        ]
+
+    def final_ready(self, session_id: str) -> bool:
+        """True when an ended session's final request may be sent (the index delay has passed)."""
+        session = self._sessions.get(session_id)
+        return session is not None and session.state == "ended" and self._final_ready(session)
+
+    def apply_event(
+        self, event_type: str, session_id: str | None, event_time: datetime | None = None
+    ) -> bool:
+        """Apply a session lifecycle event. Returns False when the event is not one."""
+        if event_type not in (STARTED, COMPLETED) or not session_id:
+            return False
+        now = self._clock()
+        session = self._sessions.get(session_id)
+        if session is None:
+            session = Session(session_id, now, now, self._max_events)
+            self._sessions[session_id] = session
+        if event_type == STARTED:
+            # An ended session is never reopened: a session id is not reused.
+            if session.state == "running":
+                session.last_activity_at = now
+            return True
+        if session.state == "running":
+            session.last_activity_at = now
+            self._end(session, event_time or now)
+        return True
+
+    def add_events(self, session_id: str, events: list[dict[str, Any]]) -> int:
+        """Append already validated events; returns how many were stored."""
+        session = self._sessions.get(session_id)
+        if session is None or not events:
+            return 0
+        overflow = max(0, len(session.events) + len(events) - self._max_events)
+        session.events.extend(events)
+        session.cursor = str(events[-1]["event_id"])
+        session.last_activity_at = self._clock()
+        if overflow:
+            self._dropped("events", overflow)
+        return len(events)
+
+    def mark_collected(self, session_id: str) -> None:
+        session = self._sessions.get(session_id)
+        if session is not None:
+            session.final_pending = False
+
+    def expire_stale(self, now: datetime | None = None) -> int:
+        """End running sessions idle for longer than the maximum age; returns how many."""
+        now = now or self._clock()
+        stale = [
+            s
+            for s in self._sessions.values()
+            if s.state == "running" and (now - s.last_activity_at).total_seconds() > self._max_age
+        ]
+        for session in stale:
+            self._end(session, now)
+        if stale:
+            self._dropped("stale", len(stale))
+        return len(stale)
+
+    def _final_ready(self, session: Session, now: datetime | None = None) -> bool:
+        return session.final_ready_at is None or session.final_ready_at <= (now or self._clock())
+
+    def _end(self, session: Session, ended_at: datetime) -> None:
+        session.state = "ended"
+        session.ended_at = ended_at
+        session.final_pending = True
+        # Our own receipt time, not the event's: it does not depend on the sender's clock.
+        session.final_ready_at = self._clock() + self._index_delay
+        self._ended[session.id] = None
+        evicted = 0
+        while len(self._ended) > self._max_ended:
+            oldest, _ = self._ended.popitem(last=False)
+            del self._sessions[oldest]
+            evicted += 1
+        if evicted:
+            self._dropped("sessions", evicted)
+
+    def _dropped(self, kind: DropKind, count: int) -> None:
+        if self._on_drop is not None:
+            self._on_drop(kind, count)

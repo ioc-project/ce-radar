@@ -27,6 +27,15 @@ class Settings(BaseSettings):
     event_schema_path: str = Field(default=DEFAULT_SCHEMA_PATH, min_length=1)
     callback_path: str = "/callback"
     max_body_bytes: int = Field(default=1_048_576, gt=0)
+    max_events_per_session: int = Field(default=10_000, gt=0)
+    max_ended_sessions: int = Field(default=1_000, gt=0)
+    # 1000 is the largest page the OXP events endpoint accepts. The bound is inclusive, so a
+    # resumed request returns the last stored event again: a page of 1 could never advance.
+    events_page_size: int = Field(default=500, ge=2, le=1000)
+    running_session_max_age_seconds: float = Field(default=86_400, gt=0)
+    # Longest time OXP is assumed to need to index an event after it happens. The last request
+    # for a completed session is sent only this long after the completion was received.
+    event_index_delay_seconds: float = Field(default=5, ge=0)
     log_level: Literal["debug", "info", "warning", "error", "critical"] = "info"
 
     @field_validator("log_level", mode="before")

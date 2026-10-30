@@ -85,20 +85,28 @@ def test_series_count_does_not_grow_with_failures():
     assert len(samples(m)) == before
 
 
-async def test_checker_records_each_check_in_metrics():
+async def test_checker_records_each_request_in_metrics():
+    from ioc_ce_security_detections.sessions import STARTED, SessionStore
+    from tests.fake_oxp import FakeOxp
+
     m = Metrics()
     settings = Settings(_env_file=None, oxp_api_base_url="http://oxp.test")
-    codes = iter([200, 500])
+    oxp = FakeOxp()
+    oxp.add("s1", 1, 2)
+    store = SessionStore()
+    store.apply_event(STARTED, "s1")
     checker = OxpChecker(
-        settings,
-        HealthState(),
-        metrics=m,
-        transport=httpx.MockTransport(lambda r: httpx.Response(next(codes))),
+        settings, HealthState(), sessions=store, metrics=m, transport=httpx.MockTransport(oxp)
     )
-    await checker.run_once()
-    await checker.run_once()
+    await checker.run_round()
+    oxp.fail["s1"] = httpx.Response(500)
+    await checker.run_round()
     await checker.aclose()
     s = samples(m)
     assert val(s, "oxp_checks_total", outcome="success") == 1
     assert val(s, "oxp_checks_total", outcome="failure") == 1
     assert val(s, "oxp_up") == 0
+    assert val(s, "collection_rounds_total", outcome="ok") == 1
+    assert val(s, "collection_rounds_total", outcome="failed") == 1
+    assert val(s, "collected_events_total") == 2
+    assert val(s, "sessions_running") == 0  # the store is not bound to this Metrics

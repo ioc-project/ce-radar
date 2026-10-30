@@ -18,6 +18,7 @@ from ioc_ce_security_detections.config import Settings, format_errors
 from ioc_ce_security_detections.events import EventValidator, SchemaLoadError
 from ioc_ce_security_detections.metrics import Metrics
 from ioc_ce_security_detections.routes import register_routes
+from ioc_ce_security_detections.sessions import SessionStore
 from ioc_ce_security_detections.state import HealthState
 
 logger = logging.getLogger(__name__)
@@ -38,13 +39,23 @@ def create_app(
     """
     state = state if state is not None else HealthState()
     metrics = Metrics()
+    sessions = SessionStore(
+        settings.max_ended_sessions,
+        settings.max_events_per_session,
+        settings.running_session_max_age_seconds,
+        index_delay_seconds=settings.event_index_delay_seconds,
+        on_drop=metrics.record_drop,
+    )
+    metrics.bind_sessions(sessions)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         if not run_checker:
             yield
             return
-        checker = OxpChecker(settings, state, metrics=metrics, transport=transport, sleep=sleep)
+        checker = OxpChecker(
+            settings, state, sessions=sessions, metrics=metrics, transport=transport, sleep=sleep
+        )
         app.state.checker = checker
         checker.start()
         try:
@@ -60,14 +71,16 @@ def create_app(
         openapi_url=None,
         lifespan=lifespan,
     )
-    register_routes(app, state, metrics, settings=settings, validator=validator)
+    app.state.sessions = sessions
+    register_routes(app, state, metrics, settings=settings, validator=validator, sessions=sessions)
     return app
 
 
 def log_startup(settings: Settings) -> None:
     logger.info(
         "Starting: listen=%s:%d oxp_api=%s verify_tls=%s interval=%gs timeout=%gs "
-        "callback=%s schema=%s max_body=%d",
+        "callback=%s schema=%s max_body=%d max_events_per_session=%d max_ended_sessions=%d "
+        "events_page_size=%d running_session_max_age=%gs event_index_delay=%gs",
         settings.host,
         settings.port,
         settings.oxp_api_base_url,
@@ -77,11 +90,16 @@ def log_startup(settings: Settings) -> None:
         settings.callback_path,
         settings.event_schema_path,
         settings.max_body_bytes,
+        settings.max_events_per_session,
+        settings.max_ended_sessions,
+        settings.events_page_size,
+        settings.running_session_max_age_seconds,
+        settings.event_index_delay_seconds,
     )
     if settings.check_timeout_seconds > settings.check_interval_seconds:
         logger.warning(
-            "Check timeout (%gs) is longer than the check interval (%gs); "
-            "checks will run back to back after a slow response",
+            "Check timeout (%gs) is longer than the collection interval (%gs); "
+            "rounds will run back to back after a slow response",
             settings.check_timeout_seconds,
             settings.check_interval_seconds,
         )

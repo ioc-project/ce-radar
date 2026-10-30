@@ -1,7 +1,7 @@
 [project]
 name = "ioc-ce-security-detections"
 version = "0.1.0"
-description = "FastAPI service that periodically checks the OXP API health endpoint (via oxp-client) and exposes /health and /metrics"
+description = "FastAPI service that tracks sessions from event exporter callbacks, collects their events from the OXP API (via oxp-client) and exposes /health and /metrics"
 requires-python = ">=3.13"
 dependencies = [
     "fastapi>=0.115",
