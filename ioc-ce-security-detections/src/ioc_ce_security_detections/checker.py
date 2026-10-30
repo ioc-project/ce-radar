@@ -109,25 +109,33 @@ class OxpChecker:
         return summary
 
     async def _collect(self, session_id: str) -> int:
-        """Page through one session until it has caught up; returns the events stored."""
+        """Page through one session until it has caught up; returns the events stored.
+
+        An ended session counts as collected only when a request that was sent after it ended
+        has caught up, so every event produced up to its end has been asked for.
+        """
         stored_total = 0
         while True:
             session = self._sessions.get(session_id)
             if session is None:  # evicted while a request was in flight
                 return stored_total
+            sent_after_end = session.state == "ended"
             page = await self._fetch(session_id, session.cursor)
-            if page is None:  # OXP has nothing for this session yet
-                break
-            events, skipped = _usable_events(page, session_id, session.cursor)
-            stored = self._sessions.add_events(session_id, events)
-            stored_total += stored
-            if self._metrics is not None:
-                self._metrics.record_collected(stored)
-                self._metrics.record_skipped(skipped)
-            if not page.has_more:
-                break
-            if stored == 0:  # no progress: stop rather than ask for the same page forever
-                return stored_total
+            if page is not None:  # None: OXP has nothing for this session yet
+                events, skipped = _usable_events(page, session_id, session.cursor)
+                stored = self._sessions.add_events(session_id, events)
+                stored_total += stored
+                if self._metrics is not None:
+                    self._metrics.record_collected(stored)
+                    self._metrics.record_skipped(skipped)
+                if page.has_more:
+                    if stored == 0:  # no progress: stop rather than ask for the same page forever
+                        return stored_total
+                    continue
+            current = self._sessions.get(session_id)
+            if current is not None and current.state == "ended" and not sent_after_end:
+                continue  # it ended while that request was in flight: ask once more
+            break
         self._sessions.mark_collected(session_id)
         return stored_total
 

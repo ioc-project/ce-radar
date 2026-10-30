@@ -8,17 +8,17 @@
 #
 # Filter syntax: https://github.com/expr-lang/expr (see ioc-scaling-oxp/event-exporter/README.md).
 rules:
-  - rule: 'type startsWith "tool."'
-    callback_url: "http://host.docker.internal:9100/callback"
+#  - rule: 'type startsWith "tool."'
+#    callback_url: "http://host.docker.internal:9100/callback"
 
-  - rule: 'type startsWith "llm."'
-    callback_url: "http://host.docker.internal:9100/callback"
+#  - rule: 'type startsWith "llm."'
+#    callback_url: "http://host.docker.internal:9100/callback"
 
   - rule: 'type startsWith "topology."'
     callback_url: "http://host.docker.internal:9100/callback"
 
-  - rule: 'data.protocol == "mcp"'
-    callback_url: "http://host.docker.internal:9100/callback"
+#  - rule: 'data.protocol == "mcp"'
+#    callback_url: "http://host.docker.internal:9100/callback"
 
-  - rule: 'data.edge.kind == "agent_handoff" && data.edge.source_agent != data.edge.target_agent'
-    callback_url: "http://host.docker.internal:9100/callback"
+#  - rule: 'data.edge.kind == "agent_handoff" && data.edge.source_agent != data.edge.target_agent'
+#    callback_url: "http://host.docker.internal:9100/callback"

@@ -486,3 +486,95 @@ async def test_event_input_and_output_are_never_logged(rig, caplog):
     assert caplog.records
     assert not [x for x in caplog.records if "SECRET" in x.getMessage()]
     assert "SECRET" not in r.metrics.render().decode()
+
+
+# ---- every event up to the end is requested after the session ended ----
+
+
+def end_state_per_request(r):
+    """Wrap the fake OXP so each request records whether the session had ended when it arrived."""
+    seen = []
+    original = r.oxp.__call__
+
+    def spy(request):
+        seen.append(r.store.get("s1").state if r.store.get("s1") else None)
+        return original(request)
+
+    r.checker.client.get_async_httpx_client()._transport = httpx.MockTransport(spy)
+    return seen
+
+
+async def test_a_request_is_sent_after_the_session_has_ended(rig):
+    r = rig()
+    r.oxp.add("s1", 1, 2)
+    r.start("s1")
+    seen = end_state_per_request(r)
+    await r.checker.run_round()
+    assert seen == ["running"]
+    r.oxp.add("s1", 3, 3)  # produced just before the session completed
+    r.store.apply_event(COMPLETED, "s1")
+    await r.checker.run_round()
+    assert seen[-1] == "ended"
+    assert r.ids("s1") == [eid(1), eid(2), eid(3)] and r.store.get("s1").final_pending is False
+
+
+async def test_a_session_that_ends_during_a_request_is_asked_again_after_it_ended(rig):
+    r = rig()
+    r.oxp.add("s1", 1, 2)
+    r.start("s1")
+    original = r.oxp.__call__
+    seen = []
+
+    def completes_mid_request(request):
+        seen.append(r.store.get("s1").state)
+        response = original(request)  # the reply was prepared before the session ended
+        if len(seen) == 1:
+            r.oxp.add("s1", 3, 4)  # events produced right up to the end
+            r.store.apply_event(COMPLETED, "s1")
+        return response
+
+    r.checker.client.get_async_httpx_client()._transport = httpx.MockTransport(
+        completes_mid_request
+    )
+    summary = await r.checker.run_round()
+    assert seen == ["running", "ended"]
+    assert r.ids("s1") == [eid(n) for n in range(1, 5)]
+    assert r.store.get("s1").final_pending is False and summary.outcome == "ok"
+    await r.checker.run_round()
+    assert len(seen) == 2  # fully collected after the end: not asked again
+
+
+async def test_a_failed_request_after_the_end_leaves_the_final_pass_pending(rig):
+    r = rig()
+    r.oxp.add("s1", 1, 2)
+    r.start("s1")
+    await r.checker.run_round()
+    r.store.apply_event(COMPLETED, "s1")
+    r.oxp.fail["s1"] = httpx.Response(500)
+    await r.checker.run_round()
+    assert r.store.get("s1").final_pending is True
+    del r.oxp.fail["s1"]
+    r.oxp.add("s1", 3, 3)
+    await r.checker.run_round()
+    assert r.ids("s1") == [eid(1), eid(2), eid(3)] and r.store.get("s1").final_pending is False
+
+
+async def test_a_multi_page_session_that_ends_mid_collection_is_finished_after_the_end(rig):
+    r = rig(events_page_size=3)
+    r.oxp.add("s1", 1, 9)
+    r.start("s1")
+    original = r.oxp.__call__
+    seen = []
+
+    def completes_on_second_page(request):
+        seen.append(r.store.get("s1").state)
+        if len(seen) == 2:
+            r.store.apply_event(COMPLETED, "s1")
+        return original(request)
+
+    r.checker.client.get_async_httpx_client()._transport = httpx.MockTransport(
+        completes_on_second_page
+    )
+    await r.checker.run_round()
+    assert r.ids("s1") == [eid(n) for n in range(1, 10)]
+    assert seen[-1] == "ended" and r.store.get("s1").final_pending is False

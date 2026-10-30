@@ -28,6 +28,8 @@ Note: the end event type is `completed`; the event schema does not allow `topolo
 | Overlap | none; rounds and sessions are sequential |
 | No due sessions | no request |
 
+Final pass rule: an ended session is marked collected only when a request that was sent after it ended has caught up. If the session ends while a request is in flight, the collector asks again before finishing, so every event up to the end is requested after the end. A failed request leaves the final pass pending for the next round.
+
 Cursor rule: after a page, the cursor becomes the last stored `event_id` only after that page's events are stored.
 
 ## Outcome mapping (per request)

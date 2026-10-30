@@ -25,7 +25,7 @@ All data is in memory (spec FR-023). Nothing is persisted, so there is no migrat
 | `running` | `completed` | `ended`, `ended_at` set, `final_pending=True` |
 | `ended` | `started` | unchanged (not reopened) |
 | `ended` | `completed` | unchanged |
-| `ended`, `final_pending` | collection succeeded with `has_more=false` | `final_pending=False` |
+| `ended`, `final_pending` | a request sent after the session ended caught up (`has_more=false`, or nothing yet) | `final_pending=False` |
 | `running` | idle longer than `IOCCE_RUNNING_SESSION_MAX_AGE_SECONDS` (checked at the start of each round) | `ended` (stale), `ended_at=now`, `final_pending=True`, `store_dropped{kind="stale"}` +1 |
 
 A session is **due for collection** when `state == running`, or `final_pending` is true.
