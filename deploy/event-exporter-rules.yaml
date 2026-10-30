@@ -14,7 +14,7 @@ rules:
 #  - rule: 'type startsWith "llm."'
 #    callback_url: "http://host.docker.internal:9100/callback"
 
-  - rule: 'type startsWith "topology."'
+  - rule: 'type startsWith "topology.session."'
     callback_url: "http://host.docker.internal:9100/callback"
 
 #  - rule: 'data.protocol == "mcp"'
