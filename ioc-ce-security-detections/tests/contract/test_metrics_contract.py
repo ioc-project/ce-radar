@@ -18,7 +18,7 @@ def test_metrics_is_scrapeable_text_before_any_check(settings, state):
     assert {"oxp_checks", "oxp_check_duration_seconds"} <= names(r.text)
 
 
-def test_metrics_exposes_required_series_after_checks(settings, state):
+def test_metrics_exposes_required_series_after_requests(settings, state):
     import time
 
     from ioc_ce_security_detections.state import HealthState  # noqa: F401
@@ -31,9 +31,10 @@ def test_metrics_exposes_required_series_after_checks(settings, state):
     app = create_app(
         settings,
         state,
-        transport=httpx.MockTransport(lambda r: httpx.Response(200)),
+        transport=httpx.MockTransport(lambda r: httpx.Response(404)),
         sleep=fast_sleep,
     )
+    app.state.sessions.apply_event("topology.session.started", "s-1")
     with TestClient(app) as c:
         deadline = time.monotonic() + 3
         while time.monotonic() < deadline and "oxp_up" not in c.get("/metrics").text:
@@ -60,3 +61,50 @@ def test_metrics_makes_no_outbound_call(settings, state, monkeypatch):
 def test_only_get_allowed(settings, state, path):
     with TestClient(create_app(settings, state, run_checker=False)) as c:
         assert c.post(path).status_code == 405
+
+
+def test_session_and_collection_series_exist_before_any_activity(settings, state):
+    with TestClient(create_app(settings, state, run_checker=False)) as c:
+        text = c.get("/metrics").text
+    assert {
+        "sessions_running",
+        "sessions_ended",
+        "collection_rounds",
+        "collected_events",
+        "collection_events_skipped",
+        "store_dropped",
+    } <= names(text)
+    assert "sessions_running 0.0" in text and "sessions_ended 0.0" in text
+    for outcome in ("ok", "partial", "failed", "idle"):
+        assert f'collection_rounds_total{{outcome="{outcome}"}} 0.0' in text
+    for kind in ("events", "sessions", "stale"):
+        assert f'store_dropped_total{{kind="{kind}"}} 0.0' in text
+    assert "collected_events_total 0.0" in text and "collection_events_skipped_total 0.0" in text
+
+
+def test_existing_series_are_still_exposed(settings, state):
+    with TestClient(create_app(settings, state, run_checker=False)) as c:
+        text = c.get("/metrics").text
+    assert {
+        "oxp_checks",
+        "oxp_check_duration_seconds",
+        "callback_events",
+        "callback_rejected",
+    } <= names(text)
+
+
+def test_session_gauges_follow_callback_events(settings, state, validator):
+    import json
+
+    from tests.conftest import FIXTURES
+
+    app = create_app(settings, state, run_checker=False, validator=validator)
+    headers = {"content-type": "application/json"}
+    with TestClient(app) as c:
+        for name in ("started", "completed"):
+            body = (FIXTURES / "valid" / f"topology.session.{name}.json").read_text()
+            assert c.post("/callback", content=body, headers=headers).status_code == 200
+            text = c.get("/metrics").text
+            running, ended = (1, 0) if name == "started" else (0, 1)
+            assert f"sessions_running {running}.0" in text and f"sessions_ended {ended}.0" in text
+    assert json.loads(body)["session"]["id"] == "s-1"

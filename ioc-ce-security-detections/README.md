@@ -1,17 +1,19 @@
 # IoC CE Security Detections
 
-A small FastAPI service. Today it periodically checks the OXP API and exposes the result; it is expected to grow beyond health monitoring (formerly named `oxp-health-monitor`).
+A small FastAPI service. It tracks agent sessions from the events the OXP event exporter delivers, collects each running session's events from the OXP API, and exposes its own health and metrics (formerly named `oxp-health-monitor`).
 
-- `GET /health` returns service liveness plus the latest OXP check result. The HTTP status is always 200 while the process runs; OXP availability is in the body (`reachable`, `unreachable` or `unknown`).
+- `GET /health` returns service liveness plus the outcome of the latest request made to OXP. The HTTP status is always 200 while the process runs; OXP availability is in the body (`reachable`, `unreachable` or `unknown`).
 - `GET /metrics` returns Prometheus metrics.
 - `POST /callback` receives realtime client events from the OXP event exporter (see below).
 - Nothing else is served (no `/docs`, no `/openapi.json`). Everything is plain HTTP; there is no TLS and no redirect.
 
-Every `IOCCE_CHECK_INTERVAL_SECONDS` the service sends `GET <IOCCE_OXP_API_BASE_URL>/healthz` through the `oxp-client` library and treats HTTP 200 within `IOCCE_CHECK_TIMEOUT_SECONDS` as success. Any other status, a timeout, a connection error, or a redirect (not followed) is a failure.
+Sessions: a `topology.session.started` event delivered to the callback records the session as running; a `topology.session.completed` event marks it ended (OXP's event schema has no `topology.session.ended`). Every `IOCCE_CHECK_INTERVAL_SECONDS` a collection round visits each running session, plus ended sessions awaiting one last pass, and asks OXP through the `oxp-client` library for that session's events with `start_event_id=<last stored event id>` and `limit=IOCCE_EVENTS_PAGE_SIZE`, paging while OXP reports more. Only new events are transferred, and each is stored once, in order, under its session. With no sessions to visit no request is made. Each request has a total deadline of `IOCCE_CHECK_TIMEOUT_SECONDS`, and redirects are not followed.
 
-**Limitation:** the OXP API's `/healthz` is a liveness probe. It does not verify the databases behind the API, so an API that is up with its databases down still reports `reachable`.
+**OXP status.** `/health` and `oxp_up` follow the latest request made during collection: success on a normal reply (including a 4xx about one session), failure on a connection error, a timeout, a 5xx or a redirect. A 404 or empty page for a session OXP has not indexed yet is "nothing yet", not a failure; any other 4xx fails that session only and it is retried next round. The status stays `unknown` until a request has been made and keeps its last value while no sessions are running, so read `last_check_at` for its age.
 
-The check uses the published `oxp-client` package (pinned in `pyproject.toml`). The service has no other dependency on the OXP code.
+**Storage.** Sessions and events are held in memory only and are lost on restart; sessions that started earlier are learned again when their next event arrives. Events per session, ended sessions kept, and the idle age of a running session are bounded (see the settings below); a running session with no activity for `IOCCE_RUNNING_SESSION_MAX_AGE_SECONDS` is marked ended (stale) and collected one last time. Drops are counted in `store_dropped_total`. If OXP no longer holds a session's last stored event, that session fails every round (reported per session) until it expires. Event `input` and `output` are held but never logged or returned.
+
+Requests use the published `oxp-client` package (pinned in `pyproject.toml`). The service has no other dependency on the OXP code.
 
 ## Registry access
 
@@ -42,14 +44,18 @@ All settings are environment variables (or `.env`). Invalid configuration exits 
 |----------|---------|-------|
 | `IOCCE_OXP_API_BASE_URL` | required | `http` or `https`, with a host. No credentials, query or fragment. A path prefix is allowed. |
 | `IOCCE_OXP_VERIFY_TLS` | `true` | Verify the OXP API's TLS certificate |
-| `IOCCE_CHECK_INTERVAL_SECONDS` | `30` | Pause between checks; must be > 0 |
-| `IOCCE_CHECK_TIMEOUT_SECONDS` | `10` | Total deadline per check; must be > 0. A value above the interval logs a warning. |
+| `IOCCE_CHECK_INTERVAL_SECONDS` | `30` | Pause between collection rounds; must be > 0 |
+| `IOCCE_CHECK_TIMEOUT_SECONDS` | `10` | Total deadline per request to OXP; must be > 0. A value above the interval logs a warning. |
 | `IOCCE_HOST` | `0.0.0.0` | Listen address |
 | `IOCCE_PORT` | `8080` | Listen port, 1-65535 |
 | `IOCCE_LOG_LEVEL` | `info` | `debug`, `info`, `warning`, `error` or `critical` (case-insensitive). Applies to the service and uvicorn logs. An invalid value exits with code 2. |
 | `IOCCE_EVENT_SCHEMA_PATH` | `../ioc-scaling-oxp/event-exporter/internal/otlp/realtime-client-event.schema.json` | Event schema file. The service exits with code 2 if it cannot be loaded. The container sets it to `/app/schema/...`. |
 | `IOCCE_CALLBACK_PATH` | `/callback` | Must start with `/` and not be `/health` or `/metrics` |
 | `IOCCE_MAX_BODY_BYTES` | `1048576` | Largest accepted callback body; must be > 0 |
+| `IOCCE_MAX_EVENTS_PER_SESSION` | `10000` | Events kept per session; the oldest are dropped first. Must be > 0. |
+| `IOCCE_MAX_ENDED_SESSIONS` | `1000` | Ended sessions kept; the oldest ended are dropped first. Must be > 0. |
+| `IOCCE_EVENTS_PAGE_SIZE` | `500` | Events requested per page, 2-1000 (1000 is OXP's maximum) |
+| `IOCCE_RUNNING_SESSION_MAX_AGE_SECONDS` | `86400` | A running session with no activity for this long is ended as stale; must be > 0 |
 
 ## Callback
 
@@ -57,7 +63,7 @@ All settings are environment variables (or `.env`). Invalid configuration exits 
 
 | Status | When |
 |--------|------|
-| 200 `{"status":"accepted"}` | The event conforms. It is logged (type, session id, source service) and counted. Events are not stored or forwarded. |
+| 200 `{"status":"accepted"}` | The event conforms. It is logged (type, session id, source service) and counted. Session start and completion events update the session store; other events are only counted. Events are not forwarded. |
 | 400 | Body is empty, not JSON, or not a JSON object |
 | 405 | Any method other than POST (`Allow: POST`) |
 | 413 | Body larger than `IOCCE_MAX_BODY_BYTES` |
@@ -85,10 +91,15 @@ Compose takes every `IOCCE_*` setting from the environment (defaults match the t
 
 | Series | Meaning |
 |--------|---------|
-| `oxp_checks_total{outcome="success\|failure"}` | Checks by outcome (both start at 0) |
-| `oxp_check_duration_seconds` | Histogram of check durations |
-| `oxp_up` | 1 if the latest check succeeded, else 0. Absent until the first check. |
+| `oxp_checks_total{outcome="success\|failure"}` | OXP requests by outcome (both start at 0) |
+| `oxp_check_duration_seconds` | Histogram of OXP request durations |
+| `oxp_up` | 1 if the latest OXP request succeeded, else 0. Absent until the first request. |
 | `oxp_last_success_timestamp_seconds` | Unix time of the last success. Absent until the first success. |
+| `sessions_running`, `sessions_ended` | Sessions currently running, and ended sessions still held |
+| `collection_rounds_total{outcome}` | Rounds by outcome: `ok`, `partial`, `failed`, `idle` (all start at 0) |
+| `collected_events_total` | Events collected from OXP and stored |
+| `collection_events_skipped_total` | Malformed events skipped during collection |
+| `store_dropped_total{kind}` | Drops by bound: `events`, `sessions`, `stale` (all start at 0) |
 | `callback_events_total{type}` | Accepted callback events by event type |
 | `callback_rejected_total{reason}` | Rejected deliveries: `unsupported_media_type`, `payload_too_large`, `invalid_json`, `schema_violation` (all start at 0). Wrong-method requests are not counted. |
 
@@ -100,4 +111,4 @@ uv run ruff check . && uv run ruff format --check .
 uv run mypy
 ```
 
-Design documents: `specs/001-oxp-health-monitor/` and `specs/002-event-exporter-callback/`.
+Design documents: `specs/001-oxp-health-monitor/`, `specs/002-event-exporter-callback/` and `specs/005-session-event-tracking/`.

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 from dataclasses import asdict
+from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import FastAPI, Request
@@ -13,6 +14,7 @@ from fastapi.responses import JSONResponse
 from ioc_ce_security_detections.config import Settings
 from ioc_ce_security_detections.events import EventValidator, ValidationIssue
 from ioc_ce_security_detections.metrics import Metrics
+from ioc_ce_security_detections.sessions import SessionStore
 
 logger = logging.getLogger(__name__)
 
@@ -25,6 +27,14 @@ def _log_received(event: dict[str, Any]) -> None:
         event["session"]["id"],
         event["source"]["service_name"],
     )
+
+
+def _event_time(event: dict[str, Any]) -> datetime | None:
+    try:
+        parsed = datetime.fromisoformat(event["time"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
 
 
 def _reject(
@@ -61,7 +71,11 @@ async def _read_capped(request: Request, limit: int) -> bytes | None:
 
 
 def register_callback(
-    app: FastAPI, settings: Settings, validator: EventValidator, metrics: Metrics
+    app: FastAPI,
+    settings: Settings,
+    validator: EventValidator,
+    metrics: Metrics,
+    sessions: SessionStore,
 ) -> None:
     @app.post(settings.callback_path)
     async def callback(request: Request) -> JSONResponse:
@@ -105,4 +119,5 @@ def register_callback(
             return _reject(metrics, 422, "schema_violation", issues)
         metrics.record_event(event["type"])
         _log_received(event)
+        sessions.apply_event(event["type"], event["session"]["id"], _event_time(event))
         return JSONResponse({"status": "accepted"})

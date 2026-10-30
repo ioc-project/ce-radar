@@ -14,7 +14,7 @@ EVENT = (FIXTURES / "valid" / "tool.started.json").read_bytes()
 JSON = {"content-type": "application/json"}
 
 
-def test_callback_accepts_events_while_the_oxp_check_is_failing(settings, state, validator):
+def test_callback_accepts_events_while_oxp_requests_are_failing(settings, state, validator):
     async def fast_sleep(_: float) -> None:
         await asyncio.sleep(0.001)  # must yield, or the checker loop starves the event loop
 
@@ -25,10 +25,11 @@ def test_callback_accepts_events_while_the_oxp_check_is_failing(settings, state,
         transport=httpx.MockTransport(lambda request: httpx.Response(503)),
         sleep=fast_sleep,
     )
+    app.state.sessions.apply_event("topology.session.started", "s-1")
     with TestClient(app) as client:
         deadline = time.monotonic() + 5
         while client.get("/health").json()["oxp"]["status"] != "unreachable":
-            assert time.monotonic() < deadline, "the failing check never registered"
+            assert time.monotonic() < deadline, "the failing request never registered"
             time.sleep(0.01)
         assert client.post("/callback", content=EVENT, headers=JSON).status_code == 200
 

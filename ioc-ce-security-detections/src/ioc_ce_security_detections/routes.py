@@ -1,4 +1,4 @@
-"""HTTP routes. Handlers read stored state only and never trigger a check."""
+"""HTTP routes. Handlers read stored state only and never trigger a request to OXP."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from ioc_ce_security_detections.callback import register_callback
 from ioc_ce_security_detections.config import Settings
 from ioc_ce_security_detections.events import EventValidator
 from ioc_ce_security_detections.metrics import CONTENT_TYPE, Metrics
+from ioc_ce_security_detections.sessions import SessionStore
 from ioc_ce_security_detections.state import HealthState, OxpStatus
 
 
@@ -33,6 +34,7 @@ def register_routes(
     *,
     settings: Settings | None = None,
     validator: EventValidator | None = None,
+    sessions: SessionStore | None = None,
 ) -> None:
     @app.get("/health", response_model=HealthReport)
     def health() -> HealthReport:
@@ -51,4 +53,6 @@ def register_routes(
         return Response(content=metrics.render(), media_type=CONTENT_TYPE)
 
     if settings is not None and validator is not None:
-        register_callback(app, settings, validator, metrics)
+        register_callback(
+            app, settings, validator, metrics, sessions if sessions is not None else SessionStore()
+        )
