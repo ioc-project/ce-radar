@@ -13,6 +13,7 @@ All data is in memory (spec FR-023). Nothing is persisted, so there is no migrat
 | `ended_at` | datetime \| None | Event `time` of the `completed` event, or the time the session was marked stale. |
 | `cursor` | string \| None | `event_id` of the newest stored event; `None` until something is stored. |
 | `final_pending` | bool | True from `completed` until one collection after it succeeds. |
+| `final_ready_at` | datetime \| None | Receipt time of the end plus `IOCCE_EVENT_INDEX_DELAY_SECONDS`; the final request is not sent before it. |
 | `events` | bounded deque of Collected Event | Oldest dropped at `IOCCE_MAX_EVENTS_PER_SESSION`. |
 
 ### State transitions
@@ -28,7 +29,7 @@ All data is in memory (spec FR-023). Nothing is persisted, so there is no migrat
 | `ended`, `final_pending` | a request sent after the session ended caught up (`has_more=false`, or nothing yet) | `final_pending=False` |
 | `running` | idle longer than `IOCCE_RUNNING_SESSION_MAX_AGE_SECONDS` (checked at the start of each round) | `ended` (stale), `ended_at=now`, `final_pending=True`, `store_dropped{kind="stale"}` +1 |
 
-A session is **due for collection** when `state == running`, or `final_pending` is true.
+A session is **due for collection** when `state == running`, or `final_pending` is true and `final_ready_at` has passed.
 
 ## Collected Event
 
@@ -56,5 +57,6 @@ The existing `CheckResult` (`checked_at`, `success`, `duration_seconds`, `reason
 | `IOCCE_MAX_ENDED_SESSIONS` | 1000 | integer > 0 |
 | `IOCCE_EVENTS_PAGE_SIZE` | 500 | 2 to 1000 |
 | `IOCCE_RUNNING_SESSION_MAX_AGE_SECONDS` | 86400 | number > 0 |
+| `IOCCE_EVENT_INDEX_DELAY_SECONDS` | 5 | number >= 0 |
 
 `IOCCE_CHECK_INTERVAL_SECONDS` is now the pause between collection rounds and `IOCCE_CHECK_TIMEOUT_SECONDS` the deadline of each OXP request; names, defaults and validation are unchanged.

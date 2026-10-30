@@ -47,6 +47,7 @@ def test_session_start_collection_and_completion(validator):
         oxp_api_base_url="http://oxp.test",
         check_timeout_seconds=1,
         events_page_size=4,
+        event_index_delay_seconds=0.05,
     )
     app = create_app(
         settings,

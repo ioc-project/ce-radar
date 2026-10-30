@@ -145,3 +145,11 @@ description: "Task list for Session Tracking and Incremental Event Collection"
 2. **Increment 2**: Phase 4 swaps the `/healthz` check for collection and keeps `/health` working.
 3. **Increment 3**: Phase 5 adds the operator-facing metrics and the end-to-end lifecycle test.
 4. **Finish**: Phase 6 hardens, documents and cleans up.
+
+## Phase 7: Follow-up - final request after the OXP indexing delay
+
+- [x] T036 Fix the race where a session completing during an in-flight request cleared its final pass: `_collect` in `PKG/checker.py` marks an ended session collected only when a request sent after the end has caught up, and asks again otherwise; tests in `SVC/tests/unit/test_collector.py`
+- [x] T037 Add `IOCCE_EVENT_INDEX_DELAY_SECONDS` (default 5, >= 0) to `PKG/config.py`, README, `.env.example` and `SVC/docker-compose.yml`, with tests in `SVC/tests/unit/test_config_sessions.py`
+- [x] T038 Add `final_ready_at` and `final_ready()` to `PKG/sessions.py`: set from the service's receipt time of the end (also for stale ends), `due_sessions()` skips an ended session until it has passed; tests in `SVC/tests/unit/test_sessions.py`
+- [x] T039 In `PKG/checker.py`, send the last request only once `final_ready`, and when a session ends mid-request ask again only after the delay; tests for the wait, every post-end request being at least the delay after the end, the mid-request case, stale sessions and retry after a failure
+

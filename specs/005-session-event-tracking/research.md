@@ -37,6 +37,7 @@ All unknowns from the Technical Context are resolved below. Findings about OXP c
 ## R6. Bounds
 
 - **Decision**: Four new optional settings with defaults: `IOCCE_MAX_EVENTS_PER_SESSION=10000`, `IOCCE_MAX_ENDED_SESSIONS=1000`, `IOCCE_EVENTS_PAGE_SIZE=500` (2 to 1000; 1000 is the OXP maximum and a resumed page must hold more than the repeated cursor event), `IOCCE_RUNNING_SESSION_MAX_AGE_SECONDS=86400`. Events per session are kept in a `deque(maxlen=...)`; the oldest are dropped and counted. Ended sessions are evicted oldest-ended first and counted. A running session with no activity for the idle age is marked ended (stale) at the start of a round, so sessions whose sender died do not stay running forever; the expected running count is in the hundreds (spec assumption).
+- **Decision (index delay)**: `IOCCE_EVENT_INDEX_DELAY_SECONDS` (default 5, 0 disables the wait) delays the final request after an end. The callback delivers events straight from the exporter, while OXP serves them from its store, so a request sent the instant a session completes could still miss the last events. The delay is measured from the service's receipt time, not the event's `time`, so sender clock skew cannot shorten it.
 - **Rationale**: Gives FR-024 and SC-008 a fixed ceiling per session and per retained history. The cursor lives outside the deque, so dropping old events never causes re-download.
 - **Risk**: A single event can be up to the callback's size scale; the bound is by count, not bytes. Accepted for now and documented.
 

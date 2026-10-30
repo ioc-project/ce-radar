@@ -43,6 +43,7 @@ def create_app(
         settings.max_ended_sessions,
         settings.max_events_per_session,
         settings.running_session_max_age_seconds,
+        index_delay_seconds=settings.event_index_delay_seconds,
         on_drop=metrics.record_drop,
     )
     metrics.bind_sessions(sessions)
@@ -79,7 +80,7 @@ def log_startup(settings: Settings) -> None:
     logger.info(
         "Starting: listen=%s:%d oxp_api=%s verify_tls=%s interval=%gs timeout=%gs "
         "callback=%s schema=%s max_body=%d max_events_per_session=%d max_ended_sessions=%d "
-        "events_page_size=%d running_session_max_age=%gs",
+        "events_page_size=%d running_session_max_age=%gs event_index_delay=%gs",
         settings.host,
         settings.port,
         settings.oxp_api_base_url,
@@ -93,6 +94,7 @@ def log_startup(settings: Settings) -> None:
         settings.max_ended_sessions,
         settings.events_page_size,
         settings.running_session_max_age_seconds,
+        settings.event_index_delay_seconds,
     )
     if settings.check_timeout_seconds > settings.check_interval_seconds:
         logger.warning(

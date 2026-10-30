@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections import OrderedDict, deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
 STARTED = "topology.session.started"
@@ -31,6 +31,8 @@ class Session:
     # event_id of the newest stored event; the next request to OXP starts from it.
     cursor: str | None = None
     final_pending: bool = False
+    # Earliest time the final request may be sent: OXP may still be indexing events until then.
+    final_ready_at: datetime | None = None
     events: deque[dict[str, Any]] = field(init=False)
 
     def __post_init__(self) -> None:
@@ -44,12 +46,14 @@ class SessionStore:
         max_events_per_session: int = 10_000,
         max_running_age_seconds: float = 86_400,
         *,
+        index_delay_seconds: float = 0,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
         on_drop: DropHandler | None = None,
     ) -> None:
         self._max_ended = max_ended_sessions
         self._max_events = max_events_per_session
         self._max_age = max_running_age_seconds
+        self._index_delay = timedelta(seconds=index_delay_seconds)
         self._clock = clock
         self._on_drop = on_drop
         self._sessions: dict[str, Session] = {}
@@ -68,8 +72,18 @@ class SessionStore:
         return self._sessions.get(session_id)
 
     def due_sessions(self) -> list[Session]:
-        """Sessions to collect now: running ones, and ended ones awaiting their final pass."""
-        return [s for s in self._sessions.values() if s.state == "running" or s.final_pending]
+        """Sessions to collect now: running ones, and ended ones whose final pass is ready."""
+        now = self._clock()
+        return [
+            s
+            for s in self._sessions.values()
+            if s.state == "running" or (s.final_pending and self._final_ready(s, now))
+        ]
+
+    def final_ready(self, session_id: str) -> bool:
+        """True when an ended session's final request may be sent (the index delay has passed)."""
+        session = self._sessions.get(session_id)
+        return session is not None and session.state == "ended" and self._final_ready(session)
 
     def apply_event(
         self, event_type: str, session_id: str | None, event_time: datetime | None = None
@@ -124,10 +138,15 @@ class SessionStore:
             self._dropped("stale", len(stale))
         return len(stale)
 
+    def _final_ready(self, session: Session, now: datetime | None = None) -> bool:
+        return session.final_ready_at is None or session.final_ready_at <= (now or self._clock())
+
     def _end(self, session: Session, ended_at: datetime) -> None:
         session.state = "ended"
         session.ended_at = ended_at
         session.final_pending = True
+        # Our own receipt time, not the event's: it does not depend on the sender's clock.
+        session.final_ready_at = self._clock() + self._index_delay
         self._ended[session.id] = None
         evicted = 0
         while len(self._ended) > self._max_ended:

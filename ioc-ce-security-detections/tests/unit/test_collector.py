@@ -1,5 +1,6 @@
 import asyncio
 import logging
+from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
@@ -11,10 +12,28 @@ from ioc_ce_security_detections.sessions import COMPLETED, STARTED, SessionStore
 from ioc_ce_security_detections.state import HealthState
 from tests.fake_oxp import FakeOxp, make_event
 
+T0 = datetime(2026, 10, 30, 12, 0, 0, tzinfo=UTC)
+
+
+class Clock:
+    def __init__(self):
+        self.now = T0
+
+    def __call__(self):
+        return self.now
+
+    def advance(self, seconds):
+        self.now += timedelta(seconds=seconds)
+
 
 class Rig:
-    def __init__(self, **settings):
-        defaults = {"events_page_size": 100, "check_timeout_seconds": 0.5}
+    def __init__(self, clock=None, **settings):
+        # The index delay is 0 unless a test asks for one, so ended sessions are ready at once.
+        defaults = {
+            "events_page_size": 100,
+            "check_timeout_seconds": 0.5,
+            "event_index_delay_seconds": 0,
+        }
         self.settings = Settings(
             _env_file=None, oxp_api_base_url="http://oxp.test:8000", **(defaults | settings)
         )
@@ -25,6 +44,8 @@ class Rig:
             self.settings.max_ended_sessions,
             self.settings.max_events_per_session,
             self.settings.running_session_max_age_seconds,
+            index_delay_seconds=self.settings.event_index_delay_seconds,
+            **({"clock": clock} if clock else {}),
             on_drop=lambda kind, n: (
                 self.drops.append((kind, n)),
                 self.metrics.record_drop(kind, n),
@@ -578,3 +599,109 @@ async def test_a_multi_page_session_that_ends_mid_collection_is_finished_after_t
     await r.checker.run_round()
     assert r.ids("s1") == [eid(n) for n in range(1, 10)]
     assert seen[-1] == "ended" and r.store.get("s1").final_pending is False
+
+
+# ---- the final request waits for the assumed OXP indexing delay ----
+
+
+async def test_the_final_request_waits_for_the_index_delay(rig):
+    clock = Clock()
+    r = rig(clock=clock, event_index_delay_seconds=5)
+    r.oxp.add("s1", 1, 2)
+    r.start("s1")
+    await r.checker.run_round()
+    r.oxp.add("s1", 3, 3)
+    r.store.apply_event(COMPLETED, "s1")
+    sent = len(r.oxp.requests)
+
+    clock.advance(4.9)
+    summary = await r.checker.run_round()
+    assert (summary.sessions, summary.outcome) == (0, "idle")
+    assert len(r.oxp.requests) == sent and r.store.get("s1").final_pending is True
+
+    clock.advance(0.1)
+    summary = await r.checker.run_round()
+    assert summary.sessions == 1 and len(r.oxp.requests) == sent + 1
+    assert r.ids("s1") == [eid(1), eid(2), eid(3)] and r.store.get("s1").final_pending is False
+
+
+async def test_every_request_after_the_end_is_at_least_the_delay_after_the_end(rig):
+    clock = Clock()
+    r = rig(clock=clock, event_index_delay_seconds=5, events_page_size=2)
+    r.oxp.add("s1", 1, 7)
+    r.start("s1")
+    original = r.oxp.__call__
+    sent_at = []
+
+    def spy(request):
+        sent_at.append((clock.now, r.store.get("s1").state))
+        return original(request)
+
+    r.checker.client.get_async_httpx_client()._transport = httpx.MockTransport(spy)
+    clock.advance(10)
+    r.store.apply_event(COMPLETED, "s1")
+    ended = clock.now
+    for _ in range(4):
+        await r.checker.run_round()
+        clock.advance(2)
+    assert sent_at, "the final pass never ran"
+    assert all(t >= ended + timedelta(seconds=5) for t, _ in sent_at)
+    assert r.ids("s1") == [eid(n) for n in range(1, 8)] and not r.store.get("s1").final_pending
+
+
+async def test_a_session_ending_mid_request_is_asked_again_only_after_the_delay(rig):
+    clock = Clock()
+    r = rig(clock=clock, event_index_delay_seconds=5)
+    r.oxp.add("s1", 1, 2)
+    r.start("s1")
+    original = r.oxp.__call__
+    sent_at = []
+
+    def completes_mid_request(request):
+        sent_at.append(clock.now)
+        response = original(request)
+        if len(sent_at) == 1:
+            r.oxp.add("s1", 3, 4)
+            r.store.apply_event(COMPLETED, "s1")
+        return response
+
+    r.checker.client.get_async_httpx_client()._transport = httpx.MockTransport(
+        completes_mid_request
+    )
+    await r.checker.run_round()
+    assert len(sent_at) == 1  # it ended mid-request, so it must wait out the delay
+    assert r.store.get("s1").final_pending is True and r.ids("s1") == [eid(1), eid(2)]
+    clock.advance(5)
+    await r.checker.run_round()
+    assert len(sent_at) == 2 and sent_at[1] >= sent_at[0] + timedelta(seconds=5)
+    assert r.ids("s1") == [eid(n) for n in range(1, 5)] and not r.store.get("s1").final_pending
+
+
+async def test_a_stale_session_also_waits_for_the_delay(rig):
+    clock = Clock()
+    r = rig(clock=clock, event_index_delay_seconds=5, running_session_max_age_seconds=100)
+    r.oxp.add("s1", 1, 1)
+    r.start("s1")
+    await r.checker.run_round()
+    clock.advance(101)
+    await r.checker.run_round()  # ends it as stale; nothing to ask yet
+    assert r.store.get("s1").state == "ended" and r.store.get("s1").final_pending is True
+    n = len(r.oxp.requests)
+    clock.advance(5)
+    await r.checker.run_round()
+    assert len(r.oxp.requests) == n + 1 and r.store.get("s1").final_pending is False
+
+
+async def test_a_failed_final_request_is_retried_without_waiting_again(rig):
+    clock = Clock()
+    r = rig(clock=clock, event_index_delay_seconds=5)
+    r.oxp.add("s1", 1, 1)
+    r.start("s1")
+    r.store.apply_event(COMPLETED, "s1")
+    clock.advance(5)
+    r.oxp.fail["s1"] = httpx.Response(500)
+    await r.checker.run_round()
+    assert r.store.get("s1").final_pending is True
+    del r.oxp.fail["s1"]
+    await r.checker.run_round()
+    assert r.ids("s1") == [eid(1)] and r.store.get("s1").final_pending is False

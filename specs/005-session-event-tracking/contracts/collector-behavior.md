@@ -28,7 +28,7 @@ Note: the end event type is `completed`; the event schema does not allow `topolo
 | Overlap | none; rounds and sessions are sequential |
 | No due sessions | no request |
 
-Final pass rule: an ended session is marked collected only when a request that was sent after it ended has caught up. If the session ends while a request is in flight, the collector asks again before finishing, so every event up to the end is requested after the end. A failed request leaves the final pass pending for the next round.
+Final pass rule: an ended session is marked collected only when a request sent at least `IOCCE_EVENT_INDEX_DELAY_SECONDS` after the end was received has caught up (the delay is measured on the service's clock from when the end arrived). Until then the session is not asked about. If the session ends while a request is in flight, the collector asks again once the delay has passed (in the same round if it already has, otherwise in a later round), so every event up to the end is requested after the end. A failed request leaves the final pass pending for the next round.
 
 Cursor rule: after a page, the cursor becomes the last stored `event_id` only after that page's events are stored.
 

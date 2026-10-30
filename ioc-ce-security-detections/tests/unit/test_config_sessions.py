@@ -12,6 +12,7 @@ def test_defaults():
     assert s.max_ended_sessions == 1_000
     assert s.events_page_size == 500
     assert s.running_session_max_age_seconds == 86_400
+    assert s.event_index_delay_seconds == 5
 
 
 def test_env_overrides(monkeypatch):
@@ -19,11 +20,13 @@ def test_env_overrides(monkeypatch):
     monkeypatch.setenv("IOCCE_MAX_ENDED_SESSIONS", "7")
     monkeypatch.setenv("IOCCE_EVENTS_PAGE_SIZE", "1000")
     monkeypatch.setenv("IOCCE_RUNNING_SESSION_MAX_AGE_SECONDS", "60.5")
+    monkeypatch.setenv("IOCCE_EVENT_INDEX_DELAY_SECONDS", "2.5")
     s = Settings(**BASE)
     assert s.max_events_per_session == 50
     assert s.max_ended_sessions == 7
     assert s.events_page_size == 1000
     assert s.running_session_max_age_seconds == 60.5
+    assert s.event_index_delay_seconds == 2.5
 
 
 @pytest.mark.parametrize(
@@ -59,3 +62,11 @@ def test_error_line_does_not_echo_the_value(monkeypatch):
 
 def test_no_new_setting_is_required():
     Settings(**BASE)
+
+
+def test_index_delay_may_be_zero_but_not_negative():
+    assert Settings(**BASE, event_index_delay_seconds=0).event_index_delay_seconds == 0
+    with pytest.raises(ValidationError) as exc:
+        Settings(**BASE, event_index_delay_seconds=-1)
+    (line,) = format_errors(exc.value)
+    assert line.startswith("IOCCE_EVENT_INDEX_DELAY_SECONDS:")

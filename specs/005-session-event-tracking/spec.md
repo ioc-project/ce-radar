@@ -124,6 +124,7 @@ The operator used to read OXP reachability from `/health` and `/metrics`, driven
 - **FR-026**: Event `input` and `output` MUST NOT appear in logs, metrics, `/health`, or any other response from the service.
 - **FR-027**: A running session that has had no new stored event and no new session event for the configured idle age (default 24 hours) MUST be marked ended as stale, collected once more, and counted in metrics as a drop of kind stale.
 - **FR-028**: A session with no stored events for which OXP answers "not found" or returns an empty page MUST NOT be recorded as a failure, MUST store nothing, and MUST be asked again in the next round.
+- **FR-029**: The last request for an ended session MUST be sent at least a configured delay (default 5 seconds, the assumed time OXP needs to index an event) after the end was received, and a session is collected only once such a request has caught up; until then the final pass stays pending and is retried.
 
 ### Key Entities
 
@@ -160,5 +161,6 @@ The operator used to read OXP reachability from `/health` and `/metrics`, driven
 - No more than a few hundred sessions are expected to be running at once; collection is sequential per round.
 - OXP's end-of-session event is `topology.session.completed`; its event schema has no `topology.session.ended`, so the user's "ended" wording means that event. The service keeps *ended* as the name of the session state.
 - The idle age for stale running sessions is configurable and defaults to 24 hours.
+- OXP may need some time to index an event after it happens. The service assumes a configurable maximum (default 5 seconds) and sends the last request for an ended session only after it, measured from when the service received the end, not from the sender's clock.
 - During a quiet period with no running sessions the reported OXP status is the one from the last request made; `last_check_at` in `/health` tells the operator how old it is.
 - OXP is queried without a tenant or application scope; scoping to a tenant is out of scope.

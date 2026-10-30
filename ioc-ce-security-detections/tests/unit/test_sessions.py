@@ -266,3 +266,48 @@ def test_bounds_hold_under_load(clock, drops):
     assert sum(n for k, n in drops if k == "sessions") == 290
     assert sum(n for k, n in drops if k == "events") == 300 * 30
     assert total_events == 300 * 50
+
+
+# ---- index delay ----
+
+
+def delayed(clock, delay=5):
+    return SessionStore(
+        max_ended_sessions=3, max_events_per_session=5, clock=clock, index_delay_seconds=delay
+    )
+
+
+def test_an_ended_session_is_due_only_after_the_index_delay(clock):
+    store = delayed(clock)
+    store.apply_event(STARTED, "s1")
+    store.apply_event(COMPLETED, "s1", T0 - timedelta(hours=1))  # the sender's clock is ignored
+    assert store.due_sessions() == [] and store.final_ready("s1") is False
+    clock.advance(4.9)
+    assert store.due_sessions() == [] and store.final_ready("s1") is False
+    clock.advance(0.1)
+    assert [s.id for s in store.due_sessions()] == ["s1"] and store.final_ready("s1") is True
+    store.mark_collected("s1")
+    assert store.due_sessions() == []
+
+
+def test_running_sessions_are_always_due_and_never_final_ready(clock):
+    store = delayed(clock)
+    store.apply_event(STARTED, "s1")
+    assert [s.id for s in store.due_sessions()] == ["s1"] and store.final_ready("s1") is False
+    assert store.final_ready("nope") is False
+
+
+def test_a_stale_session_waits_for_the_delay_too(clock):
+    store = SessionStore(max_running_age_seconds=10, clock=clock, index_delay_seconds=5)
+    store.apply_event(STARTED, "s1")
+    clock.advance(11)
+    store.expire_stale()
+    assert store.due_sessions() == []
+    clock.advance(5)
+    assert [s.id for s in store.due_sessions()] == ["s1"]
+
+
+def test_no_delay_by_default(clock):
+    store = SessionStore(clock=clock)
+    store.apply_event(COMPLETED, "s1")
+    assert store.final_ready("s1") is True and [s.id for s in store.due_sessions()] == ["s1"]

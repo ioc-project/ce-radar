@@ -16,7 +16,7 @@ Replace the periodic `/healthz` check with session management. The callback reco
 **Target Platform**: Linux container, developed on macOS (unchanged)  
 **Project Type**: web-service (single project)  
 **Performance Goals**: `/health`, `/metrics`, `/callback` < 1 s and 100 events/s while collecting across 50 running sessions (SC-006); each OXP request bounded by `IOCCE_CHECK_TIMEOUT_SECONDS`  
-**Constraints**: event `input`/`output` never logged or exposed; endpoints never trigger an OXP request; redirects not followed; no overlap of rounds; memory bounded by four new optional settings  
+**Constraints**: event `input`/`output` never logged or exposed; endpoints never trigger an OXP request; redirects not followed; no overlap of rounds; memory bounded by five new optional settings  
 **Scale/Scope**: hundreds of running sessions, up to 10k events each by default; one instance, one loop
 
 ## Constitution Check
