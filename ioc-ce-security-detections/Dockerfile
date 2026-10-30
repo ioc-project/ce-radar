@@ -26,12 +26,14 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     --mount=type=secret,id=ARTIFACTORY_PASSWORD,env=UV_INDEX_OUTSHIFT_PYPI_PASSWORD \
   uv sync --frozen --no-dev --no-install-project
 
+# uv keys its cache of a local project on pyproject.toml, not on the source files, so without
+# --reinstall-package below a cached wheel of an older source tree is installed.
 COPY ioc-ce-security-detections/src ./src
 
 RUN --mount=type=cache,target=/root/.cache/uv \
     --mount=type=secret,id=ARTIFACTORY_USERNAME,env=UV_INDEX_OUTSHIFT_PYPI_USERNAME \
     --mount=type=secret,id=ARTIFACTORY_PASSWORD,env=UV_INDEX_OUTSHIFT_PYPI_PASSWORD \
-  uv sync --frozen --no-dev --no-editable
+  uv sync --frozen --no-dev --no-editable --reinstall-package ioc-ce-security-detections
 
 FROM python:3.13-slim-trixie AS runner
 
