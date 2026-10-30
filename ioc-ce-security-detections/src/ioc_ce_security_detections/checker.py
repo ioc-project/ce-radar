@@ -126,6 +126,7 @@ class OxpChecker:
                 events, skipped = _usable_events(page, session_id, session.cursor)
                 stored = self._sessions.add_events(session_id, events)
                 stored_total += stored
+                _log_collected(session_id, events)
                 if self._metrics is not None:
                     self._metrics.record_collected(stored)
                     self._metrics.record_skipped(skipped)
@@ -214,6 +215,20 @@ class OxpChecker:
 
     async def aclose(self) -> None:
         await self.client.get_async_httpx_client().aclose()
+
+
+def _log_collected(session_id: str, events: list[dict[str, Any]]) -> None:
+    if not logger.isEnabledFor(logging.DEBUG):
+        return
+    for event in events:
+        # Identifiers only: input/output are never logged. %r escapes control characters.
+        logger.debug(
+            "Event collected: session=%r event_id=%r type=%r time=%r",
+            session_id,
+            event.get("event_id"),
+            event.get("type"),
+            event.get("time"),
+        )
 
 
 def _usable_events(

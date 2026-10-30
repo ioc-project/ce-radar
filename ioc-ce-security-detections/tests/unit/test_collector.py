@@ -705,3 +705,40 @@ async def test_a_failed_final_request_is_retried_without_waiting_again(rig):
     del r.oxp.fail["s1"]
     await r.checker.run_round()
     assert r.ids("s1") == [eid(1)] and r.store.get("s1").final_pending is False
+
+
+# ---- debug log of collected events ----
+
+
+async def test_collected_events_are_logged_at_debug_without_content(rig, caplog):
+    r = rig()
+    r.oxp.add("s1", 1, 3)
+    r.start("s1")
+    with caplog.at_level(logging.DEBUG, logger="ioc_ce_security_detections"):
+        await r.checker.run_round()
+    lines = [x.getMessage() for x in caplog.records if x.getMessage().startswith("Event collected")]
+    assert lines == [
+        f"Event collected: session='s1' event_id='{eid(n)}' type='llm.started' time=None"
+        for n in (1, 2, 3)
+    ]
+    assert all(x.levelno == logging.DEBUG for x in caplog.records if "Event collected" in x.message)
+    assert not [x for x in caplog.records if "SECRET" in x.getMessage()]
+
+
+async def test_collected_events_are_not_logged_above_debug(rig, caplog):
+    r = rig()
+    r.oxp.add("s1", 1, 3)
+    r.start("s1")
+    with caplog.at_level(logging.INFO, logger="ioc_ce_security_detections"):
+        await r.checker.run_round()
+    assert not [x for x in caplog.records if "Event collected" in x.getMessage()]
+
+
+async def test_a_boundary_event_is_logged_once(rig, caplog):
+    r = rig()
+    r.oxp.add("s1", 1, 2)
+    r.start("s1")
+    with caplog.at_level(logging.DEBUG, logger="ioc_ce_security_detections"):
+        await r.checker.run_round()
+        await r.checker.run_round()
+    assert len([x for x in caplog.records if "Event collected" in x.getMessage()]) == 2
