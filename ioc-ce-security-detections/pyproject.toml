@@ -1,7 +1,7 @@
 [project]
 name = "ioc-ce-security-detections"
 version = "0.1.0"
-description = "FastAPI service that periodically checks the OXP API health endpoint and exposes /health and /metrics"
+description = "FastAPI service that periodically checks the OXP API health endpoint (via oxp-client) and exposes /health and /metrics"
 requires-python = ">=3.13"
 dependencies = [
     "fastapi>=0.115",
@@ -11,6 +11,7 @@ dependencies = [
     "prometheus-client>=0.20",
     "jsonschema>=4.21",
     "rfc3339-validator>=0.1.4",
+    "oxp-client==0.1.0",
 ]
 
 [project.scripts]
@@ -30,6 +31,14 @@ dev = [
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
+
+[[tool.uv.index]]
+name = "outshift-pypi"
+url = "https://artifactory.devhub-cloud.cisco.com/artifactory/api/pypi/outshift-pypi/simple"
+explicit = true
+
+[tool.uv.sources]
+oxp-client = { index = "outshift-pypi" }
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/ioc_ce_security_detections"]

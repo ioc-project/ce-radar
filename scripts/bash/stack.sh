@@ -116,6 +116,47 @@ $(printf '%s\n' "$unfilled" | sed 's/^/  /')
 Edit those files, then run make stack-up again."
 }
 
+# Prints "<login> <password>" for the registry host from ~/.netrc, or nothing. Handles the one-line
+# and multi-line netrc layouts. Callers only capture the output; it is never shown.
+netrc_registry_credentials() {
+  local netrc="${NETRC:-$HOME/.netrc}"
+  [ -r "$netrc" ] || return 0
+  awk -v host="artifactory.devhub-cloud.cisco.com" '
+    { for (i = 1; i <= NF; i++) t[++n] = $i }
+    END {
+      for (i = 1; i <= n; i++) {
+        if (t[i] == "machine") on = (t[i + 1] == host)
+        else if (on && t[i] == "login") login = t[i + 1]
+        else if (on && t[i] == "password") pass = t[i + 1]
+      }
+      if (login != "" && pass != "") print login " " pass
+    }' "$netrc"
+}
+
+# The CE image installs oxp-client from the private Artifactory repo outshift-pypi. Compose passes
+# the credentials to the build as secrets read from the shell environment (not from --env-file),
+# so values found in .env, under the uv index names or in ~/.netrc are exported here. Never printed.
+check_registry_credentials() {
+  local user="${ARTIFACTORY_USERNAME:-${UV_INDEX_OUTSHIFT_PYPI_USERNAME:-}}"
+  local pass="${ARTIFACTORY_PASSWORD:-${UV_INDEX_OUTSHIFT_PYPI_PASSWORD:-}}"
+  [ -n "$user" ] || user="$(setting_value .env ARTIFACTORY_USERNAME)"
+  [ -n "$pass" ] || pass="$(setting_value .env ARTIFACTORY_PASSWORD)"
+  if [ -z "$user" ] || [ -z "$pass" ]; then
+    local netrc_user="" netrc_pass=""
+    read -r netrc_user netrc_pass <<EOF || true
+$(netrc_registry_credentials)
+EOF
+    [ -n "$user" ] || user="$netrc_user"
+    [ -n "$pass" ] || pass="$netrc_pass"
+  fi
+  if [ -z "$user" ] || [ -z "$pass" ]; then
+    die "registry credentials are missing: the CE image installs oxp-client from the private registry
+artifactory.devhub-cloud.cisco.com (repository outshift-pypi).
+Add a ~/.netrc entry for that host, or set ARTIFACTORY_USERNAME and ARTIFACTORY_PASSWORD in your shell or in .env, then run make stack-up again."
+  fi
+  export ARTIFACTORY_USERNAME="$user" ARTIFACTORY_PASSWORD="$pass"
+}
+
 check_compose_version() {
   local installed major minor
   installed="$(docker compose version --short 2>/dev/null || true)"
@@ -236,11 +277,16 @@ EOF
   else
     echo "All required values are set. Run: make stack-up"
   fi
+  echo
+  echo "Registry access: a ~/.netrc entry for artifactory.devhub-cloud.cisco.com, or ARTIFACTORY_USERNAME and"
+  echo "ARTIFACTORY_PASSWORD (shell or .env). The CE image installs"
+  echo "oxp-client from the private registry artifactory.devhub-cloud.cisco.com (outshift-pypi)."
 }
 
 cmd_up() {
   check_submodules
   check_settings
+  check_registry_credentials
   check_compose_version
   check_required_services
   warn_low_docker_memory

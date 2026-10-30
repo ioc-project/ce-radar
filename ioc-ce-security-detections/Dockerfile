@@ -1,5 +1,8 @@
 # Build from the repository root so the event schema in the ioc-scaling-oxp submodule is reachable:
-#   docker build -f ioc-ce-security-detections/Dockerfile .
+#   docker build -f ioc-ce-security-detections/Dockerfile \
+#     --secret id=ARTIFACTORY_USERNAME,env=ARTIFACTORY_USERNAME \
+#     --secret id=ARTIFACTORY_PASSWORD,env=ARTIFACTORY_PASSWORD .
+# oxp-client comes from the private registry; the credentials are build secrets and never enter a layer.
 FROM python:3.13-slim-trixie AS builder
 
 ENV PYTHONUNBUFFERED=1
@@ -19,11 +22,15 @@ WORKDIR /src
 COPY ioc-ce-security-detections/pyproject.toml ioc-ce-security-detections/uv.lock ./
 
 RUN --mount=type=cache,target=/root/.cache/uv \
+    --mount=type=secret,id=ARTIFACTORY_USERNAME,env=UV_INDEX_OUTSHIFT_PYPI_USERNAME \
+    --mount=type=secret,id=ARTIFACTORY_PASSWORD,env=UV_INDEX_OUTSHIFT_PYPI_PASSWORD \
   uv sync --frozen --no-dev --no-install-project
 
 COPY ioc-ce-security-detections/src ./src
 
 RUN --mount=type=cache,target=/root/.cache/uv \
+    --mount=type=secret,id=ARTIFACTORY_USERNAME,env=UV_INDEX_OUTSHIFT_PYPI_USERNAME \
+    --mount=type=secret,id=ARTIFACTORY_PASSWORD,env=UV_INDEX_OUTSHIFT_PYPI_PASSWORD \
   uv sync --frozen --no-dev --no-editable
 
 FROM python:3.13-slim-trixie AS runner
@@ -43,5 +50,10 @@ ENV IOCCE_EVENT_SCHEMA_PATH=/app/schema/realtime-client-event.schema.json
 USER user
 
 EXPOSE 8080
+
+# Same probe as docker-compose.yml, so the image reports health when run without compose.
+# /health only reads in-memory state: it never triggers an OXP check.
+HEALTHCHECK --interval=15s --timeout=5s --start-period=10s --retries=3 \
+  CMD ["/app/bin/python", "-c", "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:' + os.environ.get('IOCCE_PORT', '8080') + '/health', timeout=3)"]
 
 CMD ["/app/bin/ioc-ce-security-detections"]

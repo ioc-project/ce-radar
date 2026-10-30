@@ -7,18 +7,30 @@ A small FastAPI service. Today it periodically checks the OXP API and exposes th
 - `POST /callback` receives realtime client events from the OXP event exporter (see below).
 - Nothing else is served (no `/docs`, no `/openapi.json`). Everything is plain HTTP; there is no TLS and no redirect.
 
-Every `IOCCE_CHECK_INTERVAL_SECONDS` the service sends `GET <IOCCE_OXP_API_BASE_URL>/healthz` and treats HTTP 200 within `IOCCE_CHECK_TIMEOUT_SECONDS` as success. Any other status, a timeout, a connection error, or a redirect (not followed) is a failure.
+Every `IOCCE_CHECK_INTERVAL_SECONDS` the service sends `GET <IOCCE_OXP_API_BASE_URL>/healthz` through the `oxp-client` library and treats HTTP 200 within `IOCCE_CHECK_TIMEOUT_SECONDS` as success. Any other status, a timeout, a connection error, or a redirect (not followed) is a failure.
 
 **Limitation:** the OXP API's `/healthz` is a liveness probe. It does not verify the databases behind the API, so an API that is up with its databases down still reports `reachable`.
 
-The service does not use `oxp.client` (it has no HTTP client) and has no dependency on the OXP code.
+The check uses the published `oxp-client` package (pinned in `pyproject.toml`). The service has no other dependency on the OXP code.
+
+## Registry access
+
+`oxp-client` is not on the public package index. It is installed from the private registry `https://artifactory.devhub-cloud.cisco.com/` (repository `outshift-pypi`), declared as an explicit uv index so no other package resolves from it. Never commit credentials.
+
+| Where | Credentials |
+|-------|-------------|
+| Local `uv sync` / `uv run` | `UV_INDEX_OUTSHIFT_PYPI_USERNAME` and `UV_INDEX_OUTSHIFT_PYPI_PASSWORD`, or a `~/.netrc` entry for the registry host |
+| Image build, `docker compose build` | `ARTIFACTORY_USERNAME` and `ARTIFACTORY_PASSWORD` (shell or an uncommitted `.env`); passed as BuildKit secrets, so they are not stored in the image |
+| `make stack-up`, `smoke-container.sh` | Any of: the `ARTIFACTORY_*` pair, the uv pair, or a `~/.netrc` entry for the registry host. The script maps what it finds to the `ARTIFACTORY_*` names and stops before building if none is set |
+
+Without credentials the install fails with an authentication error from the registry.
 
 ## Run
 
 ```bash
 cd ioc-ce-security-detections
 cp .env.example .env     # set IOCCE_OXP_API_BASE_URL
-uv sync
+uv sync                  # needs registry access, see above
 uv run ioc-ce-security-detections
 ```
 
@@ -61,6 +73,7 @@ Build from the repository root (the schema lives in the submodule, so `git submo
 ```bash
 cd ioc-ce-security-detections
 export IOCCE_OXP_API_BASE_URL=http://host.docker.internal:8000   # or an uncommitted .env
+export ARTIFACTORY_USERNAME=<user> ARTIFACTORY_PASSWORD=<token>   # build secrets for oxp-client
 docker compose up --build
 ```
 

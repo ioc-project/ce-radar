@@ -6,11 +6,6 @@ on:
     paths:
       - 'ioc-ce-security-detections/**'
       - '.github/workflows/ioc-ce-security-detections.yml'
-  push:
-    branches: ['main']
-    paths:
-      - 'ioc-ce-security-detections/**'
-      - '.github/workflows/ioc-ce-security-detections.yml'
   workflow_dispatch:
 
 permissions:
@@ -24,6 +19,10 @@ jobs:
     defaults:
       run:
         working-directory: ioc-ce-security-detections
+    env:
+      # oxp-client is installed from the private registry (repo outshift-pypi).
+      UV_INDEX_OUTSHIFT_PYPI_USERNAME: ${{ secrets.ARTIFACTORY_USERNAME }}
+      UV_INDEX_OUTSHIFT_PYPI_PASSWORD: ${{ secrets.ARTIFACTORY_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
@@ -42,6 +41,7 @@ jobs:
         with:
           fetch-depth: 0
       - uses: astral-sh/setup-uv@v5
+      # oxp-client is private: pip-audit reports it as skipped (not on PyPI) and exits 0; it is audited by the OXP repo's CI.
       - name: pip-audit
         working-directory: ioc-ce-security-detections
         run: uv export --frozen --no-dev --no-emit-project | uvx pip-audit --disable-pip --no-deps -r /dev/stdin

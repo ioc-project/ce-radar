@@ -152,7 +152,7 @@ Pull Request  ──► Engineer review against spec acceptance criteria
 
 ### ioc-ce-security-detections
 
-A FastAPI service (`ioc-ce-security-detections/`, spec in `specs/001-oxp-health-monitor/`) that checks the OXP API on an interval and exposes `GET /health` and `GET /metrics`. It was created as `oxp-health-monitor` and renamed because it is intended to grow beyond health monitoring. A single asyncio task sends `GET <OXP API base URL>/healthz` using `httpx`; the latest result and Prometheus metrics are kept in memory and the endpoints only read them. It does not import `oxp.client` or any OXP code, and the `/healthz` it checks is a liveness probe that does not verify the OXP databases. See `ioc-ce-security-detections/README.md` for configuration.
+A FastAPI service (`ioc-ce-security-detections/`, spec in `specs/001-oxp-health-monitor/`) that checks the OXP API on an interval and exposes `GET /health` and `GET /metrics`. It was created as `oxp-health-monitor` and renamed because it is intended to grow beyond health monitoring. A single asyncio task sends `GET <OXP API base URL>/healthz` through the `oxp-client` package (installed from the private Artifactory repo `outshift-pypi`); the latest result and Prometheus metrics are kept in memory and the endpoints only read them. It imports no OXP code other than that client package, and the `/healthz` it checks is a liveness probe that does not verify the OXP databases. See `ioc-ce-security-detections/README.md` for configuration.
 
 Spec `specs/002-event-exporter-callback/` adds two components:
 
