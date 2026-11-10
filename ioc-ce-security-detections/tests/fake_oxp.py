@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from urllib.parse import unquote
 
@@ -28,6 +29,8 @@ class FakeOxp:
         self.events: dict[str, list[dict]] = {}
         self.requests: list[httpx.Request] = []
         self.fail: dict[str, httpx.Response | Exception] = {}
+        self.stored: list[dict] = []
+        self.store_response: httpx.Response | Exception | None = None
 
     def add(self, session_id: str, first: int, last: int) -> None:
         self.events.setdefault(session_id, []).extend(
@@ -38,6 +41,11 @@ class FakeOxp:
         return [dict(r.url.params) for r in self.requests]
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
+        if request.method == "POST" and request.url.path == "/api/v1/cognition-store/store":
+            self.stored.append(json.loads(request.content))
+            if isinstance(self.store_response, Exception):
+                raise self.store_response
+            return self.store_response or httpx.Response(200, json={})
         self.requests.append(request)
         raw_path = request.url.raw_path.split(b"?")[0].decode()
         match = PATH.match(raw_path)

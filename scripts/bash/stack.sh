@@ -7,7 +7,11 @@
 #   stack.sh down    stop and remove containers and networks, keep stored data
 #   stack.sh clean   like down, and also remove stored data (named volumes)
 #   stack.sh experiment  run the sample app's experiments against the running stack
-#                        (APP_URL, EXPERIMENT_COALITION=<name>|all, EXPERIMENT_ARGS)
+#                        (APP_URL, EXPERIMENT_COALITION=<name>|all, EXPERIMENT_ARGS);
+#                        EXPERIMENT_APP=trip-planner|colluding-hiddenbench|colluding-mmlupro
+#                        picks the app (the colluding ones run from the techniques submodule)
+#   stack.sh store-query  show the CE's stored 'output' for SESSION_ID from the OXP cognition store
+#                        (OXP_URL, IOCCE_CE_ID optional)
 
 set -euo pipefail
 
@@ -30,7 +34,7 @@ SUBMODULE_FILES="ioc-scaling-oxp|ioc-scaling-oxp/docker-compose.yml
 oxp-sample-apps|oxp-sample-apps/noa-trip-planner-a2a/docker-compose.yml"
 
 # Services this repo depends on in the merged config; a submodule update could remove one.
-REQUIRED_SERVICES="claris-api event-exporter otel-collector clickhouse-server trip-planner slim mcp-server ioc-ce-security-detections"
+REQUIRED_SERVICES="claris-api postgres event-exporter otel-collector clickhouse-server trip-planner slim mcp-server ioc-ce-security-detections"
 
 # Published host ports and the service that publishes each (override with STACK_PORTS in tests).
 DEFAULT_PORTS="8000:trip-planner 8001:mcp-server 46357:slim 4317:otel-collector 4318:otel-collector 8123:clickhouse-server 9000:clickhouse-server 8081:claris-api 4417:event-exporter 5672:rabbitmq 15672:rabbitmq 6379:redis 7474:neo4j 7687:neo4j 9100:ioc-ce-security-detections"
@@ -308,7 +312,7 @@ cmd_up() {
 
 # Drives the running sample app with its experiment questions so the whole pipeline (OTel
 # collector, event exporter, ClickHouse, the CE) receives traffic. Never starts the stack.
-cmd_experiment() {
+experiment_trip_planner() {
   local app_url="${APP_URL:-http://localhost:8000}"
   local app_dir="oxp-sample-apps/noa-trip-planner"
   local runner="$app_dir/experiments/run_experiment_http.py"
@@ -336,6 +340,74 @@ Check that events reached the CE:
 EOF
 }
 
+# Runs a traced colluding experiment from the techniques submodule through its own Makefile. Traces
+# go to the stack's OTel collector (published on 4318); the Makefile's otel-up is never used because
+# it would start a second collector and ClickHouse on the same ports.
+experiment_colluding() { # hiddenbench|mmlupro
+  local name="$1"
+  local env_dir="ioc-governance-security-detections-techniques/mad_attack_env"
+  local otlp="${OTLP_HTTP_ENDPOINT:-http://localhost:4318}"
+  [ -f "$env_dir/Makefile" ] ||
+    die "$env_dir/Makefile not found. Fetch the submodule with: git submodule update --init --recursive"
+  command -v uv >/dev/null 2>&1 || die "uv is required to run the experiments; install it from https://docs.astral.sh/uv/"
+  command -v make >/dev/null 2>&1 || die "make is required to run the experiments"
+  if [ -n "${EXPERIMENT_COALITION:-}${EXPERIMENT_ARGS:-}" ]; then
+    echo "warning: EXPERIMENT_COALITION and EXPERIMENT_ARGS only apply to EXPERIMENT_APP=trip-planner; ignored" >&2
+  fi
+  curl -sS -o /dev/null --max-time 10 "$otlp" >/dev/null 2>&1 ||
+    die "the OTel collector is not reachable at $otlp (stack not running?); start the stack with: make stack-up"
+  # These make real LLM calls through the gateway and take a long time.
+  make -C "$env_dir" "colluding-$name-otel" ${LOG_LEVEL:+LOG_LEVEL="$LOG_LEVEL"}
+  cat <<MSG
+
+Experiment finished. Traces were sent to $otlp; output is under $env_dir (traced runs use the -otel suffix).
+Check that events reached the CE:
+  curl -s http://localhost:\${IOCCE_PORT:-9100}/metrics | grep callback_events_total
+MSG
+}
+
+cmd_experiment() {
+  case "${EXPERIMENT_APP:-trip-planner}" in
+    trip-planner) experiment_trip_planner ;;
+    colluding-hiddenbench) experiment_colluding hiddenbench ;;
+    colluding-mmlupro) experiment_colluding mmlupro ;;
+    *) die "unknown EXPERIMENT_APP '$EXPERIMENT_APP'; valid: trip-planner, colluding-hiddenbench, colluding-mmlupro" ;;
+  esac
+}
+
+# Default ce_id: the same as the IOCCE_CE_ID default in ioc-ce-security-detections config.py.
+DEFAULT_CE_ID="bbb8abd7-982b-4d07-908d-bc0204930d30"
+
+cmd_store_query() {
+  [ -n "${SESSION_ID:-}" ] || die "SESSION_ID is required, e.g.: make stack-store-query SESSION_ID=<session id>"
+  local oxp_url="${OXP_URL:-http://localhost:8081}"
+  local ce_id="${IOCCE_CE_ID:-$(setting_value "$(env_file)" IOCCE_CE_ID)}"
+  ce_id="${ce_id:-$DEFAULT_CE_ID}"
+  local body
+  local url="$oxp_url/api/v1/cognition-store/store" status
+  body="$(curl -sS --max-time 10 -G "$url" \
+    --data-urlencode "key=output" \
+    --data-urlencode "namespace=ioc.ce.security-detections" \
+    --data-urlencode "ce_id=$ce_id" \
+    --data-urlencode "metadata.session_id=$SESSION_ID" \
+    -w '\n%{http_code}')" ||
+    die "could not reach OXP at $oxp_url (not running, or still starting); start the stack with: make stack-up"
+  status="${body##*$'\n'}"
+  body="${body%$'\n'*}"
+  case "$status" in
+    2??) ;;
+    404) die "OXP at $oxp_url has no $url endpoint: the running claris-api image predates the cognition store 'store' API; rebuild or pull a newer ioc-analytics-api image" ;;
+    *) die "the cognition store query failed with HTTP $status" ;;
+  esac
+  case "$body" in
+    "" | "[]") echo "nothing stored yet for session $SESSION_ID (the CE writes after the session ended and was collected)" >&2 ;;
+  esac
+  if command -v python3 >/dev/null 2>&1 && printf '%s' "$body" | python3 -m json.tool 2>/dev/null; then
+    return 0
+  fi
+  printf '%s\n' "$body"
+}
+
 cmd_down() {
   compose down --remove-orphans
 }
@@ -350,5 +422,6 @@ case "${1:-}" in
   down) cmd_down ;;
   clean) cmd_clean ;;
   experiment) cmd_experiment ;;
-  *) die "usage: stack.sh {setup|up|down|clean|experiment}" ;;
+  store-query) cmd_store_query ;;
+  *) die "usage: stack.sh {setup|up|down|clean|experiment|store-query}" ;;
 esac

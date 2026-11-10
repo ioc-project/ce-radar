@@ -108,6 +108,8 @@ import json, os, sys
 cfg = json.load(sys.stdin)
 svcs = cfg.get("services", {})
 print("services=" + ",".join(sorted(svcs)))
+api_build = svcs.get("claris-api", {}).get("build", {})
+print("api_build=" + str(api_build.get("context", "").endswith("/ioc-scaling-oxp/ioc-analytics-api")) + ":" + str(api_build.get("dockerfile")))
 ports = []
 for s in svcs.values():
     for p in s.get("ports", []):
@@ -124,6 +126,7 @@ print("exporter_rules=" + str((os.environ["ROOT"] + "/deploy/event-exporter-rule
 def vol_types(name):
     return ",".join(sorted("%s:%s" % (v.get("type"), v.get("target")) for v in svcs.get(name, {}).get("volumes", [])))
 print("vols_neo4j=" + vol_types("neo4j"))
+print("vols_postgres=" + vol_types("postgres"))
 print("vols_clickhouse=" + vol_types("clickhouse-server"))
 ce = svcs.get("ioc-ce-security-detections", {}).get("environment", {})
 print("ce_port=" + str(ce.get("IOCCE_PORT")))
@@ -152,7 +155,7 @@ test_11_config_wiring() {
   services="$(fact services)"
   local s
   for s in trip-planner slim mcp-server otel-collector clickhouse-server claris-api event-exporter \
-    rabbitmq neo4j redis ioc-ce-security-detections; do
+    rabbitmq neo4j redis postgres ioc-ce-security-detections; do
     assert_contains "service present: $s" ",$services," ",$s,"
   done
   assert_eq "each host port has one publisher" "True" "$(fact ports_unique)"
@@ -169,9 +172,16 @@ test_11_config_wiring() {
   assert_eq "analytics API database is default" "default" "$(fact db_claris-api)"
 }
 
+test_12a_claris_api_built_from_submodule() {
+  load_config
+  [ "$CONFIG_RC" -eq 0 ] || { fail "build check needs a valid config"; return; }
+  assert_eq "claris-api is built from the submodule source" "True:api/Dockerfile" "$(fact api_build)"
+}
+
 test_13_named_volumes() {
   load_config
   [ "$CONFIG_RC" -eq 0 ] || { fail "volume checks need a valid config"; return; }
+  assert_eq "PostgreSQL data is a named volume" "volume:/var/lib/postgresql/data" "$(fact vols_postgres)"
   assert_eq "ClickHouse data is a named volume" "volume:/var/lib/clickhouse" "$(fact vols_clickhouse)"
   assert_eq "Neo4j uses named volumes, not \$HOME bind mounts" \
     "volume:/config,volume:/data,volume:/logs,volume:/plugins" "$(fact vols_neo4j)"
@@ -194,7 +204,7 @@ test_12_rules_contract() {
 
 # --- stack.sh tests: a fixture with a stubbed `docker` on PATH ---
 
-ALL_SERVICES="claris-api event-exporter otel-collector clickhouse-server trip-planner slim mcp-server ioc-ce-security-detections rabbitmq neo4j redis"
+ALL_SERVICES="claris-api postgres event-exporter otel-collector clickhouse-server trip-planner slim mcp-server ioc-ce-security-detections rabbitmq neo4j redis"
 
 # Records every call in $FIXTURE/docker.log; behaviour is steered by STUB_* variables.
 write_docker_stub() {
@@ -588,6 +598,78 @@ test_52_experiment_fails_fast() {
   assert_contains "names the app URL" "$OUT" "http://localhost:8000"
   assert_contains "points at stack-up" "$OUT" "make stack-up"
   assert_not_contains "runner never started" "$(cat "$FIXTURE/tool.log")" "uv run"
+  cleanup_fixture
+}
+
+test_53_experiment_colluding_apps() {
+  local app
+  for app in hiddenbench mmlupro; do
+    new_experiment_fixture
+    mkdir -p "$FIXTURE/ioc-governance-security-detections-techniques/mad_attack_env"
+  : >"$FIXTURE/ioc-governance-security-detections-techniques/mad_attack_env/Makefile"
+  printf '#!/usr/bin/env bash\necho "make $*" >>"$FIXTURE_LOG"\n' >"$FIXTURE/bin/make"
+  chmod +x "$FIXTURE/bin/make"
+    run_experiment "EXPERIMENT_APP=colluding-$app"
+    assert_eq "colluding-$app succeeds" "0" "$RC"
+    assert_contains "colluding-$app runs the traced target" "$(cat "$FIXTURE/tool.log")" "make -C ioc-governance-security-detections-techniques/mad_attack_env colluding-$app-otel"
+    assert_not_contains "colluding-$app skips the trip planner runner" "$(cat "$FIXTURE/tool.log")" "uv run"
+    cleanup_fixture
+  done
+
+  new_experiment_fixture
+  run_experiment EXPERIMENT_APP=colluding-mmlupro
+  assert_nonzero "missing techniques submodule fails" "$RC"
+  assert_contains "points at submodule update" "$OUT" "git submodule update --init --recursive"
+  cleanup_fixture
+
+  new_experiment_fixture
+  mkdir -p "$FIXTURE/ioc-governance-security-detections-techniques/mad_attack_env"
+  : >"$FIXTURE/ioc-governance-security-detections-techniques/mad_attack_env/Makefile"
+  printf '#!/usr/bin/env bash\necho "make $*" >>"$FIXTURE_LOG"\n' >"$FIXTURE/bin/make"
+  chmod +x "$FIXTURE/bin/make"
+  run_experiment EXPERIMENT_APP=colluding-mmlupro STUB_APP_DOWN=1
+  assert_nonzero "unreachable collector fails" "$RC"
+  assert_contains "names the collector" "$OUT" "http://localhost:4318"
+  assert_not_contains "make never started" "$(cat "$FIXTURE/tool.log")" "make -C"
+  cleanup_fixture
+
+  new_experiment_fixture
+  run_experiment EXPERIMENT_APP=bogus
+  assert_nonzero "unknown app fails" "$RC"
+  assert_contains "lists valid apps" "$OUT" "colluding-hiddenbench"
+  cleanup_fixture
+}
+
+# --- store query (make stack-store-query) ---
+
+test_60_store_query() {
+  new_experiment_fixture
+  # The store answers 200 with an empty list; the status line follows the body (curl -w).
+  printf '#!/usr/bin/env bash\necho "curl $*" >>"$FIXTURE_LOG"\n[ -z "${STUB_APP_DOWN:-}" ] && printf "[]\\n%%s" "${STUB_STATUS:-200}"\n' >"$FIXTURE/bin/curl"
+  run_stack store-query "FIXTURE_LOG=$FIXTURE/tool.log"
+  assert_nonzero "SESSION_ID is required" "$RC"
+  assert_contains "shows usage" "$OUT" "SESSION_ID is required"
+
+  run_stack store-query "FIXTURE_LOG=$FIXTURE/tool.log" "SESSION_ID=s 1"
+  assert_eq "query succeeds" "0" "$RC"
+  local log
+  log="$(cat "$FIXTURE/tool.log")"
+  assert_contains "asks the OXP API" "$log" "http://localhost:8081/api/v1/cognition-store/store"
+  assert_contains "filters on the key" "$log" "key=output"
+  assert_contains "uses the default ce_id" "$log" "ce_id=bbb8abd7-982b-4d07-908d-bc0204930d30"
+  assert_contains "filters on the session" "$log" "metadata.session_id=s 1"
+
+  run_stack store-query "FIXTURE_LOG=$FIXTURE/tool.log" SESSION_ID=x IOCCE_CE_ID=11111111-1111-1111-1111-111111111111 OXP_URL=http://oxp.test:1
+  assert_contains "honours IOCCE_CE_ID" "$(cat "$FIXTURE/tool.log")" "ce_id=11111111-1111-1111-1111-111111111111"
+  assert_contains "honours OXP_URL" "$(cat "$FIXTURE/tool.log")" "http://oxp.test:1/api"
+
+  run_stack store-query "FIXTURE_LOG=$FIXTURE/tool.log" SESSION_ID=x STUB_APP_DOWN=1
+  assert_nonzero "unreachable OXP fails" "$RC"
+  assert_contains "names the URL" "$OUT" "http://localhost:8081"
+
+  run_stack store-query "FIXTURE_LOG=$FIXTURE/tool.log" SESSION_ID=x STUB_STATUS=404
+  assert_nonzero "a 404 fails" "$RC"
+  assert_contains "explains the old image" "$OUT" "predates the cognition store"
   cleanup_fixture
 }
 

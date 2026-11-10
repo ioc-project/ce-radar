@@ -1,4 +1,4 @@
-.PHONY: generate-agent-files test-scripts help stack-setup stack-up stack-down stack-clean stack-experiment test-stack
+.PHONY: generate-agent-files test-scripts help stack-setup stack-up stack-down stack-clean stack-experiment stack-store-query test-stack
 
 TEMPLATE_DIR := .specify/templates/commands
 
@@ -64,8 +64,11 @@ stack-down: ## Stop the full stack and keep stored data
 stack-clean: ## Stop the full stack and delete stored data
 	@scripts/bash/stack.sh clean
 
-stack-experiment: ## Run sample-app experiments to generate events for the stack
+stack-experiment: ## Run experiments to generate events (EXPERIMENT_APP=trip-planner|colluding-hiddenbench|colluding-mmlupro)
 	@scripts/bash/stack.sh experiment
+
+stack-store-query: ## Show the CE's stored 'output' for a session (SESSION_ID=<id>; OXP_URL, IOCCE_CE_ID optional)
+	@scripts/bash/stack.sh store-query
 
 test-stack: ## Run the full-stack environment smoke tests
 	@scripts/bash/test-stack.sh
