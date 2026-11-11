@@ -12,6 +12,9 @@ dependencies = [
     "jsonschema>=4.21",
     "rfc3339-validator>=0.1.4",
     "oxp-client==0.1.0",
+    "grpcio>=1.85.1",
+    "grpcio-reflection>=1.85.1",
+    "protobuf>=7.36",
 ]
 
 [project.scripts]
@@ -26,6 +29,10 @@ dev = [
     "ruff>=0.6",
     "mypy>=1.11",
     "types-jsonschema>=4.21",
+    "grpcio-tools>=1.85.1",
+    "types-grpcio>=1.0",
+    "types-grpcio-reflection>=1.0",
+    "types-protobuf>=5",
 ]
 
 [build-system]
@@ -51,6 +58,7 @@ pythonpath = ["src"]
 [tool.ruff]
 line-length = 100
 target-version = "py313"
+extend-exclude = ["src/ioc_ce_security_detections/generated"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "ASYNC"]
@@ -59,3 +67,9 @@ select = ["E", "F", "I", "B", "UP", "ASYNC"]
 python_version = "3.13"
 strict = true
 files = ["src"]
+exclude = ["src/ioc_ce_security_detections/generated/"]
+
+[[tool.mypy.overrides]]
+module = "ioc_ce_security_detections.generated.*"
+follow_imports = "skip"
+ignore_errors = true
