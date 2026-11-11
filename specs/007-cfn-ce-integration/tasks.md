@@ -5,7 +5,7 @@ description: "Task list for CFN Integration for the Security Detections CE"
 
 # Tasks: CFN Integration for the Security Detections CE
 
-**Input**: Design documents from `/specs/006-cfn-ce-integration/`
+**Input**: Design documents from `/specs/007-cfn-ce-integration/`
 **Prerequisites**: plan.md, spec.md, research.md, data-model.md, contracts/, quickstart.md
 
 **Tests**: Required. The constitution mandates test-first (principle IV). Test tasks come before the code they cover and MUST fail first.
@@ -116,10 +116,10 @@ description: "Task list for CFN Integration for the Security Detections CE"
 - [x] T035 Check root `docker-compose.yml`, `Makefile` and `deploy/` for how the stack could reach CFN; write a "Connecting to CFN" section in `SVC/README.md` listing the values to set for the stack (`IOCCE_CFN_URL`, `IOCCE_CE_HOST` reachable by CFN, e.g. a service name or `host.docker.internal`, `IOCCE_GRPC_PORT`) and check they match `docker-compose.yml` defaults; do not edit submodule files
 - [x] T036 Extend `SVC/scripts/smoke-container.sh` to check the gRPC port is open and `/notification` answers 200 in the container
 - [x] T037 [P] Update `SVC/README.md` (new settings table, endpoints, gRPC port, registration behavior, `DETECTIVE` type) (the `CLAUDE.md` constraints were restored and amended during analysis remediation)
-- [x] T038 Add a paragraph "Spec `specs/006-cfn-ce-integration/` adds ..." to the `ioc-ce-security-detections` section of `docs/plans/ARCHITECTURE.md` (gRPC `CognitionEngine` service, `/notification`, startup registration and background re-registration, `DETECTIVE` type, fabric-issued `ce_id`) and update the section's opening sentence that lists the endpoints; `docs/plans/TESTING.md` needs no change unless a gate changes
+- [x] T038 Add a paragraph "Spec `specs/007-cfn-ce-integration/` adds ..." to the `ioc-ce-security-detections` section of `docs/plans/ARCHITECTURE.md` (gRPC `CognitionEngine` service, `/notification`, startup registration and background re-registration, `DETECTIVE` type, fabric-issued `ce_id`) and update the section's opening sentence that lists the endpoints; `docs/plans/TESTING.md` needs no change unless a gate changes
 - [x] T039 Run in `SVC/`: `uv run pytest --cov=ioc_ce_security_detections --cov-report=term-missing` (the new modules `grpc_server.py`, `notification.py`, `registration.py` and the changed lines must reach ≥ 80% line coverage, TESTING.md Gate 2), `uv run ruff check`, `uv run mypy`, `python scripts/generate_proto.py --check`, and the security checks of TESTING.md Gate 6 (`pip-audit` on the updated lockfile, and `gitleaks` or the repo's equivalent over the diff, which must show no secrets); all must pass
 - [x] T040 Run the callback burst test (`SVC/tests/integration/test_callback_burst.py`) and confirm 100 events/s sustained is unchanged (SC-006)
-- [x] T041 Walk through `specs/006-cfn-ce-integration/quickstart.md` against a fake CFN and a real container; confirm second start takes the PATCH path (SC-001)
+- [x] T041 Walk through `specs/007-cfn-ce-integration/quickstart.md` against a fake CFN and a real container; confirm second start takes the PATCH path (SC-001)
 
 ---
 

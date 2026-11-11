@@ -1,7 +1,7 @@
 # Implementation Plan: CFN Integration for the Security Detections CE
 
-**Branch**: `feat/006-cfn-ce-integration` | **Date**: 2026-11-11 | **Spec**: [spec.md](spec.md)
-**Input**: Feature specification from `/specs/006-cfn-ce-integration/spec.md`
+**Branch**: `feat/007-cfn-ce-integration` | **Date**: 2026-11-11 | **Spec**: [spec.md](spec.md)
+**Input**: Feature specification from `/specs/007-cfn-ce-integration/spec.md`
 
 ## Summary
 
@@ -36,7 +36,7 @@ Post-design re-check: pass. Note that CLAUDE.md's "3 endpoints" constraint is su
 ### Documentation (this feature)
 
 ```text
-specs/006-cfn-ce-integration/
+specs/007-cfn-ce-integration/
 ├── plan.md
 ├── research.md
 ├── data-model.md

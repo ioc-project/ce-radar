@@ -18,7 +18,7 @@ def test_other_paths_return_404(client, path):
 def test_only_the_known_routes(settings, state):
     app = create_app(settings, state, run_checker=False)
     paths = {getattr(r, "path", None) for r in app.routes}
-    # Feature 006 adds the CFN notification endpoint to the original two.
+    # Feature 007 adds the CFN notification endpoint to the original two.
     assert paths == {"/health", "/metrics", "/notification"}
 
 

@@ -83,7 +83,7 @@ status 405 "$URL/callback"
 curl -s "$URL/metrics" | grep -q 'callback_events_total{type="tool.started"} 1' || fail "metrics missing the received event"
 pass "health, metrics and callback work over plain HTTP"
 
-# CFN integration (feature 006): the notification endpoint, the gRPC service, and no registration
+# CFN integration (feature 007): the notification endpoint, the gRPC service, and no registration
 # without a CFN URL.
 status 200 -X POST -H 'content-type: application/json' \
   --data '{"event_type":"mas.updated","mas_id":"smoke-mas"}' "$URL/notification"

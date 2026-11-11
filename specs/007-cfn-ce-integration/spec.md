@@ -1,6 +1,6 @@
 # Feature Specification: CFN Integration for the Security Detections CE
 
-**Feature Branch**: `feat/006-cfn-ce-integration`
+**Feature Branch**: `feat/007-cfn-ce-integration`
 **Created**: 2026-11-11
 **Status**: Draft
 **Input**: User description: "Add CFN integration to ioc-ce-security-detections, modeled on ioc-scale-cf-demo-ce/template-ce: (1) a gRPC ioc.ce.v1.CognitionEngine service (Evaluate, GetInfo) returning a configurable fixed ALLOW/DENY decision, never logging intent/response content; (2) a POST /notification endpoint for MAS lifecycle pings that pulls MAS details from CFN (failures never fail the response); (3) CE registration with CFN at startup (create, or update the existing record on conflict; errors logged and never fatal; skipped when no CFN URL is set), registering the existing health endpoint. Configurable through IOCCE_* settings."
