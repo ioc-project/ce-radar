@@ -12,6 +12,7 @@ from ioc_ce_security_detections.callback import register_callback
 from ioc_ce_security_detections.config import Settings
 from ioc_ce_security_detections.events import EventValidator
 from ioc_ce_security_detections.metrics import CONTENT_TYPE, Metrics
+from ioc_ce_security_detections.notification import register_notification
 from ioc_ce_security_detections.sessions import SessionStore
 from ioc_ce_security_detections.state import HealthState, OxpStatus
 
@@ -51,6 +52,9 @@ def register_routes(
     @app.get("/metrics")
     def prometheus_metrics() -> Response:
         return Response(content=metrics.render(), media_type=CONTENT_TYPE)
+
+    if settings is not None and settings.enable_notifications:
+        register_notification(app, settings, metrics)
 
     if settings is not None and validator is not None:
         register_callback(

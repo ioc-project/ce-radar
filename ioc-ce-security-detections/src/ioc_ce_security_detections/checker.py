@@ -63,8 +63,12 @@ class OxpChecker:
         metrics: Metrics | None = None,
         transport: httpx.AsyncBaseTransport | None = None,
         sleep: Sleep = asyncio.sleep,
+        ce_id: Callable[[], str | None] = lambda: None,
     ) -> None:
         self._settings = settings
+        # Read at each cognition store write, so an id obtained later takes effect at once.
+        self._ce_id = ce_id
+        self._warned_no_ce_id = False
         self._state = state
         self._sessions = sessions if sessions is not None else SessionStore()
         self._metrics = metrics
@@ -151,7 +155,13 @@ class OxpChecker:
 
     async def _store_output(self, session_id: str, events: list[dict[str, Any]]) -> None:
         """Write the session's output to the cognition store. A failure is only logged."""
-        body = build_request(self._settings, session_id, events)
+        ce_id = self._ce_id()
+        if ce_id is None:
+            if not self._warned_no_ce_id:
+                self._warned_no_ce_id = True
+                logger.warning("no CFN-issued CE id; cognition store output is not written")
+            return
+        body = build_request(ce_id, session_id, events)
         reason = await store_output(self.client.get_async_httpx_client(), self._settings, body)
         if self._metrics is not None:
             self._metrics.record_store(reason is None)

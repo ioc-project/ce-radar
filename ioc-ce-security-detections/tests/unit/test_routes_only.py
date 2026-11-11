@@ -15,15 +15,16 @@ def test_other_paths_return_404(client, path):
     assert client.get(path).status_code == 404
 
 
-def test_only_health_and_metrics_routes(settings, state):
+def test_only_the_known_routes(settings, state):
     app = create_app(settings, state, run_checker=False)
     paths = {getattr(r, "path", None) for r in app.routes}
-    assert paths == {"/health", "/metrics"}
+    # Feature 006 adds the CFN notification endpoint to the original two.
+    assert paths == {"/health", "/metrics", "/notification"}
 
 
 def test_callback_route_is_added_without_exposing_docs(callback_app):
     paths = {getattr(r, "path", None) for r in callback_app.routes}
-    assert paths == {"/health", "/metrics", "/callback"}
+    assert paths == {"/health", "/metrics", "/callback", "/notification"}
 
 
 @pytest.mark.parametrize("path", ["/docs", "/redoc", "/openapi.json"])

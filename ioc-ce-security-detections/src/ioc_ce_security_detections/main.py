@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 import sys
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 
 import httpx
 import uvicorn
@@ -16,7 +17,9 @@ from pydantic import ValidationError
 from ioc_ce_security_detections.checker import OxpChecker, Sleep
 from ioc_ce_security_detections.config import Settings, format_errors
 from ioc_ce_security_detections.events import EventValidator, SchemaLoadError
+from ioc_ce_security_detections.grpc_server import GrpcServer
 from ioc_ce_security_detections.metrics import Metrics
+from ioc_ce_security_detections.registration import CeIdentity, register_ce, reregister_loop
 from ioc_ce_security_detections.routes import register_routes
 from ioc_ce_security_detections.sessions import SessionStore
 from ioc_ce_security_detections.state import HealthState
@@ -29,13 +32,19 @@ def create_app(
     state: HealthState | None = None,
     *,
     run_checker: bool = True,
+    run_grpc: bool = False,
     validator: EventValidator | None = None,
     transport: httpx.AsyncBaseTransport | None = None,
     sleep: Sleep = asyncio.sleep,
+    ce_identity: CeIdentity | None = None,
+    cfn_transport: httpx.AsyncBaseTransport | None = None,
+    cfn_sleep: Sleep = asyncio.sleep,
 ) -> FastAPI:
-    """Build the app. ``run_checker``, ``transport`` and ``sleep`` exist for tests.
+    """Build the app. ``run_checker``, ``run_grpc``, ``transport``, ``sleep``,
+    ``cfn_transport`` and ``cfn_sleep`` exist for tests; ``run()`` turns ``run_grpc`` on.
 
-    The callback route is registered only when a ``validator`` is given.
+    The callback route is registered only when a ``validator`` is given. ``ce_identity`` is what
+    CFN returned at registration (None when unregistered); a background retry may replace it.
     """
     state = state if state is not None else HealthState()
     metrics = Metrics()
@@ -50,18 +59,37 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        if not run_checker:
+        # Each part starts only when enabled and stops in reverse order, whatever the others do.
+        async with AsyncExitStack() as stack:
+            if run_checker:
+                checker = OxpChecker(
+                    settings,
+                    state,
+                    sessions=sessions,
+                    metrics=metrics,
+                    transport=transport,
+                    sleep=sleep,
+                    ce_id=app.state.ce_id_provider,
+                )
+                app.state.checker = checker
+                checker.start()
+                stack.push_async_callback(checker.stop)
+            if run_grpc:
+                grpc_server = GrpcServer(settings, metrics)
+                await grpc_server.start()
+                stack.push_async_callback(grpc_server.stop)
+            if (
+                settings.cfn_url is not None
+                and settings.cfn_retry_max_attempts > 0
+                and app.state.ce_identity is None
+            ):
+                retry = asyncio.create_task(
+                    reregister_loop(app, settings, transport=cfn_transport, sleep=cfn_sleep),
+                    name="cfn-reregister",
+                )
+                stack.push_async_callback(_cancel, retry)
+            stack.push_async_callback(_cancel_all, app.state.notification_tasks)
             yield
-            return
-        checker = OxpChecker(
-            settings, state, sessions=sessions, metrics=metrics, transport=transport, sleep=sleep
-        )
-        app.state.checker = checker
-        checker.start()
-        try:
-            yield
-        finally:
-            await checker.stop()
 
     # Docs and schema endpoints are disabled: only /health, /metrics and the callback are exposed.
     app = FastAPI(
@@ -72,8 +100,34 @@ def create_app(
         lifespan=lifespan,
     )
     app.state.sessions = sessions
+    app.state.ce_identity = ce_identity
+    app.state.cfn_transport = cfn_transport
+    app.state.notification_tasks = set()
+
+    def current_ce_id() -> str | None:
+        """The CE id for cognition store output, read at each write."""
+        identity: CeIdentity | None = app.state.ce_identity
+        if identity is not None:
+            return identity.ce_id
+        # Registration is off: the configured id is for testing and standalone runs only.
+        return str(settings.default_ce_id) if settings.cfn_url is None else None
+
+    app.state.ce_id_provider = current_ce_id
     register_routes(app, state, metrics, settings=settings, validator=validator, sessions=sessions)
     return app
+
+
+async def _cancel(task: asyncio.Task[None]) -> None:
+    task.cancel()
+    with contextlib.suppress(asyncio.CancelledError):
+        await task
+
+
+async def _cancel_all(tasks: set[asyncio.Task[None]]) -> None:
+    pending = list(tasks)
+    for task in pending:
+        task.cancel()
+    await asyncio.gather(*pending, return_exceptions=True)
 
 
 def log_startup(settings: Settings) -> None:
@@ -95,6 +149,20 @@ def log_startup(settings: Settings) -> None:
         settings.events_page_size,
         settings.running_session_max_age_seconds,
         settings.event_index_delay_seconds,
+    )
+    logger.info(
+        "CFN: url=%s ce=%s version=%s host=%s grpc_port=%d timeout=%gs retry_interval=%gs "
+        "retry_max_attempts=%d notifications=%s notification_path=%s",
+        settings.cfn_url or "not set",
+        settings.ce_name,
+        settings.ce_version,
+        settings.ce_host,
+        settings.grpc_port,
+        settings.cfn_timeout_seconds,
+        settings.cfn_retry_interval_seconds,
+        settings.cfn_retry_max_attempts,
+        settings.enable_notifications,
+        settings.notification_path,
     )
     if settings.check_timeout_seconds > settings.check_interval_seconds:
         logger.warning(
@@ -124,8 +192,15 @@ def run() -> None:
         print(f"  {exc}", file=sys.stderr)
         raise SystemExit(2) from None
     log_startup(settings)
+    identity: CeIdentity | None = None
+    if settings.cfn_url is None:
+        logger.info("IOCCE_CFN_URL is not set: running unregistered")
+    else:
+        # Registered before the app is built: the app needs the ids CFN issues. CFN is expected
+        # to retry its health probe until the server below is listening.
+        identity = asyncio.run(register_ce(settings))
     uvicorn.run(
-        create_app(settings, validator=validator),
+        create_app(settings, validator=validator, ce_identity=identity, run_grpc=True),
         host=settings.host,
         port=settings.port,
         log_level=settings.log_level,

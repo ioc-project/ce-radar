@@ -65,14 +65,14 @@ def trace_id_from(events: Any) -> str | None:
     return None
 
 
-def build_request(settings: Settings, session_id: str, events: Any) -> dict[str, Any]:
+def build_request(ce_id: str, session_id: str, events: Any) -> dict[str, Any]:
     # The event schema has no MAS id, so metadata.mas_id is never set.
     metadata: dict[str, str] = {"session_id": session_id}
     trace_id = trace_id_from(events)
     if trace_id is not None:
         metadata["trace_id"] = trace_id
     return {
-        "ce_id": str(settings.ce_id),
+        "ce_id": ce_id,
         "namespace": STORE_NAMESPACE,
         "key": STORE_KEY,
         "value": example_output_value(),
