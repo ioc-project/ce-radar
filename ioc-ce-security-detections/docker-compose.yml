@@ -23,8 +23,22 @@ services:
       IOCCE_EVENTS_PAGE_SIZE: ${IOCCE_EVENTS_PAGE_SIZE:-500}
       IOCCE_RUNNING_SESSION_MAX_AGE_SECONDS: ${IOCCE_RUNNING_SESSION_MAX_AGE_SECONDS:-86400}
       IOCCE_EVENT_INDEX_DELAY_SECONDS: ${IOCCE_EVENT_INDEX_DELAY_SECONDS:-5}
+      # CFN integration. Empty IOCCE_CFN_URL = run unregistered (no CFN request is made).
+      IOCCE_CFN_URL: ${IOCCE_CFN_URL:-}
+      IOCCE_CFN_TIMEOUT_SECONDS: ${IOCCE_CFN_TIMEOUT_SECONDS:-10}
+      IOCCE_CFN_RETRY_INTERVAL_SECONDS: ${IOCCE_CFN_RETRY_INTERVAL_SECONDS:-30}
+      IOCCE_CFN_RETRY_MAX_ATTEMPTS: ${IOCCE_CFN_RETRY_MAX_ATTEMPTS:-10}
+      # The host CFN uses to reach this CE; host-published ports, like the other cross-stack hops.
+      IOCCE_CE_HOST: ${IOCCE_CE_HOST:-host.docker.internal}
+      IOCCE_CE_NAME: ${IOCCE_CE_NAME:-ioc-ce-security-detections}
+      IOCCE_GRPC_PORT: ${IOCCE_GRPC_PORT:-50051}
+      IOCCE_EVALUATE_DECISION: ${IOCCE_EVALUATE_DECISION:-allow}
+      IOCCE_ENABLE_NOTIFICATIONS: ${IOCCE_ENABLE_NOTIFICATIONS:-true}
+      IOCCE_NOTIFICATION_PATH: ${IOCCE_NOTIFICATION_PATH:-/notification}
+      IOCCE_DEFAULT_CE_ID: ${IOCCE_DEFAULT_CE_ID:-bbb8abd7-982b-4d07-908d-bc0204930d30}
     ports:
       - "${IOCCE_PORT:-8080}:${IOCCE_PORT:-8080}"
+      - "${IOCCE_GRPC_PORT:-50051}:${IOCCE_GRPC_PORT:-50051}"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     healthcheck:

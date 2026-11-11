@@ -10,9 +10,11 @@ SCHEMA="$ROOT/ioc-scaling-oxp/event-exporter/internal/otlp/realtime-client-event
 EVENTS="$APP/tests/fixtures/events"
 SVC=ioc-ce-security-detections
 PORT="${SMOKE_PORT:-18080}"
+GRPC_PORT="${SMOKE_GRPC_PORT:-18051}"
 URL="http://127.0.0.1:$PORT"
 
 export IOCCE_PORT="$PORT"
+export IOCCE_GRPC_PORT="$GRPC_PORT"
 export IOCCE_OXP_API_BASE_URL="${IOCCE_OXP_API_BASE_URL:-http://host.docker.internal:9}"
 COMPOSE=(docker compose -f "$APP/docker-compose.yml" -p iocce-smoke)
 
@@ -80,6 +82,30 @@ status 422 -X POST -H 'content-type: application/json' --data-binary "@$EVENTS/i
 status 405 "$URL/callback"
 curl -s "$URL/metrics" | grep -q 'callback_events_total{type="tool.started"} 1' || fail "metrics missing the received event"
 pass "health, metrics and callback work over plain HTTP"
+
+# CFN integration (feature 006): the notification endpoint, the gRPC service, and no registration
+# without a CFN URL.
+status 200 -X POST -H 'content-type: application/json' \
+  --data '{"event_type":"mas.updated","mas_id":"smoke-mas"}' "$URL/notification"
+status 415 -X POST -H 'content-type: text/plain' --data 'x' "$URL/notification"
+status 405 "$URL/notification"
+pass "notification endpoint answers 200, 415 and 405 as specified"
+
+info="$("${COMPOSE[@]}" exec -T "$SVC" /app/bin/python -c "
+import grpc
+from ioc_ce_security_detections.generated import ce_pb2, ce_pb2_grpc
+with grpc.insecure_channel('127.0.0.1:$GRPC_PORT') as channel:
+    stub = ce_pb2_grpc.CognitionEngineStub(channel)
+    print(stub.GetInfo(ce_pb2.GetInfoRequest(), timeout=5).ce_type)
+    print(ce_pb2.Decision.Name(stub.Evaluate(ce_pb2.EvaluateRequest(trace_id='t'), timeout=5).outcome))
+")" || fail "gRPC calls failed inside the container"
+[ "$info" = "$(printf 'DETECTIVE\nDECISION_ALLOW')" ] || fail "unexpected gRPC answers: $info"
+(echo > "/dev/tcp/127.0.0.1/$GRPC_PORT") 2>/dev/null || fail "gRPC port $GRPC_PORT is not published"
+pass "gRPC GetInfo and Evaluate answer inside the container and the port is published"
+
+logs="$("${COMPOSE[@]}" logs "$SVC" 2>&1)"
+grep -q "running unregistered" <<<"$logs" || fail "no 'running unregistered' log without IOCCE_CFN_URL"
+pass "without IOCCE_CFN_URL the CE logs that it runs unregistered"
 
 uid="$("${COMPOSE[@]}" exec -T "$SVC" id -u)"
 [ "$uid" != 0 ] || fail "service runs as root"
