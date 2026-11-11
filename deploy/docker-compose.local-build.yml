@@ -1,0 +1,52 @@
+# Override applied on top of ioc-scaling-oxp/docker-compose.yml. The prebuilt claris-api image
+# on GHCR can predate the submodule's API (e.g. the cognition store `POST /store` route), so it is
+# built from the checked-out ioc-scaling-oxp source instead. Paths are relative to ioc-scaling-oxp/.
+# The worker images stay prebuilt: the submodule does not contain their Dockerfiles.
+# The API's cognition store keeps its items in PostgreSQL, which the submodule compose does not
+# provide, so a postgres service is added here (no published port; its data is a named volume,
+# removed by `make stack-clean`). The defaults are the API's own local-development defaults.
+
+services:
+  claris-api:
+    build:
+      context: ./ioc-analytics-api
+      dockerfile: api/Dockerfile
+      # api/Dockerfile installs private packages (oxp-ontology) from the outshift-pypi registry.
+      secrets:
+        - ARTIFACTORY_USERNAME
+        - ARTIFACTORY_PASSWORD
+    pull_policy: build
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: ${POSTGRES_USER:-oxppostgresuser}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-oxppostgrespassword}
+      POSTGRES_DB: ${POSTGRES_DB:-oxp}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-oxppostgresuser}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-oxppostgrespassword}
+      POSTGRES_DB: ${POSTGRES_DB:-oxp}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+
+# Build-time only, like the CE image's secrets (stack.sh exports ARTIFACTORY_* from .env/netrc).
+secrets:
+  ARTIFACTORY_USERNAME:
+    environment: ARTIFACTORY_USERNAME
+  ARTIFACTORY_PASSWORD:
+    environment: ARTIFACTORY_PASSWORD

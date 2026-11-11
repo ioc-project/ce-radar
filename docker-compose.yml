@@ -5,10 +5,12 @@ name: ioc-governance-security-detections-ce
 
 include:
   # OXP platform: claris-api, event-exporter, workers, rabbitmq, redis, neo4j.
-  # The override replaces Neo4j's $HOME bind mounts with named volumes.
+  # The overrides replace Neo4j's $HOME bind mounts with named volumes and build claris-api from
+  # the submodule source instead of pulling the (possibly older) prebuilt image.
   - path:
       - ioc-scaling-oxp/docker-compose.yml
       - deploy/docker-compose.neo4j-volumes.yml
+      - deploy/docker-compose.local-build.yml
   # CE service. Port and OXP API address come from .env (IOCCE_PORT, IOCCE_OXP_API_BASE_URL).
   - ioc-ce-security-detections/docker-compose.yml
   # Telemetry: OTel collector and ClickHouse, plus named volumes for stored data.

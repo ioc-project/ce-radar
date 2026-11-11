@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Literal
 from urllib.parse import urlsplit
+from uuid import UUID
 
 from pydantic import Field, ValidationError, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -24,6 +25,8 @@ class Settings(BaseSettings):
     check_timeout_seconds: float = Field(default=10, gt=0)
     oxp_api_base_url: str
     oxp_verify_tls: bool = True
+    # Identifies this CE in the OXP cognition store.
+    ce_id: UUID = UUID("bbb8abd7-982b-4d07-908d-bc0204930d30")
     event_schema_path: str = Field(default=DEFAULT_SCHEMA_PATH, min_length=1)
     callback_path: str = "/callback"
     max_body_bytes: int = Field(default=1_048_576, gt=0)

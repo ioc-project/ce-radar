@@ -107,6 +107,14 @@ class Metrics:
             ["kind"],
             registry=self.registry,
         )
+        self._stored = Counter(
+            "cognition_store_writes",
+            "Cognition store writes, by outcome",
+            ["outcome"],
+            registry=self.registry,
+        )
+        for outcome in ("success", "failure"):
+            self._stored.labels(outcome=outcome)
         for outcome in ROUND_OUTCOMES:
             self._rounds.labels(outcome=outcome)
         for kind in DROP_KINDS:
@@ -131,6 +139,9 @@ class Metrics:
 
     def record_round(self, outcome: str) -> None:
         self._rounds.labels(outcome=outcome).inc()
+
+    def record_store(self, success: bool) -> None:
+        self._stored.labels(outcome="success" if success else "failure").inc()
 
     def record_collected(self, count: int) -> None:
         self._collected.inc(count)

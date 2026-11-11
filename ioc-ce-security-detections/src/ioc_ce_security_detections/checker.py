@@ -28,6 +28,7 @@ from ioc_ce_security_detections.config import Settings
 from ioc_ce_security_detections.metrics import Metrics
 from ioc_ce_security_detections.sessions import SessionStore
 from ioc_ce_security_detections.state import CheckResult, HealthState
+from ioc_ce_security_detections.store import build_request, store_output
 
 logger = logging.getLogger(__name__)
 
@@ -142,8 +143,20 @@ class OxpChecker:
                     continue
                 return stored_total
             break
+        final = self._sessions.get(session_id)
         self._sessions.mark_collected(session_id)
+        if final is not None and final.state == "ended":
+            await self._store_output(session_id, list(final.events))
         return stored_total
+
+    async def _store_output(self, session_id: str, events: list[dict[str, Any]]) -> None:
+        """Write the session's output to the cognition store. A failure is only logged."""
+        body = build_request(self._settings, session_id, events)
+        reason = await store_output(self.client.get_async_httpx_client(), self._settings, body)
+        if self._metrics is not None:
+            self._metrics.record_store(reason is None)
+        if reason is not None:
+            logger.warning("Cognition store write failed: session=%r reason=%s", session_id, reason)
 
     async def _fetch(self, session_id: str, cursor: str | None) -> RealtimeEventPage | None:
         """One request to OXP. Returns None for "nothing yet", raises ``_SessionFailed``."""

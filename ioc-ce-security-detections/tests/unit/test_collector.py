@@ -547,6 +547,8 @@ async def test_a_session_that_ends_during_a_request_is_asked_again_after_it_ende
     seen = []
 
     def completes_mid_request(request):
+        if request.method != "GET":  # the cognition store write is not an events request
+            return original(request)
         seen.append(r.store.get("s1").state)
         response = original(request)  # the reply was prepared before the session ended
         if len(seen) == 1:
@@ -634,7 +636,8 @@ async def test_every_request_after_the_end_is_at_least_the_delay_after_the_end(r
     sent_at = []
 
     def spy(request):
-        sent_at.append((clock.now, r.store.get("s1").state))
+        if request.method == "GET":  # the cognition store write is not an events request
+            sent_at.append((clock.now, r.store.get("s1").state))
         return original(request)
 
     r.checker.client.get_async_httpx_client()._transport = httpx.MockTransport(spy)
@@ -658,6 +661,8 @@ async def test_a_session_ending_mid_request_is_asked_again_only_after_the_delay(
     sent_at = []
 
     def completes_mid_request(request):
+        if request.method != "GET":
+            return original(request)
         sent_at.append(clock.now)
         response = original(request)
         if len(sent_at) == 1:
@@ -742,3 +747,37 @@ async def test_a_boundary_event_is_logged_once(rig, caplog):
         await r.checker.run_round()
         await r.checker.run_round()
     assert len([x for x in caplog.records if "Event collected" in x.getMessage()]) == 2
+
+
+async def test_ended_session_output_is_stored_once(rig):
+    r = rig()
+    r.start("s1")
+    r.oxp.add("s1", 1, 2)
+    r.oxp.events["s1"][1]["correlation"] = {"trace_id": "a" * 32}
+    await r.checker.run_round()
+    assert r.oxp.stored == []  # still running
+    r.store.apply_event(COMPLETED, "s1")
+    await r.checker.run_round()
+    await r.checker.run_round()
+    assert len(r.oxp.stored) == 1
+    body = r.oxp.stored[0]
+    assert body["ce_id"] == str(r.settings.ce_id)
+    assert body["namespace"] == "ioc.ce.security-detections"
+    assert body["key"] == "output"
+    assert body["metadata"] == {"session_id": "s1", "trace_id": "a" * 32}
+    assert "trace_id" not in body["value"]
+    await r.checker.aclose()
+
+
+async def test_store_failure_is_logged_not_raised(rig, caplog):
+    r = rig()
+    r.start("s1")
+    r.oxp.add("s1", 1, 1)
+    r.oxp.store_response = httpx.Response(500)
+    r.store.apply_event(COMPLETED, "s1")
+    with caplog.at_level(logging.WARNING):
+        summary = await r.checker.run_round()
+    assert summary.outcome == "ok"
+    assert "reason=HTTP 500" in caplog.text
+    assert "SECRET" not in caplog.text
+    await r.checker.aclose()
