@@ -51,7 +51,8 @@ ENV IOCCE_EVENT_SCHEMA_PATH=/app/schema/realtime-client-event.schema.json
 
 USER user
 
-EXPOSE 8080
+# 8080: HTTP (/health, /metrics, callback, notification); 50051: gRPC CognitionEngine.
+EXPOSE 8080 50051
 
 # Same probe as docker-compose.yml, so the image reports health when run without compose.
 # /health only reads in-memory state: it never triggers an OXP check.

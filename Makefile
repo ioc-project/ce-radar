@@ -67,7 +67,7 @@ stack-clean: ## Stop the full stack and delete stored data
 stack-experiment: ## Run experiments to generate events (EXPERIMENT_APP=trip-planner|colluding-hiddenbench|colluding-mmlupro)
 	@scripts/bash/stack.sh experiment
 
-stack-store-query: ## Show the CE's stored 'output' for a session (SESSION_ID=<id>; OXP_URL, IOCCE_CE_ID optional)
+stack-store-query: ## Show the CE's stored 'output' for a session (SESSION_ID=<id>; OXP_URL, IOCCE_CE_ID optional: the ce_id to query, default IOCCE_DEFAULT_CE_ID)
 	@scripts/bash/stack.sh store-query
 
 test-stack: ## Run the full-stack environment smoke tests

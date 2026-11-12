@@ -13,6 +13,7 @@ from ioc_ce_security_detections.state import HealthState
 from tests.fake_oxp import FakeOxp, make_event
 
 T0 = datetime(2026, 10, 30, 12, 0, 0, tzinfo=UTC)
+TEST_CE_ID = "11111111-2222-3333-4444-555555555555"
 
 
 class Clock:
@@ -27,7 +28,7 @@ class Clock:
 
 
 class Rig:
-    def __init__(self, clock=None, **settings):
+    def __init__(self, clock=None, ce_id=None, **settings):
         # The index delay is 0 unless a test asks for one, so ended sessions are ready at once.
         defaults = {
             "events_page_size": 100,
@@ -58,6 +59,7 @@ class Rig:
             sessions=self.store,
             metrics=self.metrics,
             transport=httpx.MockTransport(self.oxp),
+            ce_id=ce_id if ce_id is not None else (lambda: TEST_CE_ID),
         )
 
     def start(self, *ids: str) -> None:
@@ -761,7 +763,7 @@ async def test_ended_session_output_is_stored_once(rig):
     await r.checker.run_round()
     assert len(r.oxp.stored) == 1
     body = r.oxp.stored[0]
-    assert body["ce_id"] == str(r.settings.ce_id)
+    assert body["ce_id"] == TEST_CE_ID
     assert body["namespace"] == "ioc.ce.security-detections"
     assert body["key"] == "output"
     assert body["metadata"] == {"session_id": "s1", "trace_id": "a" * 32}

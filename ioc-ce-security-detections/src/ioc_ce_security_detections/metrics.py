@@ -55,6 +55,7 @@ class _SessionCollector(Collector):
 
 ROUND_OUTCOMES = ("ok", "partial", "failed", "idle")
 DROP_KINDS = ("events", "sessions", "stale")
+EVALUATE_OUTCOMES = ("allow", "deny")
 
 REJECTION_REASONS = (
     "unsupported_media_type",
@@ -115,6 +116,17 @@ class Metrics:
         )
         for outcome in ("success", "failure"):
             self._stored.labels(outcome=outcome)
+        self._evaluations = Counter(
+            "evaluate_decisions",
+            "Evaluate decisions returned over gRPC, by outcome",
+            ["outcome"],
+            registry=self.registry,
+        )
+        for outcome in EVALUATE_OUTCOMES:
+            self._evaluations.labels(outcome=outcome)
+        self._notifications = Counter(
+            "notifications", "Lifecycle notifications accepted", registry=self.registry
+        )
         for outcome in ROUND_OUTCOMES:
             self._rounds.labels(outcome=outcome)
         for kind in DROP_KINDS:
@@ -152,6 +164,14 @@ class Metrics:
 
     def record_drop(self, kind: str, count: int) -> None:
         self._dropped.labels(kind=kind).inc(count)
+
+    def record_evaluation(self, outcome: str) -> None:
+        # Labels stay bounded: an unexpected outcome creates no series.
+        if outcome in EVALUATE_OUTCOMES:
+            self._evaluations.labels(outcome=outcome).inc()
+
+    def record_notification(self) -> None:
+        self._notifications.inc()
 
     def record_event(self, event_type: str) -> None:
         self._events.labels(type=event_type).inc()

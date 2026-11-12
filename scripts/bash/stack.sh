@@ -375,13 +375,15 @@ cmd_experiment() {
   esac
 }
 
-# Default ce_id: the same as the IOCCE_CE_ID default in ioc-ce-security-detections config.py.
+# Default ce_id: the same as the IOCCE_DEFAULT_CE_ID default in ioc-ce-security-detections
+# config.py. The stack runs the CE without a CFN URL, so that is the id its output is stored under;
+# set IOCCE_CE_ID to query another id (for example one issued by CFN).
 DEFAULT_CE_ID="bbb8abd7-982b-4d07-908d-bc0204930d30"
 
 cmd_store_query() {
   [ -n "${SESSION_ID:-}" ] || die "SESSION_ID is required, e.g.: make stack-store-query SESSION_ID=<session id>"
   local oxp_url="${OXP_URL:-http://localhost:8081}"
-  local ce_id="${IOCCE_CE_ID:-$(setting_value "$(env_file)" IOCCE_CE_ID)}"
+  local ce_id="${IOCCE_CE_ID:-$(setting_value "$(env_file)" IOCCE_DEFAULT_CE_ID)}"
   ce_id="${ce_id:-$DEFAULT_CE_ID}"
   local body
   local url="$oxp_url/api/v1/cognition-store/store" status

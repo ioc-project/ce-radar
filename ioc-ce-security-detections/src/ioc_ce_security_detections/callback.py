@@ -46,7 +46,7 @@ def _reject(
     return JSONResponse(body, status_code=status)
 
 
-def _is_json(content_type: str | None) -> bool:
+def is_json(content_type: str | None) -> bool:
     if not content_type:
         return False
     media = content_type.split(";", 1)[0].strip().lower()
@@ -55,7 +55,7 @@ def _is_json(content_type: str | None) -> bool:
     )
 
 
-async def _read_capped(request: Request, limit: int) -> bytes | None:
+async def read_capped(request: Request, limit: int) -> bytes | None:
     """The body, or None as soon as it is known to exceed ``limit`` bytes."""
     declared = request.headers.get("content-length")
     if declared and declared.isdigit() and int(declared) > limit:
@@ -79,14 +79,14 @@ def register_callback(
 ) -> None:
     @app.post(settings.callback_path)
     async def callback(request: Request) -> JSONResponse:
-        if not _is_json(request.headers.get("content-type")):
+        if not is_json(request.headers.get("content-type")):
             return _reject(
                 metrics,
                 415,
                 "unsupported_media_type",
                 [ValidationIssue("", "content-type", "content type must be application/json")],
             )
-        body = await _read_capped(request, settings.max_body_bytes)
+        body = await read_capped(request, settings.max_body_bytes)
         if body is None:
             return _reject(
                 metrics,
