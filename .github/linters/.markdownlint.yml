@@ -1,0 +1,48 @@
+---
+# Default state for all rules
+default: true
+# Path to configuration file to extend
+extends: null
+
+# MD003/heading-style: headings must use ATX style (# Heading)
+MD003:
+  style: atx
+
+# MD007/ul-indent: list indentation is 2 spaces
+MD007:
+  indent: 2
+
+# MD013/line-length: disabled (long lines in tables, prompts and specs)
+# https://github.com/DavidAnson/markdownlint/blob/v0.34.0/doc/md013.md
+MD013: false
+
+# MD024/no-duplicate-heading
+# https://github.com/DavidAnson/markdownlint/blob/v0.34.0/doc/md024.md
+MD024:
+  # Only check sibling headings
+  siblings_only: true
+
+# MD025/single-title/single-h1
+# https://github.com/DavidAnson/markdownlint/blob/v0.34.0/doc/md025.md
+MD025:
+  # RegExp for matching title in front matter
+  front_matter_title: ""
+
+# MD041/first-line-heading: disabled, spec-kit commands start with YAML frontmatter
+# https://github.com/DavidAnson/markdownlint/blob/v0.34.0/doc/md041.md
+MD041: false
+
+# MD033/no-inline-html: disabled, used in spec-kit command templates
+MD033: false
+
+# MD036/no-emphasis-as-heading: disabled
+MD036: false
+
+# MD049/emphasis-style and MD050/strong-style: asterisks
+MD049:
+  style: asterisk
+MD050:
+  style: asterisk
+
+# MD060: disabled (code block style not enforced)
+MD060: false

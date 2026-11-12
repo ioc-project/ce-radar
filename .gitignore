@@ -39,3 +39,6 @@ helloworld.bin
 
 # Local stack settings (credentials); created from .env.example by `make stack-setup`
 .env
+
+# ruff cache (make ci)
+.ruff_cache/
