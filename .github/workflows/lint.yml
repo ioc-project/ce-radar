@@ -37,3 +37,8 @@ jobs:
           PYTHON_RUFF_CONFIG_FILE: ".ruff.toml"
           VALIDATE_ALL_CODEBASE: false
           MULTI_STATUS: false
+          VALIDATE_GITHUB_ACTIONS: true
+          VALIDATE_JSON: true
+          VALIDATE_MARKDOWN: true
+          VALIDATE_PYTHON_RUFF: true
+          VALIDATE_YAML: true
