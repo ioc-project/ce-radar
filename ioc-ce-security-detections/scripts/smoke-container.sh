@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 # Builds and runs the service with docker compose and checks the container scenarios of
 # specs/002-event-exporter-callback (User Story 5). Needs Docker and the ioc-scaling-oxp submodule.
 # Uses its own compose project and port so it never touches a deployment you are running.

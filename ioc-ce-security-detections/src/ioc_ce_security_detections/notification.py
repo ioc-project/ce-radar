@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """POST notification endpoint: CFN pings the CE when a multi-agent system (MAS) changes.
 
 The body is acknowledged at once. When a CFN URL is configured, the MAS details are then pulled

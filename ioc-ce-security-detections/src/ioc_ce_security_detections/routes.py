@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """HTTP routes. Handlers read stored state only and never trigger a request to OXP."""
 
 from __future__ import annotations

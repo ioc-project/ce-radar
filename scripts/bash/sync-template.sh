@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 # sync-template.sh — helper script for the /speckit.sync-template skill.
 # Outputs JSON so the agent can parse state without running multiple shell commands.
 #

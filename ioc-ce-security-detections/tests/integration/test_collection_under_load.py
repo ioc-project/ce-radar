@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """SC-006: endpoints stay fast and the callback keeps up while 50 sessions are collected."""
 
 import asyncio

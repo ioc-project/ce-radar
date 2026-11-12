@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 # setup-plan.sh — Detect current feature context and set up the plan template.
 # Usage: setup-plan.sh --json
 set -euo pipefail

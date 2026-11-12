@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """Registration of this CE with the Cognition Fabric (CFN).
 
 ``register_ce`` runs once before the app starts; ``reregister_loop`` keeps trying in the

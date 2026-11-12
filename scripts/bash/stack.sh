@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 # Full-stack local environment: setup, up, down, clean, experiment.
 # See specs/003-full-stack-compose/contracts/make-targets.md. Bash 3.2 compatible.
 #

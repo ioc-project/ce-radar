@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 # Build from the repository root so the event schema in the ioc-scaling-oxp submodule is reachable:
 #   docker build -f ioc-ce-security-detections/Dockerfile \
 #     --secret id=ARTIFACTORY_USERNAME,env=ARTIFACTORY_USERNAME \

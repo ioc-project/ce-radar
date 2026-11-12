@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 # install-speckit.sh — Install Spec-Driven Development (SDD) skills into any git repo.
 #
 # Downloads from cisco-eti/repo-template and installs speckit skills,

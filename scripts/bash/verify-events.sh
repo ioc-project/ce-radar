@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 # Checks that events reach the CE callback: sends one question to the sample app and waits
 # for the CE's accepted-event counter (callback_events_total, all types) to rise (SC-003).
 # Needs a running stack (make stack-up). Bash 3.2 compatible.

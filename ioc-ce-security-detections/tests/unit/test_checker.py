@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """Client construction and library integration. Collection behaviour: test_collector.py."""
 
 import httpx

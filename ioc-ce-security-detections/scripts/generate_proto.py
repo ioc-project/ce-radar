@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """Regenerate the CE gRPC bindings in src/ioc_ce_security_detections/generated.
 
 Run from anywhere: ``uv run python scripts/generate_proto.py``. With ``--check`` nothing is
