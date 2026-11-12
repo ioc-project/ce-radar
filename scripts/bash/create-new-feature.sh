@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 # create-new-feature.sh — Create a numbered feature branch and spec directory.
 # Usage: create-new-feature.sh --json --short-name "user-auth" "Add user authentication"
 set -euo pipefail

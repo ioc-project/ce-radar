@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """Writes the CE's output for a session to the OXP cognition store.
 
 ``oxp-client`` 0.1.0 has no operation for ``POST /api/v1/cognition-store/store``, so the request

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 # outshift-skills.sh — Browse the Outshift Grid skill catalog.
 # Usage: outshift-skills.sh [--json] [--page N] [--page-size N] [search-query]
 # Outputs JSON: {"skills": [...], "total": N, "page": N, "error": null}

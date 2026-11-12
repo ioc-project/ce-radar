@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 # update-agent-context.sh — Update agent-specific context files with tech stack from plan.
 # Usage: update-agent-context.sh <agent-type>
 #   agent-type: claude | cursor | codex

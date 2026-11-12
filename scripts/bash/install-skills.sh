@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 # install-skills.sh — Install the /skills command (Grid gateway client) into any git repo.
 #
 # Downloads from cisco-eti/repo-template and installs ONLY the skills/SKILL.md,

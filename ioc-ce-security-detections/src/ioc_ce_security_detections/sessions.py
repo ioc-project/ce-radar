@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """In-memory session store, shared by the callback (session lifecycle) and the checker (events).
 
 Everything runs on one asyncio loop and no method awaits, so each call is atomic.

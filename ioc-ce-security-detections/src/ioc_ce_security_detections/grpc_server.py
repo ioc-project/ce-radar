@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """The ``ioc.ce.v1.CognitionEngine`` gRPC service CFN dials for enforcement decisions.
 
 ``Evaluate`` returns the configured fixed decision. Only identifiers and enum names are logged:

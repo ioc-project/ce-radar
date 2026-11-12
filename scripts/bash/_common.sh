@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 # _common.sh — Shared helper functions for spec-kit bootstrap scripts.
 # Source this file at the top of each script: source "$(dirname "$0")/_common.sh"
 set -euo pipefail

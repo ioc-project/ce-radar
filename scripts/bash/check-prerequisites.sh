@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 # check-prerequisites.sh — Verify required spec files and list available docs.
 # Usage: check-prerequisites.sh --json [--require-tasks] [--include-tasks] [--paths-only]
 set -euo pipefail

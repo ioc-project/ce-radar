@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """SC-003 and SC-004: a sustained 100 events/s while health and metrics stay responsive."""
 
 import asyncio

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 # Smoke tests for the full-stack environment (specs/003-full-stack-compose).
 # Bash 3.2 compatible. Run: scripts/bash/test-stack.sh   (or: make test-stack)
 

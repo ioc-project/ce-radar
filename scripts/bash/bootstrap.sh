@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 # bootstrap.sh — Add or upgrade speckit SDD infrastructure in any git repo.
 #
 # Downloads from the latest GitHub Release of cisco-eti/repo-template by default.
