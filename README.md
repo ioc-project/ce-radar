@@ -164,3 +164,8 @@ Conventions: [Conventional Commits](https://www.conventionalcommits.org/) with D
 ## Ownership
 
 See [CODEOWNERS](CODEOWNERS).
+
+
+## License
+
+Licensed under the Apache License 2.0 — see [LICENSE](LICENSE.txt) for the full text.
