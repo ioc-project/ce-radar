@@ -37,4 +37,3 @@ service:
     logs:
       receivers: [otlp]
       exporters: [otlp/event-exporter, clickhouse]
- 

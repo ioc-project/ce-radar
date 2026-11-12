@@ -44,7 +44,7 @@ reply to open issues to help troubleshoot and fix existing bugs. Here is what
 you can do:
 
 - Help ensure that existing issues follows the recommendations from the
-  _[Reporting Issues](#reporting-issues)_ section, providing feedback to the
+  *[Reporting Issues](#reporting-issues)* section, providing feedback to the
   issue's author on what might be missing.
 - Review existing pull requests, and testing patches against real existing
   applications that use this repo.

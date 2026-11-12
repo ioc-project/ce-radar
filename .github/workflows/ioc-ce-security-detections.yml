@@ -41,7 +41,8 @@ jobs:
         with:
           fetch-depth: 0
       - uses: astral-sh/setup-uv@v5
-      # oxp-client is private: pip-audit reports it as skipped (not on PyPI) and exits 0; it is audited by the OXP repo's CI.
+      # oxp-client is private: pip-audit reports it as skipped (not on PyPI) and exits 0;
+      # it is audited by the OXP repo's CI.
       - name: pip-audit
         working-directory: ioc-ce-security-detections
         run: uv export --frozen --no-dev --no-emit-project | uvx pip-audit --disable-pip --no-deps -r /dev/stdin
