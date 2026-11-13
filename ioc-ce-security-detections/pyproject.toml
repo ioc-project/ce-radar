@@ -11,7 +11,7 @@ dependencies = [
     "prometheus-client>=0.20",
     "jsonschema>=4.21",
     "rfc3339-validator>=0.1.4",
-    "oxp-client==0.1.0",
+    "oxp-client==0.2.0",
     "grpcio>=1.85.1",
     "grpcio-reflection>=1.85.1",
     "protobuf>=7.36",

@@ -773,6 +773,19 @@ async def test_ended_session_output_is_stored_once(rig):
     await r.checker.aclose()
 
 
+async def test_store_validation_error_is_logged_not_raised(rig, caplog):
+    r = rig()
+    r.start("s1")
+    r.oxp.add("s1", 1, 1)
+    r.oxp.store_response = httpx.Response(422, json={"detail": []})
+    r.store.apply_event(COMPLETED, "s1")
+    with caplog.at_level(logging.WARNING):
+        summary = await r.checker.run_round()
+    assert summary.outcome == "ok"
+    assert "reason=HTTP 422" in caplog.text
+    await r.checker.aclose()
+
+
 async def test_store_failure_is_logged_not_raised(rig, caplog):
     r = rig()
     r.start("s1")

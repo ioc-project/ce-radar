@@ -430,7 +430,7 @@ requires-dist = [
     { name = "grpcio-reflection", specifier = ">=1.85.1" },
     { name = "httpx", specifier = ">=0.27" },
     { name = "jsonschema", specifier = ">=4.21" },
-    { name = "oxp-client", specifier = "==0.1.0", index = "https://artifactory.devhub-cloud.cisco.com/artifactory/api/pypi/outshift-pypi/simple" },
+    { name = "oxp-client", specifier = "==0.2.0", index = "https://artifactory.devhub-cloud.cisco.com/artifactory/api/pypi/outshift-pypi/simple" },
     { name = "prometheus-client", specifier = ">=0.20" },
     { name = "protobuf", specifier = ">=7.36" },
     { name = "pydantic-settings", specifier = ">=2.4" },
@@ -637,15 +637,15 @@ wheels = [
 
 [[package]]
 name = "oxp-client"
-version = "0.1.0"
+version = "0.2.0"
 source = { registry = "https://artifactory.devhub-cloud.cisco.com/artifactory/api/pypi/outshift-pypi/simple" }
 dependencies = [
     { name = "attrs" },
     { name = "httpx" },
 ]
-sdist = { url = "https://artifactory.devhub-cloud.cisco.com/artifactory/api/pypi/outshift-pypi/oxp-client/0.1.0/oxp_client-0.1.0.tar.gz", hash = "sha256:89bf684c109e6d82d9bea4492508a415a84d7f520682e69fdd5b92fdb10d75d0" }
+sdist = { url = "https://artifactory.devhub-cloud.cisco.com/artifactory/api/pypi/outshift-pypi/oxp-client/0.2.0/oxp_client-0.2.0.tar.gz", hash = "sha256:048b902c4f47472b5f484e4900524d455b359189b1bf33afeaead8e0658d9150" }
 wheels = [
-    { url = "https://artifactory.devhub-cloud.cisco.com/artifactory/api/pypi/outshift-pypi/oxp-client/0.1.0/oxp_client-0.1.0-py3-none-any.whl", hash = "sha256:88ea9d82cb70e044be4b25a0160bda474067b784267cc14b10a75cc7e5cb2bca" },
+    { url = "https://artifactory.devhub-cloud.cisco.com/artifactory/api/pypi/outshift-pypi/oxp-client/0.2.0/oxp_client-0.2.0-py3-none-any.whl", hash = "sha256:fd3fa74a9af07cda79ccf974935a85fd6ace3a80d9590d4190c25a72114bd9c9" },
 ]
 
 [[package]]

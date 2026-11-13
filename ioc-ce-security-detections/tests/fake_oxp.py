@@ -47,7 +47,9 @@ class FakeOxp:
             self.stored.append(json.loads(request.content))
             if isinstance(self.store_response, Exception):
                 raise self.store_response
-            return self.store_response or httpx.Response(200, json={})
+            return self.store_response or httpx.Response(
+                200, json={**self.stored[-1], "timestamp": "2026-01-01T00:00:00Z"}
+            )
         self.requests.append(request)
         raw_path = request.url.raw_path.split(b"?")[0].decode()
         match = PATH.match(raw_path)
