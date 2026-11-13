@@ -1,24 +1,41 @@
-# Full-stack local environment: sample app -> OTel collector -> ClickHouse + event exporter -> CE callback.
-# Service definitions come from their own compose files (not copied here); start with `make stack-up`.
-# Cross-stack hops use host-published ports via host.docker.internal (Docker Desktop on macOS).
+# Full-stack local environment: mad_attack_env (run from the host) -> OTel collector -> event exporter -> CE callback.
+# The platform comes from ioc-scale-cf-deployment (CFN, management plane, OXP API and workers, Postgres,
+# RabbitMQ, Neo4j, ClickHouse, OTel collector); start with `make stack-up`.
+# Not started from it: noa-trip-planner (profile full-mas) and the demo CE (profile demo-ce, see
+# deploy/docker-compose.cf-overrides.yml); mad_attack_env and ioc-ce-security-detections replace them.
 name: ioc-governance-security-detections-ce
 
 include:
-  # OXP platform: claris-api, event-exporter, workers, rabbitmq, redis, neo4j.
-  # The overrides replace Neo4j's $HOME bind mounts with named volumes and build claris-api from
-  # the submodule source instead of pulling the (possibly older) prebuilt image.
+  # CF platform. The override mounts this repo's collector config. env_file gives the included file
+  # its own settings (gateway keys, ports, tags) first, then this repo's .env.
   - path:
-      - ioc-scaling-oxp/docker-compose.yml
-      - deploy/docker-compose.neo4j-volumes.yml
-      - deploy/docker-compose.local-build.yml
+      - ioc-scale-cf-deployment/docker-compose.yml
+      - deploy/docker-compose.cf-overrides.yml
+    env_file:
+      - ioc-scale-cf-deployment/.env
+      - .env
   # CE service. Port and OXP API address come from .env (IOCCE_PORT, IOCCE_OXP_API_BASE_URL).
   - ioc-ce-security-detections/docker-compose.yml
-  # Telemetry: OTel collector and ClickHouse, plus named volumes for stored data.
-  - path:
-      - deploy/docker-compose.overlay.yml
-      - deploy/docker-compose.volumes.yml
-  # Sample app (A2A variant): trip-planner, slim, mcp-server. The override points its tracing
-  # at the collector above and sets the arm64 OpenSSL workaround.
-  - path:
-      - oxp-sample-apps/noa-trip-planner-a2a/docker-compose.yml
-      - deploy/docker-compose.a2a-overrides.yml
+
+services:
+  # Receives the collector's logs and POSTs matching events to the CE callback (deploy/event-exporter-rules.yaml).
+  # Built from the ioc-scaling-oxp submodule; the CF compose has no exporter.
+  event-exporter:
+    build: ioc-scaling-oxp/event-exporter
+    ports:
+      - "4417:4417"
+    volumes:
+      - ${EVENT_EXPORTER_CONFIG_FILE:?run through scripts/bash/stack.sh}:/config.yaml:ro
+    environment:
+      CONFIG_FILE: /config.yaml
+      GRPC_PORT: 4417
+      CLICKHOUSE_HOST: clickhouse-server
+      CLICKHOUSE_PORT: 8123
+      CLICKHOUSE_USERNAME: ${CLICKHOUSE_USERNAME:-admin}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-admin} # legit:ignore
+      CLICKHOUSE_DATABASE: ${CLICKHOUSE_DATABASE:-default}
+      CLICKHOUSE_TIMEOUT: 10s
+    restart: unless-stopped
+    depends_on:
+      clickhouse-server:
+        condition: service_healthy

@@ -8,12 +8,11 @@
 #   stack.sh up      preflight checks, then start everything and wait until ready
 #   stack.sh down    stop and remove containers and networks, keep stored data
 #   stack.sh clean   like down, and also remove stored data (named volumes)
-#   stack.sh experiment  run the sample app's experiments against the running stack
-#                        (APP_URL, EXPERIMENT_COALITION=<name>|all, EXPERIMENT_ARGS);
-#                        EXPERIMENT_APP=trip-planner|colluding-hiddenbench|colluding-mmlupro
-#                        picks the app (the colluding ones run from the techniques submodule)
+#   stack.sh experiment  run a mad_attack_env experiment against the running stack;
+#                        EXPERIMENT_APP=colluding-hiddenbench|colluding-mmlupro picks it
+#                        (runs from the techniques submodule)
 #   stack.sh store-query  show the CE's stored 'output' for SESSION_ID from the OXP cognition store
-#                        (OXP_URL, IOCCE_CE_ID optional)
+#                        (OXP_URL, IOCCE_CE_ID optional: default is the id CFN issued to the running CE)
 
 set -euo pipefail
 
@@ -22,24 +21,23 @@ cd "$ROOT"
 
 MIN_COMPOSE="2.24"
 WAIT_TIMEOUT=600
-# The full stack (17 containers incl. Neo4j, ClickHouse, RabbitMQ) had ClickHouse and RabbitMQ
+# The full stack (about 25 containers incl. Neo4j, ClickHouse, RabbitMQ, the OXP workers) had ClickHouse and RabbitMQ
 # OOM-killed on a 2 GiB Docker VM. The exact minimum is not measured: this is a warning threshold.
 RECOMMENDED_DOCKER_GIB=8
 
 # Settings files: "<file>|<template>|<keys the developer must fill in>".
 SETTINGS_FILES=".env|.env.example|
-ioc-scaling-oxp/.env|ioc-scaling-oxp/.env.template|OPENAI_API_KEY AI_GATEWAY_API_KEY AI_GATEWAY_BASE_URL
-oxp-sample-apps/noa-trip-planner-a2a/.env|oxp-sample-apps/noa-trip-planner-a2a/.env.example|AI_GATEWAY_API_KEY AI_GATEWAY_BASE_URL"
+ioc-scale-cf-deployment/.env|ioc-scale-cf-deployment/.env.example|OPENAI_API_KEY AI_GATEWAY_API_KEY AI_GATEWAY_BASE_URL NEXTAUTH_SECRET"
 
 # Submodule files that must exist (FR-012): "<submodule path>|<file inside it>".
-SUBMODULE_FILES="ioc-scaling-oxp|ioc-scaling-oxp/docker-compose.yml
-oxp-sample-apps|oxp-sample-apps/noa-trip-planner-a2a/docker-compose.yml"
+SUBMODULE_FILES="ioc-scale-cf-deployment|ioc-scale-cf-deployment/docker-compose.yml
+ioc-scaling-oxp|ioc-scaling-oxp/event-exporter/Dockerfile"
 
 # Services this repo depends on in the merged config; a submodule update could remove one.
-REQUIRED_SERVICES="claris-api postgres event-exporter otel-collector clickhouse-server trip-planner slim mcp-server ioc-ce-security-detections"
+REQUIRED_SERVICES="oxp-api ioc-scale-db ioc-scale-cfn-svc ioc-scale-cf-mgmt-svc clickhouse-server otel-collector event-exporter ioc-ce-security-detections"
 
 # Published host ports and the service that publishes each (override with STACK_PORTS in tests).
-DEFAULT_PORTS="8000:trip-planner 8001:mcp-server 46357:slim 4317:otel-collector 4318:otel-collector 8123:clickhouse-server 9000:clickhouse-server 8081:claris-api 4417:event-exporter 5672:rabbitmq 15672:rabbitmq 6379:redis 7474:neo4j 7687:neo4j 9100:ioc-ce-security-detections"
+DEFAULT_PORTS="4317:otel-collector 4318:otel-collector 8123:clickhouse-server 9009:clickhouse-server 8081:oxp-api 4417:event-exporter 5672:rabbitmq 15672:rabbitmq 7474:neo4j 7687:neo4j 5456:ioc-scale-db 9000:ioc-scale-cf-mgmt-svc 9001:ioc-scale-cf-mgmt-plane-ui 9002:ioc-scale-cfn-svc 9003:ioc-scale-cfn-svc 9100:ioc-ce-security-detections 50051:ioc-ce-security-detections"
 PORTS="${STACK_PORTS:-$DEFAULT_PORTS}"
 
 die() {
@@ -48,8 +46,10 @@ die() {
 }
 
 # Compose resolves relative paths in an included file against that file's directory, so the
-# rules file path must be absolute. Exported here so an .env value cannot make it relative.
+# rules and collector config paths must be absolute. Exported here so an .env value cannot make it relative.
 export EVENT_EXPORTER_CONFIG_FILE="$ROOT/deploy/event-exporter-rules.yaml"
+# Same for the collector config mounted into the CF collector (override file path).
+export OTEL_COLLECTOR_CONFIG_FILE="$ROOT/deploy/otel-collector-config.yaml"
 
 # Interpolation file: the developer's .env, or the template when none exists yet (e.g. `down`
 # on a fresh clone).
@@ -97,7 +97,7 @@ unfilled_settings() {
     for key in $keys; do
       value="$(setting_value "$file" "$key")"
       case "$value" in
-        '' | your-api-key-here | https://your-ai-gateway-url.com/v1) echo "$file: $key" ;;
+        '' | your-api-key-here | your_nextauth_secret_here | https://your-ai-gateway-url.com/v1) echo "$file: $key" ;;
       esac
     done
   done <<EOF
@@ -253,7 +253,8 @@ Stack is ready. Endpoints:
   CE health         http://localhost:9100/health
   CE metrics        http://localhost:9100/metrics
   OXP API           http://localhost:8081
-  Sample app        http://localhost:8000
+  CF management UI  http://localhost:9001
+  CFN API           http://localhost:9002
   RabbitMQ console  http://localhost:15672
   Neo4j browser     http://localhost:7474
   ClickHouse HTTP   http://localhost:8123
@@ -274,10 +275,12 @@ cmd_setup() {
   done <<EOF
 $SETTINGS_FILES
 EOF
+  # The CF management service mounts this directory read-only; compose would otherwise create it as root.
+  mkdir -p ioc-scale-cf-deployment/.secrets
   unfilled="$(unfilled_settings)"
   echo
   if [ -n "$unfilled" ]; then
-    echo "Values you still have to fill in (model gateway credentials):"
+    echo "Values you still have to fill in (model gateway credentials, UI secret):"
     printf '%s\n' "$unfilled" | sed 's/^/  /'
     echo "Then run: make stack-up"
   else
@@ -312,36 +315,6 @@ cmd_up() {
   print_endpoints
 }
 
-# Drives the running sample app with its experiment questions so the whole pipeline (OTel
-# collector, event exporter, ClickHouse, the CE) receives traffic. Never starts the stack.
-experiment_trip_planner() {
-  local app_url="${APP_URL:-http://localhost:8000}"
-  local app_dir="oxp-sample-apps/noa-trip-planner"
-  local runner="$app_dir/experiments/run_experiment_http.py"
-  local coalition="${EXPERIMENT_COALITION:-all_agents}"
-  local args=() extra=()
-  check_submodules
-  [ -f "$runner" ] ||
-    die "$runner not found. The checked-out oxp-sample-apps commit does not include the HTTP experiment runner; update the submodule to a commit that does."
-  command -v uv >/dev/null 2>&1 || die "uv is required to run the experiments; install it from https://docs.astral.sh/uv/"
-  curl -fsS --max-time 10 "$app_url/ready" >/dev/null 2>&1 ||
-    die "the sample app is not ready at $app_url/ready (not running, or still starting); start the stack with: make stack-up, or wait and retry"
-  args=(--base-url "$app_url")
-  [ "$coalition" = "all" ] || args+=(--coalition "$coalition")
-  if [ -n "${EXPERIMENT_ARGS:-}" ]; then
-    read -r -a extra <<<"$EXPERIMENT_ARGS"
-    args+=("${extra[@]}")
-  fi
-  # --frozen: use the submodule's uv.lock as is, never rewrite it.
-  (cd "$app_dir" && uv run --frozen --group experiments -m experiments.run_experiment_http "${args[@]}")
-  cat <<EOF
-
-Experiments finished. Results: $app_dir/experiments/results/ (git-ignored)
-Check that events reached the CE:
-  curl -s http://localhost:\${IOCCE_PORT:-9100}/metrics | grep callback_events_total
-EOF
-}
-
 # Runs a traced colluding experiment from the techniques submodule through its own Makefile. Traces
 # go to the stack's OTel collector (published on 4318); the Makefile's otel-up is never used because
 # it would start a second collector and ClickHouse on the same ports.
@@ -353,9 +326,6 @@ experiment_colluding() { # hiddenbench|mmlupro
     die "$env_dir/Makefile not found. Fetch the submodule with: git submodule update --init --recursive"
   command -v uv >/dev/null 2>&1 || die "uv is required to run the experiments; install it from https://docs.astral.sh/uv/"
   command -v make >/dev/null 2>&1 || die "make is required to run the experiments"
-  if [ -n "${EXPERIMENT_COALITION:-}${EXPERIMENT_ARGS:-}" ]; then
-    echo "warning: EXPERIMENT_COALITION and EXPERIMENT_ARGS only apply to EXPERIMENT_APP=trip-planner; ignored" >&2
-  fi
   curl -sS -o /dev/null --max-time 10 "$otlp" >/dev/null 2>&1 ||
     die "the OTel collector is not reachable at $otlp (stack not running?); start the stack with: make stack-up"
   # These make real LLM calls through the gateway and take a long time.
@@ -369,23 +339,32 @@ MSG
 }
 
 cmd_experiment() {
-  case "${EXPERIMENT_APP:-trip-planner}" in
-    trip-planner) experiment_trip_planner ;;
+  case "${EXPERIMENT_APP:-colluding-hiddenbench}" in
     colluding-hiddenbench) experiment_colluding hiddenbench ;;
     colluding-mmlupro) experiment_colluding mmlupro ;;
-    *) die "unknown EXPERIMENT_APP '$EXPERIMENT_APP'; valid: trip-planner, colluding-hiddenbench, colluding-mmlupro" ;;
+    *) die "unknown EXPERIMENT_APP '$EXPERIMENT_APP'; valid: colluding-hiddenbench, colluding-mmlupro" ;;
   esac
 }
 
-# Default ce_id: the same as the IOCCE_DEFAULT_CE_ID default in ioc-ce-security-detections
-# config.py. The stack runs the CE without a CFN URL, so that is the id its output is stored under;
-# set IOCCE_CE_ID to query another id (for example one issued by CFN).
+# Default ce_id without CFN: the same as the IOCCE_DEFAULT_CE_ID default in ioc-ce-security-detections
+# config.py. With IOCCE_CFN_URL set (the stack default) CFN issues the id at registration and the CE
+# logs it ("CE registered: ce_id=..."); that is read from the running CE's log. IOCCE_CE_ID overrides both.
 DEFAULT_CE_ID="bbb8abd7-982b-4d07-908d-bc0204930d30"
+
+registered_ce_id() {
+  compose logs --no-color ioc-ce-security-detections 2>/dev/null |
+    sed -n 's/.*CE registered: ce_id=\([^ ]*\).*/\1/p' | tail -n 1
+}
 
 cmd_store_query() {
   [ -n "${SESSION_ID:-}" ] || die "SESSION_ID is required, e.g.: make stack-store-query SESSION_ID=<session id>"
   local oxp_url="${OXP_URL:-http://localhost:8081}"
-  local ce_id="${IOCCE_CE_ID:-$(setting_value "$(env_file)" IOCCE_DEFAULT_CE_ID)}"
+  local ce_id="${IOCCE_CE_ID:-}"
+  if [ -z "$ce_id" ] && [ -n "$(setting_value "$(env_file)" IOCCE_CFN_URL)" ]; then
+    ce_id="$(registered_ce_id)"
+    [ -n "$ce_id" ] || die "no CFN-issued ce_id found in the CE log (not registered yet?); wait and retry, or set IOCCE_CE_ID"
+  fi
+  [ -n "$ce_id" ] || ce_id="$(setting_value "$(env_file)" IOCCE_DEFAULT_CE_ID)"
   ce_id="${ce_id:-$DEFAULT_CE_ID}"
   local body
   local url="$oxp_url/api/v1/cognition-store/store" status
