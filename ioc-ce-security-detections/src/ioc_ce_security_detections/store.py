@@ -2,21 +2,27 @@
 #  SPDX-License-Identifier: Apache-2.0
 """Writes the CE's output for a session to the OXP cognition store.
 
-``oxp-client`` 0.1.0 has no operation for ``POST /api/v1/cognition-store/store``, so the request
-goes through the client's own httpx client (same base URL, TLS settings, redirect policy).
-Failure reasons are status codes or class names only; payloads are never logged.
+The request goes through ``oxp-client`` (``create_store_item``), which owns the base URL, TLS
+settings and redirect policy. Failure reasons are status codes or class names only; payloads are
+never logged.
 """
 
 from __future__ import annotations
 
 import asyncio
 from typing import Any
+from uuid import UUID
 
 import httpx
+from oxp_client import Client
+from oxp_client.api.v1 import (
+    create_store_item_api_v1_cognition_store_store_post as create_store_item,
+)
+from oxp_client.models import StoreItemRequest, StoreMetadata
+from oxp_client.types import UNSET
 
 from ioc_ce_security_detections.config import Settings
 
-STORE_PATH = "/api/v1/cognition-store/store"
 STORE_NAMESPACE = "ioc.ce.security-detections"
 STORE_KEY = "output"
 
@@ -67,32 +73,28 @@ def trace_id_from(events: Any) -> str | None:
     return None
 
 
-def build_request(ce_id: str, session_id: str, events: Any) -> dict[str, Any]:
+def build_request(ce_id: str, session_id: str, events: Any) -> StoreItemRequest:
+    """Raises ``ValueError`` when ``ce_id`` is not a UUID, as the store requires."""
     # The event schema has no MAS id, so metadata.mas_id is never set.
-    metadata: dict[str, str] = {"session_id": session_id}
     trace_id = trace_id_from(events)
-    if trace_id is not None:
-        metadata["trace_id"] = trace_id
-    return {
-        "ce_id": ce_id,
-        "namespace": STORE_NAMESPACE,
-        "key": STORE_KEY,
-        "value": example_output_value(),
-        "metadata": metadata,
-    }
+    return StoreItemRequest(
+        ce_id=UUID(ce_id),
+        namespace=STORE_NAMESPACE,
+        key=STORE_KEY,
+        value=example_output_value(),
+        metadata=StoreMetadata(session_id=session_id, trace_id=trace_id or UNSET),
+    )
 
 
-async def store_output(
-    client: httpx.AsyncClient, settings: Settings, body: dict[str, Any]
-) -> str | None:
-    """POST the item. Returns None on success, else a short reason without URLs or payloads."""
+async def store_output(client: Client, settings: Settings, body: StoreItemRequest) -> str | None:
+    """Write the item. Returns None on success, else a short reason without URLs or payloads."""
     try:
         async with asyncio.timeout(settings.check_timeout_seconds):
-            response = await client.post(STORE_PATH, json=body)
+            response = await create_store_item.asyncio_detailed(client=client, body=body)
     except (TimeoutError, httpx.TimeoutException):
         return f"timeout after {settings.check_timeout_seconds:g}s"
     except httpx.HTTPError as exc:
         return f"connection error: {type(exc).__name__}"
     except Exception as exc:
         return f"unexpected error: {type(exc).__name__}"
-    return None if response.is_success else f"HTTP {response.status_code}"
+    return None if response.status_code == 200 else f"HTTP {response.status_code}"

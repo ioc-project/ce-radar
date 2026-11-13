@@ -15,6 +15,7 @@ from tests.fake_cfn import CE_ID, CFN_ID
 from tests.unit.test_collector import TEST_CE_ID, Rig
 
 NO_ID_WARNING = "no CFN-issued CE id"
+LATE_ID = "11111111-1111-4111-8111-111111111111"
 DEFAULT_ID = "bbb8abd7-982b-4d07-908d-bc0204930d30"
 
 
@@ -24,8 +25,13 @@ def make_settings(**overrides) -> Settings:
 
 def test_build_request_writes_the_given_id():
     body = build_request(TEST_CE_ID, "s1", [])
-    assert body["ce_id"] == TEST_CE_ID
-    assert body["metadata"]["session_id"] == "s1"
+    assert str(body.ce_id) == TEST_CE_ID
+    assert body.to_dict()["metadata"] == {"session_id": "s1"}  # no trace id on the events
+
+
+def test_build_request_rejects_a_non_uuid_id():
+    with pytest.raises(ValueError):
+        build_request("late-id", "s1", [])
 
 
 async def finish(r: Rig, *sessions: str) -> None:
@@ -59,9 +65,9 @@ async def test_the_id_is_read_at_each_write():
     try:
         await finish(r, "s1")
         assert r.oxp.stored == []
-        current[0] = "late-id"
+        current[0] = LATE_ID
         await finish(r, "s2")
-        assert [b["ce_id"] for b in r.oxp.stored] == ["late-id"]
+        assert [b["ce_id"] for b in r.oxp.stored] == [LATE_ID]
     finally:
         await r.checker.aclose()
 
@@ -108,3 +114,15 @@ def test_settings_has_no_ce_id_and_ignores_a_leftover_variable(monkeypatch):
 @pytest.mark.parametrize("name", ["ce_id"])
 def test_settings_field_is_gone(name):
     assert name not in Settings.model_fields
+
+
+async def test_a_non_uuid_id_skips_the_write_and_counts_a_failure(caplog):
+    r = Rig(ce_id=lambda: "not-a-uuid")
+    try:
+        with caplog.at_level(logging.WARNING):
+            await finish(r, "s1")
+        assert r.oxp.stored == []
+        assert "CE id is not a UUID" in caplog.text
+        assert r.metrics.render().count(b'cognition_store_writes_total{outcome="failure"} 1.0') == 1
+    finally:
+        await r.checker.aclose()

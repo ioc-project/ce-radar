@@ -163,8 +163,16 @@ class OxpChecker:
                 self._warned_no_ce_id = True
                 logger.warning("no CFN-issued CE id; cognition store output is not written")
             return
-        body = build_request(ce_id, session_id, events)
-        reason = await store_output(self.client.get_async_httpx_client(), self._settings, body)
+        try:
+            body = build_request(ce_id, session_id, events)
+        except ValueError:
+            logger.warning(
+                "Cognition store write skipped: session=%r reason=CE id is not a UUID", session_id
+            )
+            if self._metrics is not None:
+                self._metrics.record_store(False)
+            return
+        reason = await store_output(self.client, self._settings, body)
         if self._metrics is not None:
             self._metrics.record_store(reason is None)
         if reason is not None:
