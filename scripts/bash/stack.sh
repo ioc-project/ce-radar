@@ -11,6 +11,8 @@
 #   stack.sh experiment  run a mad_attack_env experiment against the running stack;
 #                        EXPERIMENT_APP=colluding-hiddenbench|colluding-mmlupro picks it
 #                        (runs from the techniques submodule)
+#   stack.sh mas-onboard  send a MAS declaration to the management API (MAS_FILE, MGMT_URL, WORKSPACE_ID,
+#                        MAS_UPDATE=1 updates an existing MAS of the same name)
 #   stack.sh store-query  show the CE's stored 'output' for SESSION_ID from the OXP cognition store
 #                        (OXP_URL, IOCCE_CE_ID optional: default is the id CFN issued to the running CE)
 
@@ -391,6 +393,67 @@ cmd_store_query() {
   printf '%s\n' "$body"
 }
 
+# JSON field of a document on stdin: json_get <python expression over d>. Prints nothing on any error.
+json_get() {
+  python3 -I -c 'import json, sys
+try:
+    d = json.load(sys.stdin)
+    v = eval(sys.argv[1])
+    print(v if v is not None else "")
+except Exception:
+    pass' "$1"
+}
+
+# curl wrapper: sets HTTP_STATUS and HTTP_BODY. Never prints the request or response.
+http_call() { # method url [curl args...]
+  local method="$1" url="$2" out
+  shift 2
+  out="$(curl -sS --max-time 30 -X "$method" -H 'Content-Type: application/json' "$@" "$url" -w '\n%{http_code}')" || return 1
+  HTTP_STATUS="${out##*$'\n'}"
+  HTTP_BODY="${out%$'\n'*}"
+}
+
+# Registers a MAS declaration through the management API (ioc-scale-cf-mgmt-svc, which needs no
+# credentials locally). The workspace is WORKSPACE_ID or the first one the API lists.
+cmd_mas_onboard() {
+  local file="${MAS_FILE:-deploy/mas-onboarding/mad-attack-hiddenbench-colluding-mas.json}"
+  local mgmt="${MGMT_URL:-http://localhost:9000}" ws="${WORKSPACE_ID:-}" name base id
+  [ -f "$file" ] || die "MAS_FILE $file not found"
+  python3 -m json.tool "$file" >/dev/null 2>&1 || die "MAS_FILE $file is not valid JSON"
+  name="$(json_get 'd["name"]' <"$file")"
+  [ -n "$name" ] || die "MAS_FILE $file has no name"
+  if [ -z "$ws" ]; then
+    http_call GET "$mgmt/api/workspaces" ||
+      die "could not reach the management API at $mgmt (not running, or still starting); start the stack with: make stack-up"
+    ws="$(printf '%s' "$HTTP_BODY" | json_get 'd["workspaces"][0]["id"]')"
+    [ -n "$ws" ] || die "no workspace found at $mgmt/api/workspaces (HTTP $HTTP_STATUS); set WORKSPACE_ID"
+  fi
+  base="$mgmt/api/workspaces/$ws/multi-agentic-systems"
+  http_call POST "$base" --data-binary "@$file" ||
+    die "could not reach the management API at $mgmt (not running, or still starting); start the stack with: make stack-up"
+  case "$HTTP_STATUS" in
+    2??)
+      echo "created MAS '$name' (id $(printf '%s' "$HTTP_BODY" | json_get 'd["id"]')) in workspace $ws"
+      return 0
+      ;;
+    409)
+      [ -n "${MAS_UPDATE:-}" ] ||
+        die "a MAS named '$name' already exists in workspace $ws; rerun with MAS_UPDATE=1 to update it"
+      http_call GET "$base" || die "could not list the MAS in workspace $ws"
+      id="$(printf '%s' "$HTTP_BODY" | NAME="$name" json_get '[s["id"] for s in d["systems"] if s["name"] == __import__("os").environ["NAME"]][0]')"
+      [ -n "$id" ] || die "no MAS named '$name' found in workspace $ws (HTTP $HTTP_STATUS)"
+      http_call PUT "$base/$id" --data-binary "@$file" || die "could not update MAS $id"
+      case "$HTTP_STATUS" in
+        2??) echo "updated MAS '$name' (id $id) in workspace $ws" ;;
+        *) die "updating MAS $id failed with HTTP $HTTP_STATUS: $(printf '%s' "$HTTP_BODY" | json_get 'd["detail"]')" ;;
+      esac
+      ;;
+    *)
+      die "creating the MAS failed with HTTP $HTTP_STATUS: $(printf '%s' "$HTTP_BODY" | json_get 'd["detail"]')"
+      ;;
+  esac
+}
+
 cmd_down() {
   compose down --remove-orphans
 }
@@ -406,5 +469,6 @@ case "${1:-}" in
   clean) cmd_clean ;;
   experiment) cmd_experiment ;;
   store-query) cmd_store_query ;;
-  *) die "usage: stack.sh {setup|up|down|clean|experiment|store-query}" ;;
+  mas-onboard) cmd_mas_onboard ;;
+  *) die "usage: stack.sh {setup|up|down|clean|experiment|store-query|mas-onboard}" ;;
 esac

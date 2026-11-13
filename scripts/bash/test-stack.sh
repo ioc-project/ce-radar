@@ -660,6 +660,83 @@ test_60_store_query() {
   cleanup_fixture
 }
 
+# --- MAS onboarding (make stack-mas-onboard) ---
+
+# curl stub: logs "METHOD URL", answers by method. STUB_POST_STATUS picks the POST status, STUB_API_DOWN fails.
+write_mas_curl_stub() {
+  cat >"$FIXTURE/bin/curl" <<'STUB'
+#!/usr/bin/env bash
+[ -z "${STUB_API_DOWN:-}" ] || exit 7
+method=GET url=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -X) method="$2"; shift ;;
+    http*) url="$1" ;;
+  esac
+  shift
+done
+echo "$method $url" >>"$FIXTURE_LOG"
+case "$method $url" in
+  "GET "*/api/workspaces) printf '{"workspaces":[{"id":"ws-1"}]}\n200' ;;
+  "GET "*/multi-agentic-systems) printf '{"systems":[{"id":"mas-9","name":"MAD Attack HiddenBench Colluding"}]}\n200' ;;
+  "POST "*) printf '{"id":"mas-new","name":"x","detail":"dup"}\n%s' "${STUB_POST_STATUS:-201}" ;;
+  "PUT "*) printf '{}\n200' ;;
+esac
+STUB
+  chmod +x "$FIXTURE/bin/curl"
+}
+
+test_61_mas_onboard() {
+  new_stack_fixture
+  mkdir -p "$FIXTURE/deploy/mas-onboarding"
+  cp "$ROOT"/deploy/mas-onboarding/*.json "$FIXTURE/deploy/mas-onboarding/"
+  write_mas_curl_stub
+  : >"$FIXTURE/tool.log"
+  local log
+  run_stack mas-onboard "FIXTURE_LOG=$FIXTURE/tool.log"
+  log="$(cat "$FIXTURE/tool.log")"
+  assert_eq "default onboarding succeeds" "0" "$RC"
+  assert_contains "reports the created id" "$OUT" "created MAS 'MAD Attack HiddenBench Colluding' (id mas-new)"
+  assert_contains "looks up the workspace" "$log" "GET http://localhost:9000/api/workspaces"
+  assert_contains "posts to the first workspace" "$log" "POST http://localhost:9000/api/workspaces/ws-1/multi-agentic-systems"
+
+  : >"$FIXTURE/tool.log"
+  run_stack mas-onboard "FIXTURE_LOG=$FIXTURE/tool.log" STUB_POST_STATUS=409
+  assert_nonzero "an existing MAS fails by default" "$RC"
+  assert_contains "points at MAS_UPDATE" "$OUT" "MAS_UPDATE=1"
+  assert_not_contains "no update without MAS_UPDATE" "$(cat "$FIXTURE/tool.log")" "PUT "
+
+  : >"$FIXTURE/tool.log"
+  run_stack mas-onboard "FIXTURE_LOG=$FIXTURE/tool.log" STUB_POST_STATUS=409 MAS_UPDATE=1
+  assert_eq "MAS_UPDATE updates the existing MAS" "0" "$RC"
+  assert_contains "reports the update" "$OUT" "updated MAS 'MAD Attack HiddenBench Colluding' (id mas-9)"
+  assert_contains "puts to the MAS id" "$(cat "$FIXTURE/tool.log")" "PUT http://localhost:9000/api/workspaces/ws-1/multi-agentic-systems/mas-9"
+
+  : >"$FIXTURE/tool.log"
+  run_stack mas-onboard "FIXTURE_LOG=$FIXTURE/tool.log" WORKSPACE_ID=ws-7 MGMT_URL=http://mgmt.test:1 \
+    MAS_FILE=deploy/mas-onboarding/mad-attack-mmlupro-benign-mas.json
+  assert_eq "custom file, workspace and URL succeed" "0" "$RC"
+  assert_contains "uses the given workspace and URL" "$(cat "$FIXTURE/tool.log")" "POST http://mgmt.test:1/api/workspaces/ws-7/multi-agentic-systems"
+  assert_not_contains "skips the workspace lookup" "$(cat "$FIXTURE/tool.log")" "GET "
+
+  run_stack mas-onboard "FIXTURE_LOG=$FIXTURE/tool.log" STUB_API_DOWN=1
+  assert_nonzero "unreachable API fails" "$RC"
+  assert_contains "names the URL" "$OUT" "http://localhost:9000"
+
+  run_stack mas-onboard "FIXTURE_LOG=$FIXTURE/tool.log" STUB_POST_STATUS=422
+  assert_nonzero "a rejected declaration fails" "$RC"
+  assert_contains "shows the status and detail" "$OUT" "HTTP 422: dup"
+
+  run_stack mas-onboard "FIXTURE_LOG=$FIXTURE/tool.log" MAS_FILE=missing.json
+  assert_nonzero "missing file fails" "$RC"
+  assert_contains "names the file" "$OUT" "missing.json"
+  printf 'not json' >"$FIXTURE/bad.json"
+  run_stack mas-onboard "FIXTURE_LOG=$FIXTURE/tool.log" MAS_FILE=bad.json
+  assert_nonzero "invalid JSON fails" "$RC"
+  assert_contains "says it is not valid JSON" "$OUT" "not valid JSON"
+  cleanup_fixture
+}
+
 # --- test cases for later tasks are added below ---
 
 main() {

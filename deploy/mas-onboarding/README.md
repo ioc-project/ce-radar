@@ -18,7 +18,7 @@ and its metadata fields follow the
 
 ## Use
 
-Paste the file into **JSON** mode at `/mas/create` in the management UI (`http://localhost:9001` in the
+`make stack-mas-onboard` sends a file to the management API (`MAS_FILE=...` picks one; see the root README for the options). Or paste the file into **JSON** mode at `/mas/create` in the management UI (`http://localhost:9001` in the
 full stack), pick the workspace and your CE, then save. The body has no workspace or generated IDs,
 credentials, endpoints or CE IDs. Onboarding stores a declaration; it does not change the test app.
 
