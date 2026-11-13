@@ -44,7 +44,7 @@ ESLINT_JSON  := npx --yes -p eslint@8.57.0 -p eslint-plugin-jsonc@2.16.0 -p json
 lint_files = $(shell $(if $(CHANGED),git diff --name-only --diff-filter=d origin/main...HEAD,git ls-files) -- $(1))
 
 # Specs, generated skills and upstream spec-kit templates; keep in sync with FILTER_REGEX_EXCLUDE in lint.yml.
-MD_EXCLUDE := specs/% .genreleases/% .claude/skills/% $(addprefix .specify/templates/commands/,implement.md tasks.md specify.md plan.md)
+MD_EXCLUDE := specs/% .genreleases/% .claude/skills/% .specify/%
 MD_FILES   := $(filter-out $(MD_EXCLUDE),$(call lint_files,'*.md'))
 YAML_FILES := $(call lint_files,'*.yml' '*.yaml')
 PY_FILES   := $(call lint_files,'*.py')

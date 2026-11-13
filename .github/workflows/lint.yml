@@ -44,7 +44,7 @@ jobs:
             \\.genreleases/.*|\
             \\.claude/skills/.*|\
             \\.agents/skills/.*|\
-            \\.specify/templates/commands/(implement|tasks|specify|plan)\\.md)"
+            \\.specify/.*)"
           MARKDOWN_CONFIG_FILE: ".markdownlint.yml"
           YAML_CONFIG_FILE: ".yamllint.yml"
           PYTHON_RUFF_CONFIG_FILE: ".ruff.toml"
