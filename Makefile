@@ -1,4 +1,4 @@
-.PHONY: help stack-setup stack-up stack-down stack-clean stack-experiment stack-store-query test-stack ci ci-fix ci-md ci-yaml ci-py ci-json
+.PHONY: help stack-setup stack-up stack-down stack-clean stack-experiment stack-store-query stack-mas-onboard test-stack ci ci-fix ci-md ci-yaml ci-py ci-json
 
 TEMPLATE_DIR := .specify/templates/commands
 
@@ -17,11 +17,14 @@ stack-down: ## Stop the full stack and keep stored data
 stack-clean: ## Stop the full stack and delete stored data
 	@scripts/bash/stack.sh clean
 
-stack-experiment: ## Run experiments to generate events (EXPERIMENT_APP=trip-planner|colluding-hiddenbench|colluding-mmlupro)
+stack-experiment: ## Run experiments to generate events (EXPERIMENT_APP=colluding-hiddenbench[default]|colluding-mmlupro)
 	@scripts/bash/stack.sh experiment
 
 stack-store-query: ## Show the CE's stored 'output' for a session (SESSION_ID=<id>; OXP_URL, IOCCE_CE_ID optional: the ce_id to query, default IOCCE_DEFAULT_CE_ID)
 	@scripts/bash/stack.sh store-query
+
+stack-mas-onboard: ## Register a MAS declaration with the management API (MAS_FILE default: HiddenBench colluding; MGMT_URL, WORKSPACE_ID optional; MAS_UPDATE=1 updates an existing MAS)
+	@scripts/bash/stack.sh mas-onboard
 
 test-stack: ## Run the full-stack environment smoke tests
 	@scripts/bash/test-stack.sh
@@ -41,7 +44,7 @@ ESLINT_JSON  := npx --yes -p eslint@8.57.0 -p eslint-plugin-jsonc@2.16.0 -p json
 lint_files = $(shell $(if $(CHANGED),git diff --name-only --diff-filter=d origin/main...HEAD,git ls-files) -- $(1))
 
 # Specs, generated skills and upstream spec-kit templates; keep in sync with FILTER_REGEX_EXCLUDE in lint.yml.
-MD_EXCLUDE := specs/% .genreleases/% .claude/skills/% $(addprefix .specify/templates/commands/,implement.md tasks.md specify.md plan.md)
+MD_EXCLUDE := specs/% .genreleases/% .claude/skills/% .specify/%
 MD_FILES   := $(filter-out $(MD_EXCLUDE),$(call lint_files,'*.md'))
 YAML_FILES := $(call lint_files,'*.yml' '*.yaml')
 PY_FILES   := $(call lint_files,'*.py')

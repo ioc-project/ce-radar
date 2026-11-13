@@ -1,0 +1,23 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
+# Overrides merged into ioc-scale-cf-deployment/docker-compose.yml (see the root docker-compose.yml).
+# Paths here resolve against ioc-scale-cf-deployment/, so host files of this repo are passed as
+# absolute paths through variables exported by scripts/bash/stack.sh.
+services:
+  # This repo's CE replaces the demo CE; it only starts with `--profile demo-ce`.
+  ioc-scale-cf-demo-ce:
+    profiles: ["demo-ce"]
+
+  # Same collector, plus the logs pipeline forwards to the event exporter (see the root compose).
+  otel-collector:
+    volumes:
+      - ${OTEL_COLLECTOR_CONFIG_FILE:?run through scripts/bash/stack.sh}:/etc/otel-collector-config.yaml:ro
+
+  # Register the CE with the CFN
+  ioc-ce-security-detections:
+    environment:
+      IOCCE_CFN_URL: http://ioc-scale-cfn-svc:9002
+      IOCCE_OXP_API_BASE_URL: http://oxp-api:8000
+    depends_on:
+      ioc-scale-cfn-svc:
+        condition: service_healthy

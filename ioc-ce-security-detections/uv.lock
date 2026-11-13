@@ -643,9 +643,9 @@ dependencies = [
     { name = "attrs" },
     { name = "httpx" },
 ]
-sdist = { url = "https://artifactory.devhub-cloud.cisco.com/artifactory/api/pypi/outshift-pypi/oxp-client/0.2.0/oxp_client-0.2.0.tar.gz", hash = "sha256:048b902c4f47472b5f484e4900524d455b359189b1bf33afeaead8e0658d9150" }
+sdist = { url = "https://artifactory.devhub-cloud.cisco.com/artifactory/api/pypi/outshift-pypi/oxp-client/0.2.0/oxp_client-0.2.0.tar.gz", hash = "sha256:9f0a1b863967d25ad05c95d2516c0f57451a3c970dcd67d4e99a20cf853a0ea0" }
 wheels = [
-    { url = "https://artifactory.devhub-cloud.cisco.com/artifactory/api/pypi/outshift-pypi/oxp-client/0.2.0/oxp_client-0.2.0-py3-none-any.whl", hash = "sha256:fd3fa74a9af07cda79ccf974935a85fd6ace3a80d9590d4190c25a72114bd9c9" },
+    { url = "https://artifactory.devhub-cloud.cisco.com/artifactory/api/pypi/outshift-pypi/oxp-client/0.2.0/oxp_client-0.2.0-py3-none-any.whl", hash = "sha256:2c89f389062edbe8cff66adccffe9f607f3022d3a26b821e3c351bf8bb56aa59" },
 ]
 
 [[package]]

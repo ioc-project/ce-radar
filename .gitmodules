@@ -1,9 +1,9 @@
 [submodule "ioc-scaling-oxp"]
 	path = ioc-scaling-oxp
 	url = https://github.com/cisco-eti/ioc-scaling-oxp
-[submodule "oxp-sample-apps"]
-	path = oxp-sample-apps
-	url = https://github.com/cisco-eti/oxp-sample-apps
 [submodule "ioc-governance-security-detections-techniques"]
 	path = ioc-governance-security-detections-techniques
 	url = https://github.com/cisco-eti/ioc-governance-security-detections-techniques
+[submodule "ioc-scale-cf-deployment"]
+	path = ioc-scale-cf-deployment
+	url = https://github.com/cisco-eti/ioc-scale-cf-deployment.git

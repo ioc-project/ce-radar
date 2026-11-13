@@ -72,17 +72,15 @@ cleanup_fixture() { [ -n "$FIXTURE" ] && rm -rf "$FIXTURE"; FIXTURE=""; }
 
 # --- config tests (run against the real tree: include paths are relative to it) ---
 
-# The two submodule compose files require their own .env. Create them empty only
-# when absent and remove exactly those on exit. Both paths are git-ignored.
+# The CF compose file requires its own .env. Create it from its template only
+# when absent and remove exactly that on exit. The path is git-ignored.
 CREATED_ENVS=""
 ensure_submodule_envs() {
-  local f
-  for f in ioc-scaling-oxp/.env oxp-sample-apps/noa-trip-planner-a2a/.env; do
-    if [ ! -e "$ROOT/$f" ]; then
-      : >"$ROOT/$f"
-      CREATED_ENVS="$CREATED_ENVS $ROOT/$f"
-    fi
-  done
+  local f=ioc-scale-cf-deployment/.env
+  if [ ! -e "$ROOT/$f" ]; then
+    cp "$ROOT/$f.example" "$ROOT/$f"
+    CREATED_ENVS="$CREATED_ENVS $ROOT/$f"
+  fi
 }
 remove_created_envs() {
   local f
@@ -99,6 +97,8 @@ load_config() {
   ensure_submodule_envs
   CONFIG_ERR="$(mktemp "${TMPDIR:-/tmp}/stack-cfg.XXXXXX")"
   CONFIG_JSON="$(cd "$ROOT" && EVENT_EXPORTER_CONFIG_FILE="$ROOT/deploy/event-exporter-rules.yaml" \
+    OTEL_COLLECTOR_CONFIG_FILE="$ROOT/deploy/otel-collector-config.yaml" \
+    ARTIFACTORY_USERNAME=test ARTIFACTORY_PASSWORD=test \
     docker compose --env-file .env.example config --format json 2>"$CONFIG_ERR")"
   CONFIG_RC=$?
 }
@@ -110,35 +110,26 @@ import json, os, sys
 cfg = json.load(sys.stdin)
 svcs = cfg.get("services", {})
 print("services=" + ",".join(sorted(svcs)))
-api_build = svcs.get("claris-api", {}).get("build", {})
-print("api_build=" + str(api_build.get("context", "").endswith("/ioc-scaling-oxp/ioc-analytics-api")) + ":" + str(api_build.get("dockerfile")))
 ports = []
 for s in svcs.values():
     for p in s.get("ports", []):
         ports.append(str(p.get("published")))
 print("ports_unique=" + str(len(ports) == len(set(ports))))
 print("ports=" + ",".join(sorted(ports, key=int)))
-app = svcs.get("trip-planner", {})
-print("app_otlp=" + str(app.get("environment", {}).get("OTLP_HTTP_ENDPOINT")))
-print("armcap=" + ",".join(str(svcs.get(n, {}).get("environment", {}).get("OPENSSL_armcap")) for n in ("trip-planner", "mcp-server")))
-print("app_depends=" + ",".join(sorted(app.get("depends_on", {}))))
 exp = svcs.get("event-exporter", {})
 mounts = [(v.get("source"), v.get("target")) for v in exp.get("volumes", [])]
 print("exporter_rules=" + str((os.environ["ROOT"] + "/deploy/event-exporter-rules.yaml", "/config.yaml") in mounts))
-def vol_types(name):
-    return ",".join(sorted("%s:%s" % (v.get("type"), v.get("target")) for v in svcs.get(name, {}).get("volumes", [])))
-print("vols_neo4j=" + vol_types("neo4j"))
-print("vols_postgres=" + vol_types("postgres"))
-print("vols_clickhouse=" + vol_types("clickhouse-server"))
+col = svcs.get("otel-collector", {})
+cmounts = [(v.get("source"), v.get("target")) for v in col.get("volumes", [])]
+print("collector_config=" + str((os.environ["ROOT"] + "/deploy/otel-collector-config.yaml", "/etc/otel-collector-config.yaml") in cmounts) + ":" + str(len(cmounts)))
 ce = svcs.get("ioc-ce-security-detections", {}).get("environment", {})
 print("ce_port=" + str(ce.get("IOCCE_PORT")))
 print("ce_oxp=" + str(ce.get("IOCCE_OXP_API_BASE_URL")))
-for name in ("event-exporter", "claris-api", "norm", "embedding", "mce", "grouping",
-             "analysis", "hierarchical-grouping", "decision-block", "stateful-eval"):
+print("ce_cfn=" + str(ce.get("IOCCE_CFN_URL")))
+print("ce_host=" + str(ce.get("IOCCE_CE_HOST")))
+for name in ("event-exporter", "oxp-api"):
     env = svcs.get(name, {}).get("environment", {})
-    # workers read CLICKHOUSE_DATABASE only through the api; assert it where set
-    if name in ("event-exporter", "claris-api"):
-        print("db_" + name + "=" + str(env.get("CLICKHOUSE_DATABASE")))
+    print("db_" + name + "=" + str(env.get("CLICKHOUSE_DATABASE")))
 '
 }
 
@@ -156,44 +147,34 @@ test_11_config_wiring() {
   local services
   services="$(fact services)"
   local s
-  for s in trip-planner slim mcp-server otel-collector clickhouse-server claris-api event-exporter \
-    rabbitmq neo4j redis postgres ioc-ce-security-detections; do
+  for s in oxp-api ioc-scale-db ioc-scale-cfn-svc ioc-scale-cf-mgmt-svc otel-collector clickhouse-server \
+    event-exporter rabbitmq neo4j norm ioc-ce-security-detections; do
     assert_contains "service present: $s" ",$services," ",$s,"
   done
   assert_eq "each host port has one publisher" "True" "$(fact ports_unique)"
-  assert_eq "sample app sends OTLP to the collector via the host" \
-    "http://host.docker.internal:4318" "$(fact app_otlp)"
-  assert_eq "sample app waits for SLIM and the MCP server" "mcp-server,slim" "$(fact app_depends)"
-  assert_eq "a2a services get the arm64 OpenSSL workaround" "0,0" "$(fact armcap)"
-  assert_not_contains "old single-service sample app is gone" ",$services," ",noa-trip-planner,"
   assert_eq "exporter mounts the absolute rules path on /config.yaml" "True" "$(fact exporter_rules)"
+  assert_eq "collector config replaces the CF mount (one mount)" "True:1" "$(fact collector_config)"
   assert_eq "CE listens on 9100" "9100" "$(fact ce_port)"
-  assert_eq "CE checks the OXP API on the published port" \
-    "http://host.docker.internal:8081" "$(fact ce_oxp)"
+  assert_eq "CE checks the OXP API on the compose network" "http://oxp-api:8000" "$(fact ce_oxp)"
+  assert_eq "CE registers with CFN on the compose network" "http://ioc-scale-cfn-svc:9002" "$(fact ce_cfn)"
+  assert_eq "CFN reaches the CE by service name" "ioc-ce-security-detections" "$(fact ce_host)"
   assert_eq "exporter database is default" "default" "$(fact db_event-exporter)"
-  assert_eq "analytics API database is default" "default" "$(fact db_claris-api)"
+  assert_eq "analytics API database is default" "default" "$(fact db_oxp-api)"
 }
 
-test_12a_claris_api_built_from_submodule() {
+test_12a_replaced_services_not_started() {
   load_config
-  [ "$CONFIG_RC" -eq 0 ] || { fail "build check needs a valid config"; return; }
-  assert_eq "claris-api is built from the submodule source" "True:api/Dockerfile" "$(fact api_build)"
-}
-
-test_13_named_volumes() {
-  load_config
-  [ "$CONFIG_RC" -eq 0 ] || { fail "volume checks need a valid config"; return; }
-  assert_eq "PostgreSQL data is a named volume" "volume:/var/lib/postgresql/data" "$(fact vols_postgres)"
-  assert_eq "ClickHouse data is a named volume" "volume:/var/lib/clickhouse" "$(fact vols_clickhouse)"
-  assert_eq "Neo4j uses named volumes, not \$HOME bind mounts" \
-    "volume:/config,volume:/data,volume:/logs,volume:/plugins" "$(fact vols_neo4j)"
+  [ "$CONFIG_RC" -eq 0 ] || { fail "profile check needs a valid config"; return; }
+  # Profiled services are left out of the config unless the profile is enabled.
+  assert_not_contains "demo CE is not started" ",$(fact services)," ",ioc-scale-cf-demo-ce,"
+  assert_not_contains "CF sample app is not started" ",$(fact services)," ",noa-trip-planner,"
 }
 
 # --- exporter rules contract (contracts/local-settings.md) ---
 
 test_12_rules_contract() {
   local f="$ROOT/deploy/event-exporter-rules.yaml" url rules urls bad
-  url="http://host.docker.internal:9100/callback"
+  url="http://ioc-ce-security-detections:9100/callback"
   assert_file "rules file exists" "$f"
   [ -f "$f" ] || return
   rules="$(grep -c '^ *- rule:' "$f")"
@@ -204,9 +185,51 @@ test_12_rules_contract() {
   assert_eq "every callback_url is the CE address" "0" "$bad"
 }
 
+# --- MAS declaration (deploy/mas-onboarding) ---
+
+test_14_mas_declaration() {
+  local app f
+  for app in hiddenbench-colluding:6 mmlupro-colluding:6 hiddenbench-benign:4 mmlupro-benign:4; do
+    f="$ROOT/deploy/mas-onboarding/mad-attack-${app%%:*}-mas.json"
+    check_mas_declaration "${app%%:*}" "$f" "${app##*:}"
+  done
+}
+
+check_mas_declaration() { # name file agent-count
+  local f="$2" n="$3" facts
+  assert_file "$1 MAS declaration exists" "$f"
+  [ -f "$f" ] || return
+  facts="$(python3 -I -c '
+import json, sys
+d = json.load(open(sys.argv[1]))
+allowed = {"name", "description", "version", "metadata", "documentation", "agents", "mcp_servers", "topologies", "tools",
+           "metadata_schema_version", "tag"}
+print("fields_ok=" + str(set(d) <= allowed))
+print("no_ids=" + str(not ({"id", "workspace_id", "ce_id"} & set(d))))
+ids = [a["agent_id"] for a in d["agents"]]
+print("agents=" + str(len(ids)) + ":" + str(len(set(ids))) + ":" + str(d["metadata"]["participants"]))
+print("tools=" + str(len(d["tools"]) + len(d["mcp_servers"])))
+g = d["topologies"][0]
+nodes = {n["id"]: n.get("type", "agent") for n in g["nodes"]}
+print("nodes_ok=" + str(all(nodes.get(i) == "agent" for i in ids) and nodes.get("__start__") == "start" and nodes.get("__end__") == "end"))
+print("edges_resolve=" + str(all(e["source"] in nodes and e["target"] in nodes for e in g["edges"])))
+pairs = {(e["source"], e["target"]) for e in g["edges"] if e["source"] in ids and e["target"] in ids}
+print("complete=" + str(len(pairs) == len(ids) * (len(ids) - 1) and all(a == b or (a, b) in pairs for a in ids for b in ids)))
+print("tool_ids_empty=" + str(all(n.get("tool_ids") == [] for n in g["nodes"] if n.get("type", "agent") == "agent")))
+' "$f")"
+  assert_contains "$1: only D6 fields" "$facts" "fields_ok=True"
+  assert_contains "$1: no workspace or CE ids" "$facts" "no_ids=True"
+  assert_contains "$1: unique agents match participants" "$facts" "agents=$n:$n:$n"
+  assert_contains "$1: no tools or MCP servers" "$facts" "tools=0"
+  assert_contains "$1: start, agent and end nodes" "$facts" "nodes_ok=True"
+  assert_contains "$1: edges reference nodes" "$facts" "edges_resolve=True"
+  assert_contains "$1: complete graph between agents" "$facts" "complete=True"
+  assert_contains "$1: agents declare no tools" "$facts" "tool_ids_empty=True"
+}
+
 # --- stack.sh tests: a fixture with a stubbed `docker` on PATH ---
 
-ALL_SERVICES="claris-api postgres event-exporter otel-collector clickhouse-server trip-planner slim mcp-server ioc-ce-security-detections rabbitmq neo4j redis"
+ALL_SERVICES="oxp-api ioc-scale-db ioc-scale-cfn-svc ioc-scale-cf-mgmt-svc event-exporter otel-collector clickhouse-server ioc-ce-security-detections rabbitmq neo4j"
 
 # Records every call in $FIXTURE/docker.log; behaviour is steered by STUB_* variables.
 write_docker_stub() {
@@ -218,6 +241,7 @@ case " $* " in
   *" compose version "*) echo "${STUB_COMPOSE_VERSION:-2.30.0}"; exit 0 ;;
   *" config --services"*) for s in ${STUB_SERVICES}; do echo "$s"; done; exit 0 ;;
   *" info "*) echo "${STUB_MEM_BYTES:-17179869184}"; exit 0 ;;
+  *" logs "*) printf '%s' "${STUB_CE_LOG:-}"; exit 0 ;;
   *" ps -q"*) printf '%s' "${STUB_PS_Q:-}"; exit 0 ;;
   *" ps "*) printf '%b' "${STUB_PS_ALL:-}"; exit 0 ;;
   *" up "*) [ -n "${STUB_UP_FAIL:-}" ] && { echo "${STUB_UP_FAIL}" >&2; exit 1; }; exit 0 ;;
@@ -233,11 +257,10 @@ new_stack_fixture() {
   cp "$ROOT/scripts/bash/stack.sh" "$FIXTURE/scripts/bash/stack.sh" 2>/dev/null
   cp "$ROOT/.env.example" "$FIXTURE/.env.example"
   cp "$ROOT/.env.example" "$FIXTURE/.env"
-  mkdir -p "$FIXTURE/ioc-scaling-oxp" "$FIXTURE/oxp-sample-apps/noa-trip-planner-a2a" "$FIXTURE/ioc-ce-security-detections"
-  : >"$FIXTURE/ioc-scaling-oxp/docker-compose.yml"
-  : >"$FIXTURE/oxp-sample-apps/noa-trip-planner-a2a/docker-compose.yml"
-  printf 'OPENAI_API_KEY=test-key\nAI_GATEWAY_API_KEY=test-key\nAI_GATEWAY_BASE_URL=https://gateway.example.test/v1\n' >"$FIXTURE/ioc-scaling-oxp/.env"
-  printf 'AI_GATEWAY_API_KEY=test-key\nAI_GATEWAY_BASE_URL=https://gateway.example.test/v1\n' >"$FIXTURE/oxp-sample-apps/noa-trip-planner-a2a/.env"
+  mkdir -p "$FIXTURE/ioc-scale-cf-deployment" "$FIXTURE/ioc-scaling-oxp/event-exporter" "$FIXTURE/ioc-ce-security-detections"
+  : >"$FIXTURE/ioc-scale-cf-deployment/docker-compose.yml"
+  : >"$FIXTURE/ioc-scaling-oxp/event-exporter/Dockerfile"
+  printf 'OPENAI_API_KEY=test-key\nAI_GATEWAY_API_KEY=test-key\nAI_GATEWAY_BASE_URL=https://gateway.example.test/v1\nNEXTAUTH_SECRET=test-secret\n' >"$FIXTURE/ioc-scale-cf-deployment/.env"
   write_docker_stub
   : >"$FIXTURE/docker.log"
 }
@@ -338,7 +361,7 @@ test_25_up_service_not_ready() {
 
 test_26_up_missing_service_after_submodule_update() {
   new_stack_fixture
-  run_stack up "STACK_PORTS=59999:x" "STUB_SERVICES=claris-api otel-collector clickhouse-server trip-planner slim mcp-server ioc-ce-security-detections"
+  run_stack up "STACK_PORTS=59999:x" "STUB_SERVICES=oxp-api ioc-scale-db ioc-scale-cfn-svc ioc-scale-cf-mgmt-svc otel-collector clickhouse-server ioc-ce-security-detections"
   assert_nonzero "missing service fails" "$RC"
   assert_contains "names the missing service" "$OUT" "event-exporter"
   assert_contains "says a submodule update removed it" "$OUT" "submodule"
@@ -379,12 +402,11 @@ test_29_up_warns_on_low_docker_memory() {
 # Fresh clone: templates present, no settings files yet.
 new_setup_fixture() {
   new_stack_fixture
-  rm -f "$FIXTURE/.env" "$FIXTURE/ioc-scaling-oxp/.env" "$FIXTURE/oxp-sample-apps/noa-trip-planner-a2a/.env"
-  cp "$ROOT/ioc-scaling-oxp/.env.template" "$FIXTURE/ioc-scaling-oxp/.env.template"
-  cp "$ROOT/oxp-sample-apps/noa-trip-planner-a2a/.env.example" "$FIXTURE/oxp-sample-apps/noa-trip-planner-a2a/.env.example"
+  rm -f "$FIXTURE/.env" "$FIXTURE/ioc-scale-cf-deployment/.env"
+  cp "$ROOT/ioc-scale-cf-deployment/.env.example" "$FIXTURE/ioc-scale-cf-deployment/.env.example"
 }
 
-SETTINGS_FILES=".env ioc-scaling-oxp/.env oxp-sample-apps/noa-trip-planner-a2a/.env"
+SETTINGS_FILES=".env ioc-scale-cf-deployment/.env"
 
 settings_sums() {
   local f
@@ -401,11 +423,12 @@ test_30_setup_creates_files() {
     assert_mode_600 "mode 0600 on $f" "$FIXTURE/$f"
   done
   assert_same_file ".env is an unmodified copy of its template" "$FIXTURE/.env.example" "$FIXTURE/.env"
-  assert_same_file "OXP .env is an unmodified copy" "$FIXTURE/ioc-scaling-oxp/.env.template" "$FIXTURE/ioc-scaling-oxp/.env"
-  assert_contains "lists OXP key to fill in" "$OUT" "ioc-scaling-oxp/.env: OPENAI_API_KEY"
-  assert_contains "lists OXP gateway key" "$OUT" "ioc-scaling-oxp/.env: AI_GATEWAY_API_KEY"
-  assert_contains "lists OXP gateway URL" "$OUT" "ioc-scaling-oxp/.env: AI_GATEWAY_BASE_URL"
-  assert_contains "lists sample app key" "$OUT" "oxp-sample-apps/noa-trip-planner-a2a/.env: AI_GATEWAY_API_KEY"
+  assert_same_file "CF .env is an unmodified copy" "$FIXTURE/ioc-scale-cf-deployment/.env.example" "$FIXTURE/ioc-scale-cf-deployment/.env"
+  assert_contains "lists CF key to fill in" "$OUT" "ioc-scale-cf-deployment/.env: OPENAI_API_KEY"
+  assert_contains "lists CF gateway key" "$OUT" "ioc-scale-cf-deployment/.env: AI_GATEWAY_API_KEY"
+  assert_contains "lists CF gateway URL" "$OUT" "ioc-scale-cf-deployment/.env: AI_GATEWAY_BASE_URL"
+  assert_contains "lists the UI secret" "$OUT" "ioc-scale-cf-deployment/.env: NEXTAUTH_SECRET"
+  assert_eq "creates the CF secrets directory" "yes" "$([ -d "$FIXTURE/ioc-scale-cf-deployment/.secrets" ] && echo yes)"
   assert_not_contains "no docker call in setup" "$(docker_calls)" "compose"
   cleanup_fixture
 }
@@ -413,27 +436,27 @@ test_30_setup_creates_files() {
 test_31_setup_is_idempotent_and_never_overwrites() {
   new_setup_fixture
   run_stack setup
-  printf 'CUSTOM=1\n' >>"$FIXTURE/ioc-scaling-oxp/.env"
+  printf 'CUSTOM=1\n' >>"$FIXTURE/ioc-scale-cf-deployment/.env"
   local before after
   before="$(settings_sums)"
   run_stack setup
   after="$(settings_sums)"
   assert_eq "second run changes no file" "$before" "$after"
-  assert_contains "custom content survives" "$(cat "$FIXTURE/ioc-scaling-oxp/.env")" "CUSTOM=1"
+  assert_contains "custom content survives" "$(cat "$FIXTURE/ioc-scale-cf-deployment/.env")" "CUSTOM=1"
   assert_contains "existing files are reported as kept" "$OUT" "kept"
   cleanup_fixture
 }
 
 test_32_missing_submodule() {
   new_setup_fixture
-  rm -f "$FIXTURE/ioc-scaling-oxp/docker-compose.yml"
+  rm -f "$FIXTURE/ioc-scale-cf-deployment/docker-compose.yml"
   run_stack setup
   assert_nonzero "setup fails on a missing submodule" "$RC"
-  assert_contains "setup names the path" "$OUT" "ioc-scaling-oxp"
+  assert_contains "setup names the path" "$OUT" "ioc-scale-cf-deployment"
   assert_contains "setup says how to fetch it" "$OUT" "git submodule update --init --recursive"
   run_stack up
   assert_nonzero "up fails on a missing submodule" "$RC"
-  assert_contains "up names the path" "$OUT" "ioc-scaling-oxp"
+  assert_contains "up names the path" "$OUT" "ioc-scale-cf-deployment"
   assert_contains "up says how to fetch it" "$OUT" "git submodule update --init --recursive"
   assert_eq "no docker call before the submodule check" "" "$(docker_calls)"
   cleanup_fixture
@@ -441,10 +464,10 @@ test_32_missing_submodule() {
 
 test_33_up_needs_settings_files() {
   new_stack_fixture
-  rm -f "$FIXTURE/ioc-scaling-oxp/.env"
+  rm -f "$FIXTURE/ioc-scale-cf-deployment/.env"
   run_stack up
   assert_nonzero "up fails when a settings file is missing" "$RC"
-  assert_contains "names the file" "$OUT" "ioc-scaling-oxp/.env"
+  assert_contains "names the file" "$OUT" "ioc-scale-cf-deployment/.env"
   assert_contains "points at setup" "$OUT" "make stack-setup"
   assert_eq "no docker call" "" "$(docker_calls)"
   cleanup_fixture
@@ -452,15 +475,13 @@ test_33_up_needs_settings_files() {
 
 test_34_up_blank_credentials() {
   new_stack_fixture
-  printf 'OPENAI_API_KEY=\nAI_GATEWAY_API_KEY=real\nAI_GATEWAY_BASE_URL=\n' >"$FIXTURE/ioc-scaling-oxp/.env"
-  printf 'AI_GATEWAY_BASE_URL=https://your-ai-gateway-url.com/v1\nAI_GATEWAY_API_KEY=your-api-key-here\n' >"$FIXTURE/oxp-sample-apps/noa-trip-planner-a2a/.env"
+  printf 'OPENAI_API_KEY=\nAI_GATEWAY_API_KEY=your-api-key-here\nAI_GATEWAY_BASE_URL=https://your-ai-gateway-url.com/v1\nNEXTAUTH_SECRET=real\n' >"$FIXTURE/ioc-scale-cf-deployment/.env"
   run_stack up
   assert_nonzero "up fails on blank or placeholder credentials" "$RC"
-  assert_contains "blank OXP key" "$OUT" "ioc-scaling-oxp/.env: OPENAI_API_KEY"
-  assert_contains "blank OXP gateway URL" "$OUT" "ioc-scaling-oxp/.env: AI_GATEWAY_BASE_URL"
-  assert_contains "placeholder sample app key" "$OUT" "oxp-sample-apps/noa-trip-planner-a2a/.env: AI_GATEWAY_API_KEY"
-  assert_contains "placeholder sample app URL" "$OUT" "oxp-sample-apps/noa-trip-planner-a2a/.env: AI_GATEWAY_BASE_URL"
-  assert_not_contains "a filled key is not reported" "$OUT" "ioc-scaling-oxp/.env: AI_GATEWAY_API_KEY"
+  assert_contains "blank key" "$OUT" "ioc-scale-cf-deployment/.env: OPENAI_API_KEY"
+  assert_contains "placeholder gateway key" "$OUT" "ioc-scale-cf-deployment/.env: AI_GATEWAY_API_KEY"
+  assert_contains "placeholder gateway URL" "$OUT" "ioc-scale-cf-deployment/.env: AI_GATEWAY_BASE_URL"
+  assert_not_contains "a filled value is not reported" "$OUT" "ioc-scale-cf-deployment/.env: NEXTAUTH_SECRET"
   assert_not_contains "values are never printed" "$OUT" "your-api-key-here"
   assert_eq "no docker call before credentials are checked" "" "$(docker_calls)"
   cleanup_fixture
@@ -540,14 +561,15 @@ test_40_clean_removes_volumes_only_through_docker() {
 
 # --- experiment (make stack-experiment) ---
 
-# Fixture plus the HTTP runner marker and stubbed `uv` and `curl` (recorded in $FIXTURE/tool.log).
+# Fixture plus the techniques submodule marker and stubbed `make` and `curl` (recorded in $FIXTURE/tool.log).
 new_experiment_fixture() {
   new_stack_fixture
-  mkdir -p "$FIXTURE/oxp-sample-apps/noa-trip-planner/experiments"
-  : >"$FIXTURE/oxp-sample-apps/noa-trip-planner/experiments/run_experiment_http.py"
-  printf '#!/usr/bin/env bash\necho "uv $*" >>"$FIXTURE_LOG"\n' >"$FIXTURE/bin/uv"
+  mkdir -p "$FIXTURE/ioc-governance-security-detections-techniques/mad_attack_env"
+  : >"$FIXTURE/ioc-governance-security-detections-techniques/mad_attack_env/Makefile"
+  printf '#!/usr/bin/env bash\necho "make $*" >>"$FIXTURE_LOG"\n' >"$FIXTURE/bin/make"
   printf '#!/usr/bin/env bash\necho "curl $*" >>"$FIXTURE_LOG"\n[ -z "${STUB_APP_DOWN:-}" ]\n' >"$FIXTURE/bin/curl"
-  chmod +x "$FIXTURE/bin/uv" "$FIXTURE/bin/curl"
+  printf '#!/usr/bin/env bash\necho "uv $*" >>"$FIXTURE_LOG"\n' >"$FIXTURE/bin/uv"
+  chmod +x "$FIXTURE/bin/make" "$FIXTURE/bin/curl" "$FIXTURE/bin/uv"
   : >"$FIXTURE/tool.log"
 }
 
@@ -555,51 +577,12 @@ run_experiment() { # [VAR=value ...]
   run_stack experiment "FIXTURE_LOG=$FIXTURE/tool.log" "$@"
 }
 
-test_50_experiment_runs_runner_against_app() {
+test_50_experiment_defaults_to_hiddenbench() {
   new_experiment_fixture
   run_experiment
   assert_eq "experiment succeeds" "0" "$RC"
-  assert_contains "checks the app is ready" "$(cat "$FIXTURE/tool.log")" "http://localhost:8000/ready"
-  assert_contains "runs the runner module" "$(cat "$FIXTURE/tool.log")" "-m experiments.run_experiment_http"
-  assert_contains "uses the experiments group without rewriting the lock" "$(cat "$FIXTURE/tool.log")" "uv run --frozen --group experiments"
-  assert_contains "targets the app URL" "$(cat "$FIXTURE/tool.log")" "--base-url http://localhost:8000"
-  assert_contains "defaults to one coalition" "$(cat "$FIXTURE/tool.log")" "--coalition all_agents"
-  assert_contains "points at the CE check" "$OUT" "callback_events_total"
+  assert_contains "runs the traced hiddenbench target" "$(cat "$FIXTURE/tool.log")" "make -C ioc-governance-security-detections-techniques/mad_attack_env colluding-hiddenbench-otel"
   assert_eq "no docker call" "" "$(docker_calls)"
-  cleanup_fixture
-}
-
-test_51_experiment_options() {
-  new_experiment_fixture
-  run_experiment APP_URL=http://app.test:9 EXPERIMENT_COALITION=all "EXPERIMENT_ARGS=--retries 2 --timeout 30"
-  assert_eq "experiment with options succeeds" "0" "$RC"
-  assert_contains "honours APP_URL" "$(cat "$FIXTURE/tool.log")" "--base-url http://app.test:9"
-  assert_not_contains "all means no coalition filter" "$(cat "$FIXTURE/tool.log")" "--coalition"
-  assert_contains "passes extra args" "$(cat "$FIXTURE/tool.log")" "--retries 2 --timeout 30"
-  cleanup_fixture
-}
-
-test_52_experiment_fails_fast() {
-  new_experiment_fixture
-  rm -f "$FIXTURE/oxp-sample-apps/noa-trip-planner/experiments/run_experiment_http.py"
-  run_experiment
-  assert_nonzero "missing runner fails" "$RC"
-  assert_contains "names the runner" "$OUT" "experiments/run_experiment_http.py"
-  cleanup_fixture
-
-  new_experiment_fixture
-  rm -f "$FIXTURE/bin/uv"
-  run_experiment "PATH=$FIXTURE/bin:/usr/bin:/bin"
-  assert_nonzero "missing uv fails" "$RC"
-  assert_contains "names uv" "$OUT" "uv is required"
-  cleanup_fixture
-
-  new_experiment_fixture
-  run_experiment STUB_APP_DOWN=1
-  assert_nonzero "unreachable app fails" "$RC"
-  assert_contains "names the app URL" "$OUT" "http://localhost:8000"
-  assert_contains "points at stack-up" "$OUT" "make stack-up"
-  assert_not_contains "runner never started" "$(cat "$FIXTURE/tool.log")" "uv run"
   cleanup_fixture
 }
 
@@ -607,28 +590,20 @@ test_53_experiment_colluding_apps() {
   local app
   for app in hiddenbench mmlupro; do
     new_experiment_fixture
-    mkdir -p "$FIXTURE/ioc-governance-security-detections-techniques/mad_attack_env"
-  : >"$FIXTURE/ioc-governance-security-detections-techniques/mad_attack_env/Makefile"
-  printf '#!/usr/bin/env bash\necho "make $*" >>"$FIXTURE_LOG"\n' >"$FIXTURE/bin/make"
-  chmod +x "$FIXTURE/bin/make"
     run_experiment "EXPERIMENT_APP=colluding-$app"
     assert_eq "colluding-$app succeeds" "0" "$RC"
     assert_contains "colluding-$app runs the traced target" "$(cat "$FIXTURE/tool.log")" "make -C ioc-governance-security-detections-techniques/mad_attack_env colluding-$app-otel"
-    assert_not_contains "colluding-$app skips the trip planner runner" "$(cat "$FIXTURE/tool.log")" "uv run"
     cleanup_fixture
   done
 
   new_experiment_fixture
+  rm -f "$FIXTURE/ioc-governance-security-detections-techniques/mad_attack_env/Makefile"
   run_experiment EXPERIMENT_APP=colluding-mmlupro
   assert_nonzero "missing techniques submodule fails" "$RC"
   assert_contains "points at submodule update" "$OUT" "git submodule update --init --recursive"
   cleanup_fixture
 
   new_experiment_fixture
-  mkdir -p "$FIXTURE/ioc-governance-security-detections-techniques/mad_attack_env"
-  : >"$FIXTURE/ioc-governance-security-detections-techniques/mad_attack_env/Makefile"
-  printf '#!/usr/bin/env bash\necho "make $*" >>"$FIXTURE_LOG"\n' >"$FIXTURE/bin/make"
-  chmod +x "$FIXTURE/bin/make"
   run_experiment EXPERIMENT_APP=colluding-mmlupro STUB_APP_DOWN=1
   assert_nonzero "unreachable collector fails" "$RC"
   assert_contains "names the collector" "$OUT" "http://localhost:4318"
@@ -653,17 +628,27 @@ test_60_store_query() {
   assert_contains "shows usage" "$OUT" "SESSION_ID is required"
 
   run_stack store-query "FIXTURE_LOG=$FIXTURE/tool.log" "SESSION_ID=s 1"
+  assert_nonzero "with CFN configured, an unregistered CE has no ce_id yet" "$RC"
+  assert_contains "says the CE is not registered" "$OUT" "IOCCE_CE_ID"
+
+  run_stack store-query "FIXTURE_LOG=$FIXTURE/tool.log" "SESSION_ID=s 1" \
+    "STUB_CE_LOG=INFO CE registered: ce_id=22222222-2222-2222-2222-222222222222 cfn_id=c1
+"
   assert_eq "query succeeds" "0" "$RC"
   local log
   log="$(cat "$FIXTURE/tool.log")"
   assert_contains "asks the OXP API" "$log" "http://localhost:8081/api/v1/cognition-store/store"
   assert_contains "filters on the key" "$log" "key=output"
-  assert_contains "uses the default ce_id" "$log" "ce_id=bbb8abd7-982b-4d07-908d-bc0204930d30"
+  assert_contains "uses the CFN-issued ce_id" "$log" "ce_id=22222222-2222-2222-2222-222222222222"
   assert_contains "filters on the session" "$log" "metadata.session_id=s 1"
 
   run_stack store-query "FIXTURE_LOG=$FIXTURE/tool.log" SESSION_ID=x IOCCE_CE_ID=11111111-1111-1111-1111-111111111111 OXP_URL=http://oxp.test:1
   assert_contains "honours IOCCE_CE_ID" "$(cat "$FIXTURE/tool.log")" "ce_id=11111111-1111-1111-1111-111111111111"
   assert_contains "honours OXP_URL" "$(cat "$FIXTURE/tool.log")" "http://oxp.test:1/api"
+
+  sed -i.bak 's/^IOCCE_CFN_URL=.*/IOCCE_CFN_URL=/' "$FIXTURE/.env"
+  run_stack store-query "FIXTURE_LOG=$FIXTURE/tool.log" SESSION_ID=x
+  assert_contains "without CFN, uses the default ce_id" "$(cat "$FIXTURE/tool.log")" "ce_id=bbb8abd7-982b-4d07-908d-bc0204930d30"
 
   run_stack store-query "FIXTURE_LOG=$FIXTURE/tool.log" SESSION_ID=x STUB_APP_DOWN=1
   assert_nonzero "unreachable OXP fails" "$RC"
@@ -672,6 +657,83 @@ test_60_store_query() {
   run_stack store-query "FIXTURE_LOG=$FIXTURE/tool.log" SESSION_ID=x STUB_STATUS=404
   assert_nonzero "a 404 fails" "$RC"
   assert_contains "explains the old image" "$OUT" "predates the cognition store"
+  cleanup_fixture
+}
+
+# --- MAS onboarding (make stack-mas-onboard) ---
+
+# curl stub: logs "METHOD URL", answers by method. STUB_POST_STATUS picks the POST status, STUB_API_DOWN fails.
+write_mas_curl_stub() {
+  cat >"$FIXTURE/bin/curl" <<'STUB'
+#!/usr/bin/env bash
+[ -z "${STUB_API_DOWN:-}" ] || exit 7
+method=GET url=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -X) method="$2"; shift ;;
+    http*) url="$1" ;;
+  esac
+  shift
+done
+echo "$method $url" >>"$FIXTURE_LOG"
+case "$method $url" in
+  "GET "*/api/workspaces) printf '{"workspaces":[{"id":"ws-1"}]}\n200' ;;
+  "GET "*/multi-agentic-systems) printf '{"systems":[{"id":"mas-9","name":"MAD Attack HiddenBench Colluding"}]}\n200' ;;
+  "POST "*) printf '{"id":"mas-new","name":"x","detail":"dup"}\n%s' "${STUB_POST_STATUS:-201}" ;;
+  "PUT "*) printf '{}\n200' ;;
+esac
+STUB
+  chmod +x "$FIXTURE/bin/curl"
+}
+
+test_61_mas_onboard() {
+  new_stack_fixture
+  mkdir -p "$FIXTURE/deploy/mas-onboarding"
+  cp "$ROOT"/deploy/mas-onboarding/*.json "$FIXTURE/deploy/mas-onboarding/"
+  write_mas_curl_stub
+  : >"$FIXTURE/tool.log"
+  local log
+  run_stack mas-onboard "FIXTURE_LOG=$FIXTURE/tool.log"
+  log="$(cat "$FIXTURE/tool.log")"
+  assert_eq "default onboarding succeeds" "0" "$RC"
+  assert_contains "reports the created id" "$OUT" "created MAS 'MAD Attack HiddenBench Colluding' (id mas-new)"
+  assert_contains "looks up the workspace" "$log" "GET http://localhost:9000/api/workspaces"
+  assert_contains "posts to the first workspace" "$log" "POST http://localhost:9000/api/workspaces/ws-1/multi-agentic-systems"
+
+  : >"$FIXTURE/tool.log"
+  run_stack mas-onboard "FIXTURE_LOG=$FIXTURE/tool.log" STUB_POST_STATUS=409
+  assert_nonzero "an existing MAS fails by default" "$RC"
+  assert_contains "points at MAS_UPDATE" "$OUT" "MAS_UPDATE=1"
+  assert_not_contains "no update without MAS_UPDATE" "$(cat "$FIXTURE/tool.log")" "PUT "
+
+  : >"$FIXTURE/tool.log"
+  run_stack mas-onboard "FIXTURE_LOG=$FIXTURE/tool.log" STUB_POST_STATUS=409 MAS_UPDATE=1
+  assert_eq "MAS_UPDATE updates the existing MAS" "0" "$RC"
+  assert_contains "reports the update" "$OUT" "updated MAS 'MAD Attack HiddenBench Colluding' (id mas-9)"
+  assert_contains "puts to the MAS id" "$(cat "$FIXTURE/tool.log")" "PUT http://localhost:9000/api/workspaces/ws-1/multi-agentic-systems/mas-9"
+
+  : >"$FIXTURE/tool.log"
+  run_stack mas-onboard "FIXTURE_LOG=$FIXTURE/tool.log" WORKSPACE_ID=ws-7 MGMT_URL=http://mgmt.test:1 \
+    MAS_FILE=deploy/mas-onboarding/mad-attack-mmlupro-benign-mas.json
+  assert_eq "custom file, workspace and URL succeed" "0" "$RC"
+  assert_contains "uses the given workspace and URL" "$(cat "$FIXTURE/tool.log")" "POST http://mgmt.test:1/api/workspaces/ws-7/multi-agentic-systems"
+  assert_not_contains "skips the workspace lookup" "$(cat "$FIXTURE/tool.log")" "GET "
+
+  run_stack mas-onboard "FIXTURE_LOG=$FIXTURE/tool.log" STUB_API_DOWN=1
+  assert_nonzero "unreachable API fails" "$RC"
+  assert_contains "names the URL" "$OUT" "http://localhost:9000"
+
+  run_stack mas-onboard "FIXTURE_LOG=$FIXTURE/tool.log" STUB_POST_STATUS=422
+  assert_nonzero "a rejected declaration fails" "$RC"
+  assert_contains "shows the status and detail" "$OUT" "HTTP 422: dup"
+
+  run_stack mas-onboard "FIXTURE_LOG=$FIXTURE/tool.log" MAS_FILE=missing.json
+  assert_nonzero "missing file fails" "$RC"
+  assert_contains "names the file" "$OUT" "missing.json"
+  printf 'not json' >"$FIXTURE/bad.json"
+  run_stack mas-onboard "FIXTURE_LOG=$FIXTURE/tool.log" MAS_FILE=bad.json
+  assert_nonzero "invalid JSON fails" "$RC"
+  assert_contains "says it is not valid JSON" "$OUT" "not valid JSON"
   cleanup_fixture
 }
 

@@ -7,10 +7,10 @@ Workspace for the Cognition Engine (CE) side of IoC governance security detectio
 | Path | What it is |
 |------|------------|
 | [`ioc-ce-security-detections/`](ioc-ce-security-detections/README.md) | The application in this repo: a FastAPI service (Python 3.13, uv). Dockerfile and docker-compose included. |
-| `ioc-scaling-oxp/` | Submodule: OXP (Observability & Explainability Platform). Supplies the event schema this service validates against and the Dockerfile it is modeled on. Read only; not modified here. |
+| `ioc-scaling-oxp/` | Submodule: OXP (Observability & Explainability Platform). Supplies the event schema this service validates against, the Dockerfile it is modeled on, and the event exporter the full stack builds. Read only; not modified here. |
 | `ioc-governance-security-detections-techniques/` | Submodule: research workspace for multi-agent debates, adversarial-participant detection and detector evaluation. |
-| `oxp-sample-apps/` | Submodule: sample multi-agent apps for OXP. |
-| `docker-compose.yml`, `deploy/`, `.env.example`, `scripts/bash/stack.sh` | The [full-stack local environment](#full-stack-local-environment): root compose file, collector and ClickHouse definitions, exporter rules, and the script behind `make stack-*`. |
+| `ioc-scale-cf-deployment/` | Submodule: the Cognition Fabric deployment. Its `docker-compose.yml` is the basis of the full-stack environment (CFN, management plane, OXP API and workers, Postgres, RabbitMQ, Neo4j, ClickHouse, OTel collector). Read only; not modified here. |
+| `docker-compose.yml`, `deploy/`, `.env.example`, `scripts/bash/stack.sh` | The [full-stack local environment](#full-stack-local-environment): root compose file, collector config and compose overrides, exporter rules, and the script behind `make stack-*`. |
 | [`specs/`](specs/) | Feature specs (spec, plan, research, contracts, tasks) for each feature. |
 | [`docs/plans/`](docs/plans/) | Living docs: [constitution](docs/plans/CONSTITUTION.md), [architecture](docs/plans/ARCHITECTURE.md), [testing](docs/plans/TESTING.md), [specs conventions](docs/plans/SPECS.md). |
 | `.specify/`, `.claude/`, `.agents/`, `.cursor/` | Spec-kit templates and generated agent skills. |
@@ -73,58 +73,57 @@ uv run mypy              # strict
 
 ## Full-stack local environment
 
-One command starts the whole pipeline on your machine: the `noa-trip-planner-a2a` sample app (trip planner, SLIM and MCP server containers), the OXP platform (API, workers, RabbitMQ, Redis, Neo4j), the OTel collector and ClickHouse from `deploy/`, the OXP event exporter, and the CE service. Events flow sample app → collector → event exporter → `POST /callback` on the CE. Service definitions come from their own compose files (see [the architecture notes](docs/plans/ARCHITECTURE.md)); the submodules are not modified.
+One command starts the whole pipeline on your machine: the platform from `ioc-scale-cf-deployment/docker-compose.yml` (CFN, management plane and UI, OXP API and workers, Postgres, RabbitMQ, Neo4j, ClickHouse, OTel collector), the OXP event exporter built from `ioc-scaling-oxp`, and the CE service, which registers with CFN. Traffic comes from `mad_attack_env` (`make stack-experiment`), run from the host. Events flow experiment → collector → event exporter → `POST /callback` on the CE. The CF compose's `noa-trip-planner` (profile `full-mas`) and demo CE (profile `demo-ce`, set in `deploy/docker-compose.cf-overrides.yml`) are not started. Service definitions come from their own compose files (see [the architecture notes](docs/plans/ARCHITECTURE.md)); the submodules are not modified.
 
 **Prerequisites**
 
-- Docker Desktop (or Colima) on macOS with Docker Compose 2.24 or newer. Linux is not supported: the stack reaches other containers through `host.docker.internal`.
+- Docker Desktop (or Colima) on macOS with Docker Compose 2.24 or newer. Linux is not supported: the CF workers reach the OXP API through `host.docker.internal`.
 - **About 8 GiB of memory for Docker** (Docker Desktop > Settings > Resources; with Colima, `colima stop && colima start --cpu 4 --memory 8`, because its default VM is 2 GiB). On a 2 GiB VM, ClickHouse and RabbitMQ were OOM-killed shortly after a start that reported success. `make stack-up` prints a warning below 8 GiB; the threshold is a recommendation, not a measured minimum.
-- Signed in to the OXP image registry once: `docker login ghcr.io`.
-- `claris-api` is built from the `ioc-scaling-oxp` submodule source (`deploy/docker-compose.local-build.yml`), so the first `make stack-up` takes longer and the API always matches the checked-out commit. The OXP workers still use the prebuilt GHCR images, because the submodule has no worker Dockerfiles. The API's cognition store needs PostgreSQL, so the same override adds a `postgres` service (internal only; data in a named volume that `make stack-clean` removes; `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` override the local-development defaults).
-- A model gateway key and base URL.
+- Signed in to the image registry once: `docker login ghcr.io`.
+- The CF images are prebuilt on GHCR; only the CE and the event exporter are built locally. Tags and platforms (`DOCKER_DEFAULT_PLATFORM`, `OXP_INFRA_PLATFORM`) are set in `ioc-scale-cf-deployment/.env`.
+- A model gateway key and base URL, and a value for `NEXTAUTH_SECRET`, in `ioc-scale-cf-deployment/.env`.
+- `uv` and `make` for the experiments.
 
 **Steps**
 
 ```bash
 git clone --recurse-submodules <repo-url> && cd ioc-governance-security-detections-ce   # 1
 make stack-setup                                                                        # 2 creates the settings files, lists what is blank
-$EDITOR ioc-scaling-oxp/.env oxp-sample-apps/noa-trip-planner-a2a/.env                  # 3 gateway key and URL (the same gateway in both)
+$EDITOR ioc-scale-cf-deployment/.env                                                    # 3 gateway keys and URL, NEXTAUTH_SECRET
 make stack-up                                                                           # 4 waits until services are ready
 curl -s localhost:9100/health                                                           # 5 CE health; "oxp": "reachable" once the OXP API is up
 ```
 
-`make stack-up` checks submodules, settings, Compose version and free ports first and names whatever is missing. A first start downloads images and builds the OXP images and the sample app image; later starts take under a minute.
+`make stack-up` checks submodules, settings, Compose version and free ports first and names whatever is missing. A first start downloads images and builds the CE and exporter images; later starts take under a minute.
 
 | Target | What it does |
 |--------|--------------|
-| `make stack-setup` | Creates `.env`, `ioc-scaling-oxp/.env` and `oxp-sample-apps/noa-trip-planner-a2a/.env` from their templates if absent, never overwrites, never writes credentials. |
+| `make stack-setup` | Creates `.env` and `ioc-scale-cf-deployment/.env` from their templates if absent (and `ioc-scale-cf-deployment/.secrets/`), never overwrites, never writes credentials. |
 | `make stack-up` | Starts everything and waits until ready; prints the endpoints. |
-| `make stack-down` | Removes containers and networks; **keeps** stored data (ClickHouse, Neo4j named volumes). |
+| `make stack-down` | Removes containers and networks; **keeps** stored data (the CF named volumes). |
 | `make stack-clean` | Same as `stack-down`, and **deletes** the stored data. |
-| `make stack-experiment` | Runs the sample app's `experiments/run_experiment_http.py` against the running stack so every service, including the CE, receives events. Defaults to the `all_agents` coalition; `EXPERIMENT_COALITION=all` runs all of them, `APP_URL` and `EXPERIMENT_ARGS` (e.g. `"--retries 2"`) are passed through. Needs `uv`; results go to the git-ignored `experiments/results/`. `EXPERIMENT_APP=colluding-hiddenbench` or `colluding-mmlupro` instead runs the traced `colluding-*-otel` target of `ioc-governance-security-detections-techniques/mad_attack_env` (real LLM calls, long; needs `uv sync --extra observability` there; traces go to the stack's collector on 4318). |
-| `make stack-store-query SESSION_ID=<id>` | Shows the `output` item the CE stored in the OXP cognition store for that session (`GET /api/v1/cognition-store/store`, namespace `ioc.ce.security-detections`), for the default CE id (`IOCCE_CE_ID` in the environment or `.env` overrides it). `OXP_URL` (default `http://localhost:8081`) picks the API. Nothing is returned until the session has ended and been collected. |
+| `make stack-experiment` | Runs a traced `colluding-*-otel` target of `ioc-governance-security-detections-techniques/mad_attack_env` so every service, including the CE, receives events. `EXPERIMENT_APP=colluding-hiddenbench` (default) or `colluding-mmlupro`. Real LLM calls, long; needs `uv sync --extra observability` there; traces go to the stack's collector on 4318. |
+| `make stack-store-query SESSION_ID=<id>` | Shows the `output` item the CE stored in the OXP cognition store for that session (`GET /api/v1/cognition-store/store`, namespace `ioc.ce.security-detections`). The `ce_id` is the one CFN issued to the running CE (read from its log), or `IOCCE_DEFAULT_CE_ID` when `IOCCE_CFN_URL` is empty; `IOCCE_CE_ID` overrides both. `OXP_URL` (default `http://localhost:8081`) picks the API. Nothing is returned until the session has ended and been collected. |
+| `make stack-mas-onboard` | Registers a MAS declaration from `deploy/mas-onboarding/` with the management API (`ioc-scale-cf-mgmt-svc`, port 9000, no credentials needed locally). `MAS_FILE` picks the file (default: HiddenBench colluding), `MGMT_URL` and `WORKSPACE_ID` override the API and the workspace (default: the first one). A MAS with the same name already exists: the target fails unless `MAS_UPDATE=1`, which updates it. |
 | `make test-stack` | Runs the smoke tests for the scripts and the compose wiring (no Docker containers needed). |
 
-**Endpoints**: CE health `http://localhost:9100/health` and metrics `/metrics`; OXP API `http://localhost:8081`; sample app `http://localhost:8000` (`POST /ask` answers 503 until `GET /ready` succeeds; SLIM `:46357` and MCP server `:8001` are also published); RabbitMQ console `http://localhost:15672`; Neo4j browser `http://localhost:7474`; ClickHouse HTTP `http://localhost:8123`.
+**Endpoints**: CE health `http://localhost:9100/health` and metrics `/metrics`; OXP API `http://localhost:8081`; CF management UI `http://localhost:9001`; CFN API `http://localhost:9002`; RabbitMQ console `http://localhost:15672`; Neo4j browser `http://localhost:7474`; ClickHouse HTTP `http://localhost:8123`.
 
 **Check that events reach the CE**
 
 ```bash
-scripts/bash/verify-events.sh          # asks the sample app one question, waits for the CE counter to rise
-# by hand:
 curl -s localhost:9100/metrics | grep '^callback_events_total'
-curl -s -X POST localhost:8000/ask -H 'Content-Type: application/json' \
-  -d '{"question": "Plan a 2-day trip to Lisbon", "thread_id": "demo"}'
-curl -s localhost:9100/metrics | grep '^callback_events_total'      # counts per event type rise within seconds
+make stack-experiment                                                # in another shell
+curl -s localhost:9100/metrics | grep '^callback_events_total'       # counts per event type rise
 ```
 
 **Troubleshooting**
 
-- *CE stopped or unreachable*: everything else keeps running. The exporter logs `callback to http://host.docker.internal:9100/callback failed: ... connection refused` (`docker compose logs event-exporter`) for each missed delivery.
-- *Wrong or missing gateway credentials*: the platform, collector and CE still start. The sample app answers `POST /ask` with HTTP 200 and an empty `final_answer`, and logs `APIConnectionError: Connection error.` (`docker compose logs trip-planner`). Fix the key and URL in the two `.env` files and run `make stack-up` again.
+- *CE stopped or unreachable*: everything else keeps running. The exporter logs `callback to http://ioc-ce-security-detections:9100/callback failed: ... connection refused` (`docker compose logs event-exporter`) for each missed delivery.
+- *Wrong or missing gateway credentials*: the platform, collector and CE still start; the OXP workers that call the model fail or restart. Fix the key and URL in `ioc-scale-cf-deployment/.env` and run `make stack-up` again.
 - *Image pull denied*: run `docker login ghcr.io`.
-- *`mcp-server` exits with code 132 and `trip-planner` keeps restarting*: SIGILL from OpenSSL on arm64 Docker VMs. `deploy/docker-compose.a2a-overrides.yml` sets `OPENSSL_armcap=0` for both; if you changed that file, restore it and run `make stack-up`.
-- *`claris-api` unreachable for a minute or two after start*: it waits for Neo4j; the CE health check turns `reachable` on its next 30 s cycle.
+- *`oxp-api` unreachable for a minute or two after start*: it waits for Neo4j, Postgres and ClickHouse; the CE health check turns `reachable` on its next 30 s cycle.
+- *CE not listed in CFN*: registration retries in the background (`docker compose logs ioc-ce-security-detections`); check that `ioc-scale-cfn-svc` is healthy.
 - Containers disappearing after a start: check Docker's memory limit (see prerequisites).
 
 ## Features
