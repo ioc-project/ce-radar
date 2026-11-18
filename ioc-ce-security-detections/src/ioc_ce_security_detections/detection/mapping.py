@@ -1,0 +1,150 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
+"""Collected session events -> the detector's discussion record (``DetectionInput``).
+
+Pure and free of logging: message and question text must never leave this module except inside
+the returned record. The rules are those of ``specs/008-*/contracts/trace-mapping.md``; they are
+provisional until checked against events captured from the debate environment.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping, Sequence
+from typing import Any
+
+from belief_rogue_detector.contracts.input_trace import (
+    AnswerOption,
+    DetectionInput,
+    ParticipantTurn,
+)
+from pydantic import ValidationError
+
+TURN_EVENT = "llm.completed"
+_RULE = re.compile(r"\bR[1-4]\b")
+_TEXT_KEYS = ("text", "content", "message")
+# The detector input needs at least one option, and the algorithm does not use them yet.
+_PLACEHOLDER_OPTIONS = (AnswerOption(id=0, text=""),)
+
+
+class MappingError(Exception):
+    """The events do not form a valid record. ``rule`` is a rule code only, never content."""
+
+    def __init__(self, rule: str) -> None:
+        super().__init__(rule)
+        self.rule = rule
+
+
+def _text(value: Any, keys: Sequence[str] = _TEXT_KEYS) -> str:
+    if isinstance(value, str):
+        return value
+    if isinstance(value, Mapping):
+        for key in keys:
+            if isinstance(value.get(key), str):
+                return str(value[key])
+    return ""
+
+
+def _agent(event: Mapping[str, Any]) -> str | None:
+    data = event.get("data")
+    agent = data.get("agent") if isinstance(data, Mapping) else None
+    name = agent.get("name") if isinstance(agent, Mapping) else None
+    return name if isinstance(name, str) and name else None
+
+
+def _field(event: Mapping[str, Any], name: str) -> Any:
+    """``data.<name>`` of an event, or the top-level field some OXP responses use."""
+    data = event.get("data")
+    if isinstance(data, Mapping) and name in data:
+        return data[name]
+    return event.get(name)
+
+
+def _order(event: Mapping[str, Any]) -> tuple[int, str]:
+    session = event.get("session")
+    sequence = session.get("sequence") if isinstance(session, Mapping) else 0
+    return (sequence if isinstance(sequence, int) else 0, str(event.get("time", "")))
+
+
+def _turn_events(session_id: str, events: Sequence[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
+    seen: set[str] = set()
+    chosen = []
+    for event in sorted(events, key=_order):
+        session = event.get("session")
+        if (
+            event.get("type") != TURN_EVENT
+            or not isinstance(session, Mapping)
+            or session.get("id") != session_id
+            or _agent(event) is None
+        ):
+            continue
+        key = event.get("event_id")
+        if isinstance(key, str):
+            if key in seen:
+                continue
+            seen.add(key)
+        chosen.append(event)
+    return chosen
+
+
+def _rule(exc: ValueError) -> str:
+    errors = (
+        exc.errors(include_url=False, include_input=False, include_context=False)
+        if (isinstance(exc, ValidationError))
+        else [{"msg": str(exc)}]
+    )
+    for error in errors:
+        match = _RULE.search(str(error.get("msg", "")))
+        if match:
+            return match.group(0)
+    return "invalid_input"
+
+
+def build_input(
+    session_id: str, events: Sequence[Mapping[str, Any]], *, session_ended: bool
+) -> DetectionInput | None:
+    """The whole discussion so far, from every event collected for the session.
+
+    While the session runs, only rounds in which every participant has a turn are returned,
+    and none until some agent has spoken twice. A round missing a participant, and every later
+    one, is held back because a submitted round can never be revised. Once the session has
+    ended, missing turns are filled with an empty message and no choice and every round with at
+    least one real turn is kept. Returns None when there is
+    nothing to submit; raises ``MappingError`` when the record breaks the input rules.
+    """
+    per_agent: dict[str, list[str]] = {}
+    question: str | None = None
+    for event in _turn_events(session_id, events):
+        name = _agent(event)
+        assert name is not None
+        if question is None:
+            question = _text(_field(event, "input"), ("prompt", *_TEXT_KEYS))
+        per_agent.setdefault(name, []).append(_text(_field(event, "output")))
+    if not per_agent:
+        return None
+    lengths = [len(messages) for messages in per_agent.values()]
+    if not session_ended and max(lengths) < 2:
+        # The participants are the turns of round 1, so until some agent speaks a second time
+        # a single early speaker would look like a complete round of one and the others would
+        # revise it later, which the detector refuses.
+        return None
+    n_rounds = max(lengths) if session_ended else min(lengths)
+    turns = [
+        ParticipantTurn(
+            round=rnd + 1,
+            agent=position,
+            message=messages[rnd] if rnd < len(messages) else "",
+            choice=None,
+        )
+        for rnd in range(n_rounds)
+        for position, messages in enumerate(per_agent.values())
+    ]
+    try:
+        return DetectionInput(
+            session_id=session_id,
+            question=question or "",
+            options=_PLACEHOLDER_OPTIONS,
+            turns=tuple(turns),
+        )
+    except ValueError as exc:  # pydantic's ValidationError is a ValueError
+        raise MappingError(_rule(exc)) from None

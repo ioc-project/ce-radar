@@ -1,0 +1,160 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
+"""input / state / output items and the read of a state item (specs/008, R7)."""
+
+import json
+from uuid import UUID
+
+import httpx
+import pytest
+from oxp_client import Client
+
+from ioc_ce_security_detections.config import Settings
+from ioc_ce_security_detections.store import (
+    STORE_NAMESPACE,
+    build_item,
+    read_state_item,
+    write_item,
+)
+
+CE_ID = "bbb8abd7-982b-4d07-908d-bc0204930d30"
+TRACE = "0123456789abcdef0123456789abcdef"
+
+
+def settings() -> Settings:
+    return Settings(_env_file=None, oxp_api_base_url="http://oxp.test:8000")
+
+
+def make_client(handler) -> Client:
+    return Client(
+        base_url="http://oxp.test:8000",
+        raise_on_unexpected_status=False,
+        httpx_args={"transport": httpx.MockTransport(handler)},
+    )
+
+
+def item(value, timestamp="2026-01-01T00:00:00Z"):
+    return {
+        "ce_id": CE_ID,
+        "namespace": STORE_NAMESPACE,
+        "key": "state",
+        "value": value,
+        "timestamp": timestamp,
+    }
+
+
+@pytest.mark.parametrize("key", ["input", "state", "output"])
+def test_items_carry_namespace_ce_id_session_and_trace_but_no_mas_id(key):
+    body = build_item(CE_ID, "s1", key, {"a": 1}, TRACE).to_dict()
+    assert body["key"] == key
+    assert body["namespace"] == STORE_NAMESPACE
+    assert UUID(body["ce_id"]) == UUID(CE_ID)
+    assert body["value"] == {"a": 1}
+    assert body["metadata"] == {"session_id": "s1", "trace_id": TRACE}
+
+
+def test_an_item_without_a_trace_id_has_only_the_session_id():
+    body = build_item(CE_ID, "s1", "input", {}, None).to_dict()
+    assert body["metadata"] == {"session_id": "s1"}
+
+
+def test_a_non_uuid_ce_id_is_rejected():
+    with pytest.raises(ValueError):
+        build_item("late-id", "s1", "state", {}, None)
+
+
+async def test_write_item_posts_the_body_and_reports_success():
+    seen = []
+
+    def handler(request):
+        seen.append(json.loads(request.content))
+        return httpx.Response(200, json=item({}))
+
+    client = make_client(handler)
+    reason = await write_item(client, settings(), build_item(CE_ID, "s1", "input", {"x": 1}, None))
+    assert reason is None
+    assert seen[0]["key"] == "input" and seen[0]["value"] == {"x": 1}
+
+
+@pytest.mark.parametrize(
+    ("response", "expected"),
+    [
+        (httpx.Response(500), "HTTP 500"),
+        (httpx.Response(422, json={"detail": []}), "HTTP 422"),
+        (httpx.ConnectError("secret-host"), "connection error: ConnectError"),
+    ],
+)
+async def test_write_item_failure_reasons_are_codes_or_class_names(response, expected):
+    def handler(request):
+        if isinstance(response, Exception):
+            raise response
+        return response
+
+    reason = await write_item(
+        make_client(handler), settings(), build_item(CE_ID, "s1", "output", {}, None)
+    )
+    assert reason == expected
+
+
+async def test_read_filters_by_ce_namespace_key_and_session_id():
+    seen = []
+
+    def handler(request):
+        seen.append(dict(request.url.params))
+        return httpx.Response(200, json=[])
+
+    await read_state_item(make_client(handler), settings(), CE_ID, "s1")
+    assert seen == [
+        {
+            "ce_id": CE_ID,
+            "namespace": STORE_NAMESPACE,
+            "key": "state",
+            "metadata.session_id": "s1",  # the client's wire name for metadata_session_id
+        }
+    ]
+
+
+async def test_an_empty_list_means_no_prior_state():
+    read = await read_state_item(
+        make_client(lambda r: httpx.Response(200, json=[])), settings(), CE_ID, "s1"
+    )
+    assert read.value is None and read.reason is None
+
+
+async def test_several_items_return_the_newest_by_timestamp():
+    items = [
+        item({"n": 2}, "2026-01-02T00:00:00Z"),
+        item({"n": 3}, "2026-01-03T00:00:00Z"),
+        item({"n": 1}, "2026-01-01T00:00:00Z"),
+    ]
+    read = await read_state_item(
+        make_client(lambda r: httpx.Response(200, json=items)), settings(), CE_ID, "s1"
+    )
+    assert read.value == {"n": 3}
+
+
+async def test_equal_timestamps_take_the_last_in_insertion_order():
+    items = [item({"n": 1}), item({"n": 2})]
+    read = await read_state_item(
+        make_client(lambda r: httpx.Response(200, json=items)), settings(), CE_ID, "s1"
+    )
+    assert read.value == {"n": 2}
+
+
+@pytest.mark.parametrize(
+    ("response", "expected"),
+    [
+        (httpx.Response(503), "HTTP 503"),
+        (httpx.Response(404), "HTTP 404"),
+        (httpx.ReadTimeout("slow"), "timeout after 10s"),
+        (httpx.ConnectError("secret-host"), "connection error: ConnectError"),
+    ],
+)
+async def test_a_failed_read_is_a_reason_not_a_missing_state(response, expected):
+    def handler(request):
+        if isinstance(response, Exception):
+            raise response
+        return response
+
+    read = await read_state_item(make_client(handler), settings(), CE_ID, "s1")
+    assert read.value is None and read.reason == expected

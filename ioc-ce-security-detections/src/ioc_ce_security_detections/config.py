@@ -82,6 +82,19 @@ class Settings(BaseSettings):
     evaluate_decision: Literal["allow", "deny"] = "allow"
     enable_notifications: bool = True
     notification_path: str = "/notification"
+    # Memory the cached session states may use, as the size of their stored (JSON) form.
+    state_cache_max_mib: float = Field(default=256, gt=0)
+    # Rogue-participant detector. The model is required; credentials come from OPENAI_API_KEY
+    # and OPENAI_BASE_URL in the environment, never from IOCCE_* settings.
+    detector_model: str = Field(min_length=1)
+    detector_threshold: float = Field(default=0.5, ge=0, le=1)
+    detector_decision_score: Literal["posterior", "margin"] = "posterior"
+    detector_detect_from_round: int = Field(default=1, ge=1)
+    detector_judge: bool = True
+    detector_timeout_seconds: float = Field(default=600, gt=0)
+    detector_max_attempts: int = Field(default=8, ge=1)
+    # Longest wait for a detector run in flight when the service stops.
+    detector_shutdown_seconds: float = Field(default=10, ge=0)
     # Cognition store id for testing and standalone runs; used only when cfn_url is not set.
     default_ce_id: UUID = UUID("bbb8abd7-982b-4d07-908d-bc0204930d30")
 

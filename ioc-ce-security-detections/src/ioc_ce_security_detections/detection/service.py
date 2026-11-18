@@ -1,0 +1,185 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
+"""One detection pass for a session: events -> record -> detector -> cognition store.
+
+The detector call is synchronous and reaches an LLM, so it runs in a worker thread. A failure
+only affects its own session: reasons are rule codes, status codes or class names, and message,
+question and explanation text is never logged or put in metrics.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import threading
+from collections.abc import Callable, Sequence
+from typing import Any, Literal, Protocol, TypeVar
+from uuid import UUID
+
+from belief_rogue_detector.contracts.input_trace import DetectionInput
+from oxp_client import Client
+
+from ioc_ce_security_detections.config import Settings
+from ioc_ce_security_detections.detection.cache import StateCache, state_size
+from ioc_ce_security_detections.detection.mapping import MappingError, build_input
+from ioc_ce_security_detections.metrics import Metrics
+from ioc_ce_security_detections.store import (
+    INPUT_KEY,
+    STATE_KEY,
+    STORE_KEY,
+    build_item,
+    read_state_item,
+    trace_id_from,
+    write_item,
+)
+
+logger = logging.getLogger(__name__)
+
+T = TypeVar("T")
+
+# ok: ran and every write succeeded; skipped: nothing to do (not a failure);
+# failed: a failure at some stage, so the session is tried again in a later round.
+Outcome = Literal["ok", "skipped", "failed"]
+
+
+class Detect(Protocol):
+    """The part of ``belief_rogue_detector.Detector`` the CE uses."""
+
+    def detect(self, request: DetectionInput, state: Any = None) -> Any: ...
+
+
+class DetectionService:
+    def __init__(
+        self,
+        detector: Detect,
+        settings: Settings,
+        metrics: Metrics,
+        cache: StateCache,
+        ce_id: Callable[[], str | None],
+    ) -> None:
+        self._detector = detector
+        self._settings = settings
+        self._metrics = metrics
+        self._cache = cache
+        # Read at each run, so an id obtained later takes effect at once.
+        self._ce_id = ce_id
+        self._warned_no_ce_id = False
+        self._running: asyncio.Future[Any] | None = None
+
+    async def run(
+        self,
+        client: Client,
+        session_id: str,
+        events: Sequence[dict[str, Any]],
+        *,
+        ended: bool,
+    ) -> Outcome:
+        """Run the detector over every completed round of ``events`` (all of the session's)."""
+        ce_id = self._ce_id()
+        if ce_id is None:
+            if not self._warned_no_ce_id:
+                self._warned_no_ce_id = True
+                logger.warning("no CFN-issued CE id; detection is not run")
+            return "skipped"
+        try:
+            UUID(ce_id)
+        except ValueError:
+            logger.warning("Detection skipped: session=%r reason=CE id is not a UUID", session_id)
+            self._metrics.record_store(False, key=STORE_KEY)
+            return "skipped"
+        try:
+            record = build_input(session_id, events, session_ended=ended)
+        except MappingError as exc:
+            return self._failed(session_id, "mapping", exc.rule)
+        if record is None:
+            return "skipped"
+        trace_id = trace_id_from(events)
+
+        state = self._cache.get(session_id)
+        if state is None:
+            read = await read_state_item(client, self._settings, ce_id, session_id)
+            if read.reason is not None:
+                return self._failed(session_id, "state_read", read.reason)
+            state = read.value  # None: no state stored, the session starts here
+
+        failed = not await self._write(
+            client, ce_id, session_id, INPUT_KEY, record.model_dump(mode="json"), trace_id
+        )
+        try:
+            response = await self._in_thread(self._detector.detect, record, state)
+        except Exception as exc:
+            self._metrics.record_detector_run("failure")
+            # Class name only: the message of a refusal can quote the input.
+            return self._failed(session_id, "detect", type(exc).__name__)
+        self._metrics.record_detector_run("success")
+
+        new_state = response.state
+        self._cache.put(session_id, new_state, state_size(new_state))
+        failed |= not await self._write(
+            client, ce_id, session_id, STATE_KEY, new_state.model_dump(mode="json"), trace_id
+        )
+        failed |= not await self._write(
+            client, ce_id, session_id, STORE_KEY, response.result.model_dump(mode="json"), trace_id
+        )
+        return "failed" if failed else "ok"
+
+    async def drain(self, seconds: float) -> None:
+        """Wait up to ``seconds`` for a detector call in flight; never raises."""
+        future = self._running
+        if future is not None and not future.done():
+            await asyncio.wait([future], timeout=seconds)
+
+    async def _in_thread(self, fn: Callable[..., T], *args: Any) -> T:
+        """Run ``fn`` in a daemon thread. Unlike ``asyncio.to_thread`` an abandoned call (the
+        service is stopping) does not hold the process open: a thread cannot be cancelled."""
+        loop = asyncio.get_running_loop()
+        future: asyncio.Future[T] = loop.create_future()
+
+        def settle(result: T | None, error: BaseException | None) -> None:
+            if future.done():
+                return
+            if error is not None:
+                future.set_exception(error)
+            else:
+                future.set_result(result)  # type: ignore[arg-type]
+
+        def work() -> None:
+            try:
+                result, error = fn(*args), None
+            except BaseException as exc:
+                result, error = None, exc
+            try:
+                loop.call_soon_threadsafe(settle, result, error)
+            except RuntimeError:  # the loop is closed: nobody is waiting any more
+                pass
+
+        self._running = future
+        threading.Thread(target=work, daemon=True, name="detector").start()
+        try:
+            return await future
+        finally:
+            self._running = None
+
+    async def _write(
+        self,
+        client: Client,
+        ce_id: str,
+        session_id: str,
+        key: str,
+        value: Any,
+        trace_id: str | None,
+    ) -> bool:
+        reason = await write_item(
+            client, self._settings, build_item(ce_id, session_id, key, value, trace_id)
+        )
+        self._metrics.record_store(reason is None, key=key)
+        if reason is None:
+            return True
+        self._failed(session_id, f"store_{key}", reason)
+        return False
+
+    def _failed(self, session_id: str, stage: str, reason: str) -> Outcome:
+        self._metrics.record_detection_failure(stage)
+        # %r escapes control characters in client-supplied ids.
+        logger.warning("Detection failed: session=%r stage=%s reason=%s", session_id, stage, reason)
+        return "failed"

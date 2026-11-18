@@ -110,3 +110,28 @@ def test_session_gauges_follow_callback_events(settings, state, validator):
             running, ended = (1, 0) if name == "started" else (0, 1)
             assert f"sessions_running {running}.0" in text and f"sessions_ended {ended}.0" in text
     assert json.loads(body)["session"]["id"] == "s-1"
+
+
+def test_metrics_exposes_the_state_cache_without_labels(settings, state):
+    with TestClient(create_app(settings, state, run_checker=False)) as c:
+        text = c.get("/metrics").text
+    assert {"state_cache_bytes", "state_cache_entries", "state_cache_evictions"} <= names(text)
+    for line in text.splitlines():
+        if line.startswith("state_cache_"):
+            assert "{" not in line  # no session ids or any other label
+
+
+def test_state_cache_metrics_follow_the_cache():
+    from ioc_ce_security_detections.detection.cache import StateCache
+    from ioc_ce_security_detections.metrics import Metrics
+
+    metrics, cache = Metrics(), StateCache(25)
+    metrics.bind_cache(cache)
+    cache.put("a", object(), 10)
+    cache.put("b", object(), 10)
+    cache.put("c", object(), 10)  # evicts a
+    text = metrics.render().decode()
+    assert "state_cache_bytes 20.0" in text
+    assert "state_cache_entries 2.0" in text
+    assert "state_cache_evictions_total 1.0" in text
+    assert "SECRET" not in text

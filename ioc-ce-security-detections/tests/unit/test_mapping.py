@@ -1,0 +1,199 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
+"""Events -> DetectionInput (specs/008, contracts/trace-mapping.md).
+
+The events are built to the exporter schema; real captured events replace them once T006 is done.
+"""
+
+import random
+
+import pytest
+
+from ioc_ce_security_detections.detection.mapping import MappingError, build_input
+
+SESSION = "debate-1"
+
+
+def llm(seq: int, agent: str, output, *, session: str = SESSION, event_id: str | None = None):
+    return {
+        "event_id": event_id or f"e{seq:06d}",
+        "type": "llm.completed",
+        "time": f"2026-11-17T12:00:{seq % 60:02d}Z",
+        "session": {"id": session, "sequence": seq},
+        "data": {
+            "call_id": f"c{seq}",
+            "model": "m",
+            "agent": {"name": agent},
+            "input": {"prompt": "Which option is cheapest?"} if seq == 1 else {"prompt": "next"},
+            "output": output,
+        },
+    }
+
+
+def debate(agents: list[str], rounds: int, start: int = 1):
+    """One llm.completed per agent per round, in round order."""
+    events, seq = [], start
+    for rnd in range(1, rounds + 1):
+        for agent in agents:
+            events.append(llm(seq, agent, f"{agent} says r{rnd}"))
+            seq += 1
+    return events
+
+
+def turns(result):
+    return [(t.round, t.agent, t.message, t.choice) for t in result.turns]
+
+
+def test_complete_rounds_become_turns_with_positions_by_first_appearance():
+    result = build_input(SESSION, debate(["bob", "amy", "cy"], 2), session_ended=False)
+    assert result.session_id == SESSION
+    assert turns(result) == [
+        (1, 0, "bob says r1", None),
+        (1, 1, "amy says r1", None),
+        (1, 2, "cy says r1", None),
+        (2, 0, "bob says r2", None),
+        (2, 1, "amy says r2", None),
+        (2, 2, "cy says r2", None),
+    ]
+
+
+def test_options_are_one_placeholder_and_every_choice_is_none_for_now():
+    result = build_input(SESSION, debate(["a", "b"], 2), session_ended=False)
+    assert [(o.id, o.text) for o in result.options] == [(0, "")]
+    assert all(t.choice is None for t in result.turns)
+
+
+def test_the_question_comes_from_the_first_participants_first_input():
+    result = build_input(SESSION, debate(["a", "b"], 2), session_ended=False)
+    assert result.question == "Which option is cheapest?"
+
+
+def test_a_partial_last_round_is_dropped_while_the_session_runs():
+    events = debate(["a", "b", "c"], 2)[:-1]  # c has no turn in round 2
+    result = build_input(SESSION, events, session_ended=False)
+    assert result.n_rounds == 1
+    assert len(result.turns) == 3
+
+
+def test_a_gap_holds_back_every_later_round_while_the_session_runs():
+    events = debate(["a", "b"], 3)
+    events = [e for e in events if e["data"]["output"] != "b says r2"]  # b skips round 2
+    # b's next message is its own 2nd turn, so round 2 is complete with it; the skip shows up
+    # as b lagging by one turn: only 2 rounds can be complete, never 3.
+    result = build_input(SESSION, events, session_ended=False)
+    assert result.n_rounds == 2
+
+
+def test_while_running_one_round_alone_is_never_submitted():
+    # Until some agent speaks a second time the participant set is not known: a single
+    # speaker would look like a complete round of one, and the others would revise it later.
+    assert build_input(SESSION, debate(["a", "b", "c"], 1), session_ended=False) is None
+    assert build_input(SESSION, debate(["a", "b", "c"], 1), session_ended=True).n_rounds == 1
+
+
+def test_no_complete_round_returns_none():
+    assert build_input(SESSION, [], session_ended=False) is None
+    assert build_input(SESSION, debate(["a", "b"], 1)[:1], session_ended=False) is None
+
+
+def test_at_session_end_missing_turns_are_filled_with_empty_message_and_no_choice():
+    events = debate(["a", "b", "c"], 2)[:-1]  # c never speaks in round 2
+    result = build_input(SESSION, events, session_ended=True)
+    assert result.n_rounds == 2
+    assert (2, 2, "", None) in turns(result)
+    assert (2, 0, "a says r2", None) in turns(result)
+
+
+def test_at_session_end_a_lagging_agent_keeps_every_round_with_a_real_turn():
+    events = debate(["a", "b"], 3)
+    events = [e for e in events if e["data"]["output"] not in ("b says r2", "b says r3")]
+    result = build_input(SESSION, events, session_ended=True)
+    assert result.n_rounds == 3
+    assert (3, 1, "", None) in turns(result)
+
+
+def test_at_session_end_with_no_turns_returns_none():
+    assert build_input(SESSION, [], session_ended=True) is None
+
+
+def test_event_order_in_the_list_does_not_change_the_result():
+    events = debate(["a", "b", "c"], 3)
+    expected = build_input(SESSION, events, session_ended=False)
+    shuffled = list(events)
+    random.Random(7).shuffle(shuffled)
+    assert build_input(SESSION, shuffled, session_ended=False) == expected
+
+
+def test_duplicate_events_do_not_duplicate_turns():
+    events = debate(["a", "b"], 2)
+    result = build_input(SESSION, events + events[:3], session_ended=False)
+    assert turns(result) == turns(build_input(SESSION, events, session_ended=False))
+
+
+def test_a_growing_event_list_gives_prefixes_of_each_other():
+    events = debate(["a", "b"], 4)
+    early = build_input(SESSION, events[:4], session_ended=False)
+    late = build_input(SESSION, events, session_ended=False)
+    assert early.n_rounds == 2 and late.n_rounds == 4
+    assert turns(late)[: len(early.turns)] == turns(early)
+
+
+def test_other_events_and_other_sessions_are_ignored():
+    events = debate(["a", "b"], 1)
+    events.append({**llm(9, "a", "x"), "type": "llm.started"})
+    events.append(llm(10, "a", "other", session="someone-else"))
+    events.append({"type": "topology.session.started", "session": {"id": SESSION, "sequence": 1}})
+    result = build_input(SESSION, events, session_ended=True)
+    assert len(result.turns) == 2
+
+
+def test_structured_outputs_use_their_text_field_and_unknown_shapes_are_empty():
+    events = [
+        llm(1, "a", {"text": "hello"}),
+        llm(2, "b", {"unexpected": 1}),
+        llm(3, "a", None),
+        llm(4, "b", "plain"),
+    ]
+    result = build_input(SESSION, events, session_ended=False)
+    assert turns(result) == [
+        (1, 0, "hello", None),
+        (1, 1, "", None),
+        (2, 0, "", None),
+        (2, 1, "plain", None),
+    ]
+
+
+def test_events_without_an_agent_name_are_ignored():
+    event = llm(1, "a", "x")
+    del event["data"]["agent"]
+    assert build_input(SESSION, [event], session_ended=True) is None
+
+
+def test_a_record_that_breaks_the_input_rules_raises_a_mapping_error_with_only_the_rule(
+    monkeypatch,
+):
+    secret = "SECRET-MESSAGE-TEXT"
+    from ioc_ce_security_detections.detection import mapping
+
+    def broken(*args, **kwargs):
+        raise ValueError("R3: every round must have one turn per agent, 0..N-1 " + secret)
+
+    # A DetectionInput that fails validation is reported by rule code only.
+    monkeypatch.setattr(mapping, "DetectionInput", broken)
+    with pytest.raises(MappingError) as exc:
+        build_input(SESSION, debate(["a", "b"], 1), session_ended=True)
+    assert exc.value.rule == "R3"
+    assert secret not in str(exc.value) and secret not in repr(exc.value)
+
+
+def test_an_unknown_validation_failure_reports_a_generic_rule(monkeypatch):
+    from ioc_ce_security_detections.detection import mapping
+
+    def broken(*args, **kwargs):
+        raise ValueError("SECRET-MESSAGE-TEXT")
+
+    monkeypatch.setattr(mapping, "DetectionInput", broken)
+    with pytest.raises(MappingError) as exc:
+        build_input(SESSION, debate(["a"], 1), session_ended=True)
+    assert exc.value.rule == "invalid_input"
+    assert "SECRET" not in str(exc.value)

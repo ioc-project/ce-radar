@@ -32,7 +32,11 @@ class FakeOxp:
         self.requests: list[httpx.Request] = []
         self.fail: dict[str, httpx.Response | Exception] = {}
         self.stored: list[dict] = []
+        self.store_reads = 0
         self.store_response: httpx.Response | Exception | None = None
+
+    def stored_by_key(self, key: str) -> list[dict]:
+        return [item for item in self.stored if item["key"] == key]
 
     def add(self, session_id: str, first: int, last: int) -> None:
         self.events.setdefault(session_id, []).extend(
@@ -43,6 +47,18 @@ class FakeOxp:
         return [dict(r.url.params) for r in self.requests]
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
+        if request.method == "GET" and request.url.path == "/api/v1/cognition-store/store":
+            self.store_reads += 1
+            wanted = dict(request.url.params)
+            found = [
+                {**item, "timestamp": f"2026-01-01T00:{n // 60:02d}:{n % 60:02d}Z"}
+                for n, item in enumerate(self.stored)
+                if item["key"] == wanted.get("key")
+                and item["ce_id"] == wanted.get("ce_id")
+                and (item.get("metadata") or {}).get("session_id")
+                == wanted.get("metadata.session_id")
+            ]
+            return httpx.Response(200, json=found)
         if request.method == "POST" and request.url.path == "/api/v1/cognition-store/store":
             self.stored.append(json.loads(request.content))
             if isinstance(self.store_response, Exception):

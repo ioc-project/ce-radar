@@ -13,11 +13,15 @@ from contextlib import AsyncExitStack, asynccontextmanager
 
 import httpx
 import uvicorn
+from belief_rogue_detector.contracts.configuration import DetectorConfig, LLMSettings
+from belief_rogue_detector.detector import Detector
 from fastapi import FastAPI
 from pydantic import ValidationError
 
 from ioc_ce_security_detections.checker import OxpChecker, Sleep
 from ioc_ce_security_detections.config import Settings, format_errors
+from ioc_ce_security_detections.detection.cache import StateCache
+from ioc_ce_security_detections.detection.service import Detect, DetectionService
 from ioc_ce_security_detections.events import EventValidator, SchemaLoadError
 from ioc_ce_security_detections.grpc_server import GrpcServer
 from ioc_ce_security_detections.metrics import Metrics
@@ -41,9 +45,11 @@ def create_app(
     ce_identity: CeIdentity | None = None,
     cfn_transport: httpx.AsyncBaseTransport | None = None,
     cfn_sleep: Sleep = asyncio.sleep,
+    detector: Detect | None = None,
 ) -> FastAPI:
     """Build the app. ``run_checker``, ``run_grpc``, ``transport``, ``sleep``,
-    ``cfn_transport`` and ``cfn_sleep`` exist for tests; ``run()`` turns ``run_grpc`` on.
+    ``cfn_transport``, ``cfn_sleep`` and ``detector`` exist for tests; ``run()`` turns
+    ``run_grpc`` on.
 
     The callback route is registered only when a ``validator`` is given. ``ce_identity`` is what
     CFN returned at registration (None when unregistered); a background retry may replace it.
@@ -58,6 +64,8 @@ def create_app(
         on_drop=metrics.record_drop,
     )
     metrics.bind_sessions(sessions)
+    state_cache = StateCache(settings.state_cache_max_mib * 1024 * 1024)
+    metrics.bind_cache(state_cache)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -71,7 +79,13 @@ def create_app(
                     metrics=metrics,
                     transport=transport,
                     sleep=sleep,
-                    ce_id=app.state.ce_id_provider,
+                    detection=DetectionService(
+                        detector if detector is not None else build_detector(settings),
+                        settings,
+                        metrics,
+                        state_cache,
+                        app.state.ce_id_provider,
+                    ),
                 )
                 app.state.checker = checker
                 checker.start()
@@ -117,6 +131,22 @@ def create_app(
     app.state.ce_id_provider = current_ce_id
     register_routes(app, state, metrics, settings=settings, validator=validator, sessions=sessions)
     return app
+
+
+def build_detector(settings: Settings) -> Detector:
+    """The one detector of the process. The model endpoint is reached lazily, so an
+    unreachable endpoint never fails startup; credentials come from ``OPENAI_*``."""
+    config = DetectorConfig(
+        model=settings.detector_model,
+        threshold=settings.detector_threshold,
+        decision_score=settings.detector_decision_score,
+        detect_from_round=settings.detector_detect_from_round,
+        judge=settings.detector_judge,
+    )
+    llm = LLMSettings(
+        max_attempts=settings.detector_max_attempts, timeout_s=settings.detector_timeout_seconds
+    )
+    return Detector(config, llm=llm)
 
 
 async def _cancel(task: asyncio.Task[None]) -> None:

@@ -17,6 +17,7 @@ URL="http://127.0.0.1:$PORT"
 
 export IOCCE_PORT="$PORT"
 export IOCCE_GRPC_PORT="$GRPC_PORT"
+export IOCCE_DETECTOR_MODEL="${IOCCE_DETECTOR_MODEL:-smoke-model}"
 export IOCCE_OXP_API_BASE_URL="${IOCCE_OXP_API_BASE_URL:-http://host.docker.internal:9}"
 COMPOSE=(docker compose -f "$APP/docker-compose.yml" -p iocce-smoke)
 
