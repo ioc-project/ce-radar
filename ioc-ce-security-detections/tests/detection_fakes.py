@@ -9,8 +9,12 @@ import threading
 from typing import Any
 
 import httpx
+from belief_rogue_detector.contracts.configuration import DetectorConfig
 
 from ioc_ce_security_detections.store import STORE_NAMESPACE
+
+STATE_VERSION = "belief-rogue-detector-state/v13"
+CONFIG = DetectorConfig(model="test-model")
 
 CE_ID = "bbb8abd7-982b-4d07-908d-bc0204930d30"
 SESSION = "debate-1"
@@ -29,10 +33,30 @@ class FakeModel:
         return json.dumps(self.payload)
 
 
+def state_doc(observed: int, session_id: str, config: DetectorConfig = CONFIG) -> dict[str, Any]:
+    """The state document the fake detector returns."""
+    return {
+        "schema_version": STATE_VERSION,
+        "config": config.model_dump(mode="json"),
+        "observed": observed,
+        "session_id": session_id,
+    }
+
+
+class FakeResult(FakeModel):
+    """A result with the ``decision.debate_verdict`` the CE reads."""
+
+    def __init__(self, payload: dict[str, Any], debate_verdict: str = "benign") -> None:
+        super().__init__(payload)
+        self.decision = type("Decision", (), {"debate_verdict": debate_verdict})()
+
+
 class FakeDetector:
     """Records every call. ``responses`` may be changed between calls; ``error`` is raised."""
 
-    def __init__(self) -> None:
+    def __init__(self, config: DetectorConfig = CONFIG, verdict: str = "benign") -> None:
+        self.config = config
+        self.verdict = verdict
         self.calls: list[tuple[Any, Any]] = []
         self.error: Exception | None = None
         self.thread_ids: list[int] = []
@@ -50,8 +74,10 @@ class FakeDetector:
             "Response",
             (),
             {
-                "result": FakeModel({"verdict": "ok", "round": rounds}),
-                "state": FakeModel({"observed": rounds, "session_id": request.session_id}),
+                "result": FakeResult(
+                    {"verdict": "ok", "round": rounds}, debate_verdict=self.verdict
+                ),
+                "state": FakeModel(state_doc(rounds, request.session_id, self.config)),
             },
         )()
 

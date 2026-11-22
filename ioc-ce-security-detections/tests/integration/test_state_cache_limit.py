@@ -2,10 +2,10 @@
 #  SPDX-License-Identifier: Apache-2.0
 """The state cache is bounded by memory and evicted sessions reload from the store."""
 
-from tests.detection_fakes import FakeModel, debate
+from tests.detection_fakes import FakeModel, debate, state_doc
 from tests.unit.test_collector import Rig
 
-ONE_STATE = len(FakeModel({"observed": 2, "session_id": "s1"}).model_dump_json().encode())
+ONE_STATE = len(FakeModel(state_doc(2, "s1")).model_dump_json().encode())
 
 
 async def test_three_sessions_evict_the_least_recently_used_which_reloads_from_the_store():
@@ -22,7 +22,7 @@ async def test_three_sessions_evict_the_least_recently_used_which_reloads_from_t
         await r.checker.run_round()
         assert r.oxp.store_reads - reads == 1  # exactly one reload, for s1
         s1_call = [c for c in r.detector.calls if c[0].session_id == "s1"][-1]
-        assert s1_call[1] == {"observed": 2, "session_id": "s1"}
+        assert s1_call[1] == state_doc(2, "s1")
         assert r.cache.bytes <= 2 * ONE_STATE + 5
     finally:
         await r.checker.aclose()
@@ -40,7 +40,7 @@ async def test_a_state_larger_than_the_limit_is_stored_but_never_cached_and_evic
         r.oxp.events["s1"] = debate(["a", "b"], 3, session="s1")
         await r.checker.run_round()
         assert r.oxp.store_reads - reads == 1  # read back from the store
-        assert r.detector.calls[-1][1] == {"observed": 2, "session_id": "s1"}
+        assert r.detector.calls[-1][1] == state_doc(2, "s1")
         assert r.cache.evictions == 0
     finally:
         await r.checker.aclose()

@@ -62,3 +62,23 @@ def test_the_store_key_defaults_to_output():
     metrics = Metrics()
     metrics.record_store(True)
     assert 'cognition_store_writes_total{key="output",outcome="success"} 1.0' in body(metrics)
+
+
+def test_verdict_and_discard_series_exist_at_zero_with_fixed_labels():
+    text = body(Metrics())
+    for verdict in ("benign", "suspicious", "malicious"):
+        assert f'detector_verdicts_total{{verdict="{verdict}"}} 0.0' in text
+    for reason in ("protocol", "config"):
+        assert f'detector_state_discards_total{{reason="{reason}"}} 0.0' in text
+
+
+def test_verdicts_and_discards_are_counted_and_unknown_labels_are_ignored():
+    metrics = Metrics()
+    metrics.record_detector_verdict("malicious")
+    metrics.record_detector_verdict("session-123")
+    metrics.record_state_discard("protocol")
+    metrics.record_state_discard("anything else")
+    text = body(metrics)
+    assert 'detector_verdicts_total{verdict="malicious"} 1.0' in text
+    assert 'detector_state_discards_total{reason="protocol"} 1.0' in text
+    assert "session-123" not in text and "anything else" not in text

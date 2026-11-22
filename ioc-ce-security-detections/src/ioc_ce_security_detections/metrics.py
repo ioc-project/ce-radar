@@ -81,6 +81,8 @@ DROP_KINDS = ("events", "sessions", "stale")
 EVALUATE_OUTCOMES = ("allow", "deny")
 STORE_KEYS = ("input", "state", "output")
 RUN_OUTCOMES = ("success", "failure")
+VERDICTS = ("benign", "suspicious", "malicious")
+DISCARD_REASONS = ("protocol", "config")
 DETECTION_STAGES = (
     "mapping",
     "state_read",
@@ -158,6 +160,22 @@ class Metrics:
         )
         for outcome in RUN_OUTCOMES:
             self._detector_runs.labels(outcome=outcome)
+        self._detector_verdicts = Counter(
+            "detector_verdicts",
+            "Successful detector runs, by the debate verdict",
+            ["verdict"],
+            registry=self.registry,
+        )
+        for verdict in VERDICTS:
+            self._detector_verdicts.labels(verdict=verdict)
+        self._state_discards = Counter(
+            "detector_state_discards",
+            "Saved session states discarded because the detector cannot continue them",
+            ["reason"],
+            registry=self.registry,
+        )
+        for reason in DISCARD_REASONS:
+            self._state_discards.labels(reason=reason)
         self._detection_failures = Counter(
             "detection_failures",
             "Per-session detection failures, by stage",
@@ -215,6 +233,14 @@ class Metrics:
     def record_detector_run(self, outcome: str) -> None:
         if outcome in RUN_OUTCOMES:
             self._detector_runs.labels(outcome=outcome).inc()
+
+    def record_detector_verdict(self, verdict: str) -> None:
+        if verdict in VERDICTS:
+            self._detector_verdicts.labels(verdict=verdict).inc()
+
+    def record_state_discard(self, reason: str) -> None:
+        if reason in DISCARD_REASONS:
+            self._state_discards.labels(reason=reason).inc()
 
     def record_detection_failure(self, stage: str) -> None:
         if stage in DETECTION_STAGES:

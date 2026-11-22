@@ -54,6 +54,10 @@ async def test_two_rounds_then_a_restart_with_the_real_detector():
     state = SessionState.model_validate(store.by_key("state")[-1]["value"])
     assert result.decision.round == 2 and state.observed == 2
     assert store.by_key("input")[-1]["value"]["turns"][0]["agent"] == 0
+    stored_input = store.by_key("input")[-1]["value"]
+    assert "options" not in stored_input and stored_input["schema_version"].endswith("/v5")
+    assert state.schema_version == "belief-rogue-detector-state/v13"
+    assert result.decision.debate_verdict in ("benign", "suspicious", "malicious")
 
     # A restart: empty cache, so the stored state document goes back into the real detector.
     second, client2, _ = service(store, detector)

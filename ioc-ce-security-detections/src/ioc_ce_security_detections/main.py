@@ -7,13 +7,15 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import os
 import sys
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Mapping
 from contextlib import AsyncExitStack, asynccontextmanager
 
+import belief_rogue_detector
 import httpx
 import uvicorn
-from belief_rogue_detector.contracts.configuration import DetectorConfig, LLMSettings
+from belief_rogue_detector.contracts.configuration import LLMSettings
 from belief_rogue_detector.detector import Detector
 from fastapi import FastAPI
 from pydantic import ValidationError
@@ -133,28 +135,76 @@ def create_app(
     return app
 
 
+RETIRED_DETECTOR_SETTINGS = (
+    "IOCCE_DETECTOR_THRESHOLD",
+    "IOCCE_DETECTOR_DECISION_SCORE",
+    "IOCCE_DETECTOR_DETECT_FROM_ROUND",
+)
+
+
+class DetectorPackageError(RuntimeError):
+    """The installed detector package does not provide what the CE needs."""
+
+
+def warn_retired_settings(environ: Mapping[str, str]) -> None:
+    """Log the names (never the values) of retired detector settings that are still set."""
+    found = [name for name in RETIRED_DETECTOR_SETTINGS if name in environ]
+    if found:
+        logger.warning(
+            "Retired detector settings are ignored (the verdict rules replace them): %s",
+            ", ".join(found),
+        )
+
+
 def build_detector(settings: Settings) -> Detector:
     """The one detector of the process. The model endpoint is reached lazily, so an
-    unreachable endpoint never fails startup; credentials come from ``OPENAI_*``."""
-    config = DetectorConfig(
-        model=settings.detector_model,
-        threshold=settings.detector_threshold,
-        decision_score=settings.detector_decision_score,
-        detect_from_round=settings.detector_detect_from_round,
-        judge=settings.detector_judge,
-    )
+    unreachable endpoint never fails startup; credentials come from ``OPENAI_*``.
+
+    Raises ``DetectorPackageError`` naming the installed package version when the package
+    lacks the verdict rules this CE configures (an image built before a submodule update)."""
+    try:
+        from belief_rogue_detector.contracts.configuration import (
+            DetectorConfig,
+            MaliciousRule,
+            SuspiciousRule,
+        )
+
+        config = DetectorConfig(
+            model=settings.detector_model,
+            suspicious=SuspiciousRule(
+                lead=settings.detector_suspicious_lead,
+                hold_rounds=settings.detector_suspicious_hold_rounds,
+            ),
+            malicious=MaliciousRule(
+                lead=settings.detector_malicious_lead,
+                hold_rounds=settings.detector_malicious_hold_rounds,
+            ),
+            judge=settings.detector_judge,
+            claims=settings.detector_claims,
+            forecast_samples=settings.detector_forecast_samples,
+        )
+    except (ImportError, ValueError) as exc:
+        version = getattr(belief_rogue_detector, "__version__", "unknown")
+        raise DetectorPackageError(
+            f"belief-rogue-detector {version} does not accept the detector settings "
+            f"({type(exc).__name__}); rebuild the image after a submodule update"
+        ) from None
     llm = LLMSettings(
         max_attempts=settings.detector_max_attempts, timeout_s=settings.detector_timeout_seconds
     )
     # Never the endpoint or the key: those come from OPENAI_* and stay out of the log.
     logger.debug(
-        "Detector configured: model=%s threshold=%g decision_score=%s detect_from_round=%d "
-        "judge=%s timeout=%gs max_attempts=%d state_cache_mib=%g",
+        "Detector configured: model=%s suspicious=(lead=%g, hold=%d) malicious=(lead=%g, "
+        "hold=%d) judge=%s claims=%s forecast_samples=%d timeout=%gs max_attempts=%d "
+        "state_cache_mib=%g",
         settings.detector_model,
-        settings.detector_threshold,
-        settings.detector_decision_score,
-        settings.detector_detect_from_round,
+        settings.detector_suspicious_lead,
+        settings.detector_suspicious_hold_rounds,
+        settings.detector_malicious_lead,
+        settings.detector_malicious_hold_rounds,
         settings.detector_judge,
+        settings.detector_claims,
+        settings.detector_forecast_samples,
         settings.detector_timeout_seconds,
         settings.detector_max_attempts,
         settings.state_cache_max_mib,
@@ -237,6 +287,13 @@ def run() -> None:
         print(f"  {exc}", file=sys.stderr)
         raise SystemExit(2) from None
     log_startup(settings)
+    warn_retired_settings(os.environ)
+    try:
+        detector = build_detector(settings)
+    except DetectorPackageError as exc:
+        print("Invalid configuration:", file=sys.stderr)
+        print(f"  {exc}", file=sys.stderr)
+        raise SystemExit(2) from None
     identity: CeIdentity | None = None
     if settings.cfn_url is None:
         logger.info("IOCCE_CFN_URL is not set: running unregistered")
@@ -245,7 +302,9 @@ def run() -> None:
         # to retry its health probe until the server below is listening.
         identity = asyncio.run(register_ce(settings))
     uvicorn.run(
-        create_app(settings, validator=validator, ce_identity=identity, run_grpc=True),
+        create_app(
+            settings, validator=validator, ce_identity=identity, run_grpc=True, detector=detector
+        ),
         host=settings.host,
         port=settings.port,
         log_level=settings.log_level,

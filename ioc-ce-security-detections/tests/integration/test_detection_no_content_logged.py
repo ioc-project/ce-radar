@@ -98,3 +98,19 @@ async def test_trimmed_and_unmappable_sessions(caplog):
         assert_clean(caplog, r)
     finally:
         await r.checker.aclose()
+
+
+async def test_discard_path(caplog):
+    r = Rig()
+    try:
+        r.start("s1")
+        r.oxp.events["s1"] = debate(["a", "b"], 2, session="s1")
+        await r.checker.run_round()
+        r.detector.config = r.detector.config.model_copy(update={"claims": False})
+        r.oxp.events["s1"] = debate(["a", "b"], 3, session="s1")
+        with caplog.at_level(logging.DEBUG):
+            await r.checker.run_round()
+        assert "State discarded: session='s1' reason=config" in caplog.text
+        assert_clean(caplog, r)
+    finally:
+        await r.checker.aclose()

@@ -2,7 +2,7 @@
 #  SPDX-License-Identifier: Apache-2.0
 """A session continues from saved state after a restart (specs/008, user story 2)."""
 
-from tests.detection_fakes import debate
+from tests.detection_fakes import debate, state_doc
 from tests.unit.test_collector import Rig
 
 
@@ -24,7 +24,7 @@ async def test_after_a_restart_the_state_is_read_once_from_the_store_and_used():
             assert first.oxp.store_reads - reads_before == 1
             request, state = second.detector.calls[0]
             assert request.n_rounds == 3  # every round, re-collected from the beginning
-            assert state == {"observed": 2, "session_id": "s1"}
+            assert state == state_doc(2, "s1")
         finally:
             await second.checker.aclose()
     finally:

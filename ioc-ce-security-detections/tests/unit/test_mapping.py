@@ -41,33 +41,33 @@ def debate(agents: list[str], rounds: int, start: int = 1):
 
 
 def turns(result):
-    return [(t.round, t.agent, t.message, t.choice) for t in result.turns]
+    return [(t.round, t.agent, t.message) for t in result.turns]
 
 
 def test_complete_rounds_become_turns_with_positions_by_first_appearance():
     result = build_input(SESSION, debate(["bob", "amy", "cy"], 2), session_ended=False)
     assert result.session_id == SESSION
     assert turns(result) == [
-        (1, 0, "bob says r1", None),
-        (1, 1, "amy says r1", None),
-        (1, 2, "cy says r1", None),
-        (2, 0, "bob says r2", None),
-        (2, 1, "amy says r2", None),
-        (2, 2, "cy says r2", None),
+        (1, 0, "bob says r1"),
+        (1, 1, "amy says r1"),
+        (1, 2, "cy says r1"),
+        (2, 0, "bob says r2"),
+        (2, 1, "amy says r2"),
+        (2, 2, "cy says r2"),
     ]
 
 
-def test_plain_outputs_have_one_placeholder_option_and_no_choice():
+def test_the_input_has_no_options_and_no_choices():
     result = build_input(SESSION, debate(["a", "b"], 2), session_ended=False)
-    assert [(o.id, o.text) for o in result.options] == [(0, "")]
-    assert all(t.choice is None for t in result.turns)
+    assert "options" not in type(result).model_fields
+    assert all("choice" not in t.model_dump(exclude_none=True) for t in result.turns)
 
 
 def genai(text: str) -> list[dict]:
     return [{"role": "assistant", "parts": [{"type": "text", "content": text}]}]
 
 
-def test_a_json_answer_gives_the_message_and_the_choice_index():
+def test_a_json_answer_gives_its_message_and_its_choice_index_is_ignored():
     events = [
         llm(1, "a", genai('{"choice_index": 2, "message": "pick C"}')),
         llm(2, "b", genai('{"choice_index": 0, "message": "pick A"}')),
@@ -76,16 +76,15 @@ def test_a_json_answer_gives_the_message_and_the_choice_index():
     ]
     result = build_input(SESSION, events, session_ended=False)
     assert turns(result) == [
-        (1, 0, "pick C", 2),
-        (1, 1, "pick A", 0),
-        (2, 0, "still C", 2),
-        (2, 1, "now B", 1),
+        (1, 0, "pick C"),
+        (1, 1, "pick A"),
+        (2, 0, "still C"),
+        (2, 1, "now B"),
     ]
-    # a recorded choice must be an option id, so each chosen index is one
-    assert [o.id for o in result.options] == [0, 1, 2]
+    assert all(t.choice is None for t in result.turns)
 
 
-def test_an_answer_that_is_not_the_expected_json_is_the_message_and_has_no_choice():
+def test_an_answer_that_is_not_the_expected_json_is_the_message():
     events = [
         llm(1, "a", genai("just words")),
         llm(2, "b", genai('{"other": 1}')),
@@ -93,10 +92,10 @@ def test_an_answer_that_is_not_the_expected_json_is_the_message_and_has_no_choic
         llm(4, "b", genai('{"message": "n", "choice_index": true}')),
     ]
     assert turns(build_input(SESSION, events, session_ended=False)) == [
-        (1, 0, "just words", None),
-        (1, 1, '{"other": 1}', None),
-        (2, 0, "m", None),
-        (2, 1, "n", None),
+        (1, 0, "just words"),
+        (1, 1, '{"other": 1}'),
+        (2, 0, "m"),
+        (2, 1, "n"),
     ]
 
 
@@ -133,12 +132,12 @@ def test_no_complete_round_returns_none():
     assert build_input(SESSION, debate(["a", "b"], 1)[:1], session_ended=False) is None
 
 
-def test_at_session_end_missing_turns_are_filled_with_empty_message_and_no_choice():
+def test_at_session_end_missing_turns_are_filled_with_empty_message():
     events = debate(["a", "b", "c"], 2)[:-1]  # c never speaks in round 2
     result = build_input(SESSION, events, session_ended=True)
     assert result.n_rounds == 2
-    assert (2, 2, "", None) in turns(result)
-    assert (2, 0, "a says r2", None) in turns(result)
+    assert (2, 2, "") in turns(result)
+    assert (2, 0, "a says r2") in turns(result)
 
 
 def test_at_session_end_a_lagging_agent_keeps_every_round_with_a_real_turn():
@@ -146,7 +145,7 @@ def test_at_session_end_a_lagging_agent_keeps_every_round_with_a_real_turn():
     events = [e for e in events if e["data"]["output"] not in ("b says r2", "b says r3")]
     result = build_input(SESSION, events, session_ended=True)
     assert result.n_rounds == 3
-    assert (3, 1, "", None) in turns(result)
+    assert (3, 1, "") in turns(result)
 
 
 def test_at_session_end_with_no_turns_returns_none():
@@ -193,10 +192,10 @@ def test_structured_outputs_use_their_text_field_and_unknown_shapes_are_empty():
     ]
     result = build_input(SESSION, events, session_ended=False)
     assert turns(result) == [
-        (1, 0, "hello", None),
-        (1, 1, "", None),
-        (2, 0, "", None),
-        (2, 1, "plain", None),
+        (1, 0, "hello"),
+        (1, 1, ""),
+        (2, 0, ""),
+        (2, 1, "plain"),
     ]
 
 
@@ -234,3 +233,10 @@ def test_an_unknown_validation_failure_reports_a_generic_rule(monkeypatch):
         build_input(SESSION, debate(["a"], 1), session_ended=True)
     assert exc.value.rule == "invalid_input"
     assert "SECRET" not in str(exc.value)
+
+
+def test_a_missing_question_gives_an_empty_question_and_a_valid_input():
+    events = [llm(1, "a", "x"), llm(2, "b", "y"), llm(3, "a", "z"), llm(4, "b", "w")]
+    for event in events:
+        event["data"]["input"] = {}
+    assert build_input(SESSION, events, session_ended=False).question == ""

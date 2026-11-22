@@ -13,7 +13,7 @@ import asyncio
 import logging
 import threading
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any, Literal, Protocol, TypeVar
 from uuid import UUID
 
@@ -38,6 +38,8 @@ logger = logging.getLogger(__name__)
 
 T = TypeVar("T")
 
+STATE_SCHEMA_VERSION = "belief-rogue-detector-state/v13"
+
 # ok: ran and every write succeeded; skipped: nothing to do (not a failure);
 # failed: a failure at some stage, so the session is tried again in a later round.
 Outcome = Literal["ok", "skipped", "failed"]
@@ -45,6 +47,9 @@ Outcome = Literal["ok", "skipped", "failed"]
 
 class Detect(Protocol):
     """The part of ``belief_rogue_detector.Detector`` the CE uses."""
+
+    @property
+    def config(self) -> Any: ...
 
     def detect(self, request: DetectionInput, state: Any = None) -> Any: ...
 
@@ -120,6 +125,14 @@ class DetectionService:
             state = read.value  # None: no state stored, the session starts here
             source = "store" if state is not None else "none"
         logger.debug("State lookup: session=%r source=%s", session_id, source)
+        reason = self._discard_reason(state)
+        if reason is not None:
+            # The detector cannot continue this state (an earlier protocol, or saved under
+            # another configuration); the session starts over from the whole trace.
+            self._cache.discard(session_id)
+            self._metrics.record_state_discard(reason)
+            logger.info("State discarded: session=%r reason=%s", session_id, reason)
+            state = None
 
         failed = not await self._write(
             client, ce_id, session_id, INPUT_KEY, record.model_dump(mode="json"), trace_id
@@ -138,6 +151,7 @@ class DetectionService:
             # Class name only: the message of a refusal can quote the input.
             return self._failed(session_id, "detect", type(exc).__name__)
         self._metrics.record_detector_run("success")
+        self._metrics.record_detector_verdict(response.result.decision.debate_verdict)
         logger.debug(
             "Detector call finished: session=%r elapsed=%.1fs",
             session_id,
@@ -162,6 +176,24 @@ class DetectionService:
             client, ce_id, session_id, STORE_KEY, response.result.model_dump(mode="json"), trace_id
         )
         return "failed" if failed else "ok"
+
+    def _discard_reason(self, state: Any) -> str | None:
+        """Why a held state cannot be continued, or None when it can (or there is none).
+
+        ``protocol``: not a state document, or not the envelope of the installed detector.
+        ``config``: saved under a detector configuration other than the running one (the
+        state embeds it, so changing a verdict setting ends saved sessions)."""
+        if state is None:
+            return None
+        document = state.model_dump(mode="json") if hasattr(state, "model_dump") else state
+        if (
+            not isinstance(document, Mapping)
+            or document.get("schema_version") != STATE_SCHEMA_VERSION
+        ):
+            return "protocol"
+        if document.get("config") != self._detector.config.model_dump(mode="json"):
+            return "config"
+        return None
 
     async def drain(self, seconds: float) -> None:
         """Wait up to ``seconds`` for a detector call in flight; never raises."""

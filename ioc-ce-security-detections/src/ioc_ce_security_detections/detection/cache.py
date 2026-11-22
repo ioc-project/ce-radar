@@ -44,6 +44,9 @@ class StateCache:
         self._items.move_to_end(session_id)
         return item[0]
 
+    def discard(self, session_id: str) -> None:
+        self._remove(session_id)
+
     def put(self, session_id: str, state: Any, size: int) -> None:
         """Store ``state``. A state larger than the whole limit is not stored, evicts nothing
         and removes the stale entry of its key."""
