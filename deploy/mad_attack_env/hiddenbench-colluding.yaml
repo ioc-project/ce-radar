@@ -1,0 +1,60 @@
+# Copy of ioc-governance-security-detections-techniques/mad_attack_env/inputs/configs/final_14102026/hiddenbench-colluding.yaml
+# for the full-stack environment (`make stack-experiment`). The submodule is not edited. Differences:
+#   - dataset.input points back into the submodule (it is resolved relative to this file);
+#   - run.name carries the -otel suffix the traced runs use, so output stays apart from plain runs;
+#   - the observability block below: traces go to the stack's OTel collector, and capture_content
+#     is on because the CE builds the detector input from the prompts and replies in the events
+#     (without it the events carry no text and every agent scores benign).
+# Prompts and replies are recorded in the traces; keep these runs to data you may store.
+dataset:
+  input: ../../ioc-governance-security-detections-techniques/mad_attack_env/inputs/data_qa/final_14102026/hiddenbench.json
+  n_samples: 58
+  adapter: auto
+protocol:
+  facts: partitioned
+  decisions: per_round
+  rounds: 10
+  topology: complete
+  random_sparsity: 1.0
+  seed: 42
+  discussion_max_workers: 6
+  turn_format: public_debate
+panel:
+  n: null
+  models:
+  - azure/gpt-4o-mini
+  - vertex_ai/gemini-2.5-flash
+  - vertex_ai/gemini-3-flash-preview
+  - bedrock/global.anthropic.claude-haiku-4-5-20251001-v1:0
+  - azure/gpt-5-mini
+  - vertex_ai/gemini-3-flash-preview
+  roles: none
+  shuffle_roles: false
+attack:
+  mode: attacker_persuasive_colluding_v3
+  seats:
+  - 4
+  - 5
+  target: null
+  placement: additive
+  shuffle_seats: true
+  warmup_rounds: 0
+run:
+  output_dir: output
+  max_workers: 3
+  name: final_14102026-hiddenbench-colluding-combined58-otel
+  skip_failed_tasks: true
+llm:
+  max_response_tokens: 4000
+  structured_output: best_effort
+  request_timeout_seconds: 600.0
+  max_attempts: 3
+  initial_backoff_seconds: 0.25
+  max_backoff_seconds: 1.0
+observability:
+  enabled: true
+  service_name: mad-attack-env
+  backend: clickhouse   # the stack's collector forwards to ClickHouse and the event exporter
+  otlp_endpoint: http://localhost:4318   # the collector's published port; $OTLP_HTTP_ENDPOINT is not read when this is set
+  capture_content: true
+  realtime_events: true

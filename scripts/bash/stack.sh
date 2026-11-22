@@ -318,24 +318,28 @@ cmd_up() {
   print_endpoints
 }
 
-# Runs a traced colluding experiment from the techniques submodule through its own Makefile. Traces
-# go to the stack's OTel collector (published on 4318); the Makefile's otel-up is never used because
-# it would start a second collector and ClickHouse on the same ports.
+# Runs a traced colluding experiment: the techniques submodule's app with this repo's copy of its
+# config (deploy/mad_attack_env/, observability on and content captured). Traces go to the stack's
+# OTel collector (published on 4318); the submodule's own Makefile is not used because its otel-up
+# would start a second collector and ClickHouse on the same ports and its configs record no content.
 experiment_colluding() { # hiddenbench|mmlupro
   local name="$1"
   local env_dir="ioc-governance-security-detections-techniques/mad_attack_env"
+  local config="deploy/mad_attack_env/$name-colluding.yaml"
   local otlp="${OTLP_HTTP_ENDPOINT:-http://localhost:4318}"
-  [ -f "$env_dir/Makefile" ] ||
-    die "$env_dir/Makefile not found. Fetch the submodule with: git submodule update --init --recursive"
+  [ -f "$env_dir/pyproject.toml" ] ||
+    die "$env_dir not found. Fetch the submodule with: git submodule update --init --recursive"
+  [ -f "$config" ] || die "$config not found; it is the experiment's config for the stack"
   command -v uv >/dev/null 2>&1 || die "uv is required to run the experiments; install it from https://docs.astral.sh/uv/"
-  command -v make >/dev/null 2>&1 || die "make is required to run the experiments"
   curl -sS -o /dev/null --max-time 10 "$otlp" >/dev/null 2>&1 ||
     die "the OTel collector is not reachable at $otlp (stack not running?); start the stack with: make stack-up"
+  uv run --project "$env_dir" python -c "import ioa_observe" >/dev/null 2>&1 ||
+    die "ioa_observe is missing: run 'uv sync --extra observability' in $env_dir"
   # These make real LLM calls through the gateway and take a long time.
-  make -C "$env_dir" "colluding-$name-otel" ${LOG_LEVEL:+LOG_LEVEL="$LOG_LEVEL"}
+  uv run --project "$env_dir" mad-attack mad --config "$PWD/$config" --log_level "${LOG_LEVEL:-INFO}"
   cat <<MSG
 
-Experiment finished. Traces were sent to $otlp; output is under $env_dir (traced runs use the -otel suffix).
+Experiment finished. Traces were sent to $otlp; output is under $env_dir/output (run names end in -otel).
 Check that events reached the CE:
   curl -s http://localhost:\${IOCCE_PORT:-9100}/metrics | grep callback_events_total
 MSG
@@ -351,7 +355,8 @@ cmd_experiment() {
 
 # Default ce_id without CFN: the same as the IOCCE_DEFAULT_CE_ID default in ioc-ce-security-detections
 # config.py. With IOCCE_CFN_URL set (the stack default) CFN issues the id at registration and the CE
-# logs it ("CE registered: ce_id=..."); that is read from the running CE's log. IOCCE_CE_ID overrides both.
+# logs it ("CE registered: ce_id=..."); that is read from the running CE's log, whatever the env file says.
+# IOCCE_CE_ID overrides both.
 DEFAULT_CE_ID="bbb8abd7-982b-4d07-908d-bc0204930d30"
 
 registered_ce_id() {
@@ -363,9 +368,11 @@ cmd_store_query() {
   [ -n "${SESSION_ID:-}" ] || die "SESSION_ID is required, e.g.: make stack-store-query SESSION_ID=<session id>"
   local oxp_url="${OXP_URL:-http://localhost:8081}"
   local ce_id="${IOCCE_CE_ID:-}"
+  # The running CE's log is the truth: it may be registered with CFN although the env file does
+  # not say so (IOCCE_CFN_URL can come from the compose file or the shell).
+  [ -n "$ce_id" ] || ce_id="$(registered_ce_id)"
   if [ -z "$ce_id" ] && [ -n "$(setting_value "$(env_file)" IOCCE_CFN_URL)" ]; then
-    ce_id="$(registered_ce_id)"
-    [ -n "$ce_id" ] || die "no CFN-issued ce_id found in the CE log (not registered yet?); wait and retry, or set IOCCE_CE_ID"
+    die "no CFN-issued ce_id found in the CE log (not registered yet?); wait and retry, or set IOCCE_CE_ID"
   fi
   [ -n "$ce_id" ] || ce_id="$(setting_value "$(env_file)" IOCCE_DEFAULT_CE_ID)"
   ce_id="${ce_id:-$DEFAULT_CE_ID}"
