@@ -7,9 +7,10 @@ from __future__ import annotations
 from collections.abc import Iterator
 
 from prometheus_client import CollectorRegistry, Counter, Histogram, generate_latest
-from prometheus_client.core import GaugeMetricFamily, Metric
+from prometheus_client.core import CounterMetricFamily, GaugeMetricFamily, Metric
 from prometheus_client.registry import Collector
 
+from ioc_ce_security_detections.detection.cache import StateCache
 from ioc_ce_security_detections.sessions import SessionStore
 from ioc_ce_security_detections.state import CheckResult
 
@@ -55,9 +56,39 @@ class _SessionCollector(Collector):
         yield ended
 
 
+class _CacheCollector(Collector):
+    """State cache size, read from the cache at scrape time. No per-session labels."""
+
+    def __init__(self) -> None:
+        self.cache: StateCache | None = None
+
+    def collect(self) -> Iterator[Metric]:
+        size = GaugeMetricFamily("state_cache_bytes", "Memory used by the cached session states")
+        entries = GaugeMetricFamily("state_cache_entries", "Session states held in memory")
+        evictions = CounterMetricFamily(
+            "state_cache_evictions", "Session states evicted to stay within the memory limit"
+        )
+        size.add_metric([], self.cache.bytes if self.cache else 0)
+        entries.add_metric([], self.cache.entries if self.cache else 0)
+        evictions.add_metric([], self.cache.evictions if self.cache else 0)
+        yield size
+        yield entries
+        yield evictions
+
+
 ROUND_OUTCOMES = ("ok", "partial", "failed", "idle")
 DROP_KINDS = ("events", "sessions", "stale")
 EVALUATE_OUTCOMES = ("allow", "deny")
+STORE_KEYS = ("input", "state", "output")
+RUN_OUTCOMES = ("success", "failure")
+DETECTION_STAGES = (
+    "mapping",
+    "state_read",
+    "detect",
+    "store_input",
+    "store_state",
+    "store_output",
+)
 
 REJECTION_REASONS = (
     "unsupported_media_type",
@@ -112,12 +143,29 @@ class Metrics:
         )
         self._stored = Counter(
             "cognition_store_writes",
-            "Cognition store writes, by outcome",
+            "Cognition store writes, by item key and outcome",
+            ["key", "outcome"],
+            registry=self.registry,
+        )
+        for key in STORE_KEYS:
+            for outcome in ("success", "failure"):
+                self._stored.labels(key=key, outcome=outcome)
+        self._detector_runs = Counter(
+            "detector_runs",
+            "Detector runs, by outcome",
             ["outcome"],
             registry=self.registry,
         )
-        for outcome in ("success", "failure"):
-            self._stored.labels(outcome=outcome)
+        for outcome in RUN_OUTCOMES:
+            self._detector_runs.labels(outcome=outcome)
+        self._detection_failures = Counter(
+            "detection_failures",
+            "Per-session detection failures, by stage",
+            ["stage"],
+            registry=self.registry,
+        )
+        for stage in DETECTION_STAGES:
+            self._detection_failures.labels(stage=stage)
         self._evaluations = Counter(
             "evaluate_decisions",
             "Evaluate decisions returned over gRPC, by outcome",
@@ -137,6 +185,8 @@ class Metrics:
         self.registry.register(self._latest)
         self._sessions = _SessionCollector()
         self.registry.register(self._sessions)
+        self._cache = _CacheCollector()
+        self.registry.register(self._cache)
         # Create both outcome series so a scrape before any request shows zeros.
         self._checks.labels(outcome="success")
         self._checks.labels(outcome="failure")
@@ -151,11 +201,24 @@ class Metrics:
     def bind_sessions(self, store: SessionStore) -> None:
         self._sessions.store = store
 
+    def bind_cache(self, cache: StateCache) -> None:
+        self._cache.cache = cache
+
     def record_round(self, outcome: str) -> None:
         self._rounds.labels(outcome=outcome).inc()
 
-    def record_store(self, success: bool) -> None:
-        self._stored.labels(outcome="success" if success else "failure").inc()
+    def record_store(self, success: bool, key: str = "output") -> None:
+        # Labels stay bounded: an unexpected key creates no series.
+        if key in STORE_KEYS:
+            self._stored.labels(key=key, outcome="success" if success else "failure").inc()
+
+    def record_detector_run(self, outcome: str) -> None:
+        if outcome in RUN_OUTCOMES:
+            self._detector_runs.labels(outcome=outcome).inc()
+
+    def record_detection_failure(self, stage: str) -> None:
+        if stage in DETECTION_STAGES:
+            self._detection_failures.labels(stage=stage).inc()
 
     def record_collected(self, count: int) -> None:
         self._collected.inc(count)

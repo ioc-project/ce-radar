@@ -35,6 +35,12 @@ class Session:
     final_pending: bool = False
     # Earliest time the final request may be sent: OXP may still be indexing events until then.
     final_ready_at: datetime | None = None
+    # Detection bookkeeping: the cursor and end state the last successful run covered.
+    detected_cursor: str | None = None
+    detected_ended: bool = False
+    # True once the retention limit evicted an event: the session can no longer be detected.
+    events_dropped: bool = False
+    drop_reported: bool = False
     events: deque[dict[str, Any]] = field(init=False)
 
     def __post_init__(self) -> None:
@@ -118,6 +124,7 @@ class SessionStore:
         session.cursor = str(events[-1]["event_id"])
         session.last_activity_at = self._clock()
         if overflow:
+            session.events_dropped = True
             self._dropped("events", overflow)
         return len(events)
 
@@ -125,6 +132,35 @@ class SessionStore:
         session = self._sessions.get(session_id)
         if session is not None:
             session.final_pending = False
+
+    def detection_due(self, session_id: str) -> bool:
+        """True when the detector should run: events not yet covered by a run, or an ended
+        session whose end (and so its filled gaps) is not. An ended session waits for its
+        final collection, and a session that lost events is never due."""
+        session = self._sessions.get(session_id)
+        if session is None or session.cursor is None or session.events_dropped:
+            return False
+        if session.state == "running":
+            return session.cursor != session.detected_cursor
+        if session.final_pending:
+            return False
+        return session.cursor != session.detected_cursor or not session.detected_ended
+
+    def mark_detected(self, session_id: str, *, cursor: str | None, ended: bool) -> None:
+        """Record what a successful run covered; ``cursor`` and ``ended`` are as they were
+        when its input was built."""
+        session = self._sessions.get(session_id)
+        if session is not None:
+            session.detected_cursor = cursor
+            session.detected_ended = ended
+
+    def report_dropped(self, session_id: str) -> bool:
+        """True the first time it is called for a session that lost events."""
+        session = self._sessions.get(session_id)
+        if session is None or not session.events_dropped or session.drop_reported:
+            return False
+        session.drop_reported = True
+        return True
 
     def expire_stale(self, now: datetime | None = None) -> int:
         """End running sessions idle for longer than the maximum age; returns how many."""

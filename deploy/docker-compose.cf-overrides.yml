@@ -18,6 +18,10 @@ services:
     environment:
       IOCCE_CFN_URL: http://ioc-scale-cfn-svc:9002
       IOCCE_OXP_API_BASE_URL: http://oxp-api:8000
+      IOCCE_CHECK_INTERVAL_SECONDS: 30
+      IOCCE_PORT: 9100
+      IOCCE_GRPC_PORT: 50051
+      IOCCE_LOG_LEVEL: debug
     depends_on:
       ioc-scale-cfn-svc:
         condition: service_healthy

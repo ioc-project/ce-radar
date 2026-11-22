@@ -15,6 +15,7 @@ dependencies = [
     "grpcio>=1.85.1",
     "grpcio-reflection>=1.85.1",
     "protobuf>=7.36",
+    "belief-rogue-detector",
 ]
 
 [project.scripts]
@@ -46,6 +47,7 @@ explicit = true
 
 [tool.uv.sources]
 oxp-client = { index = "outshift-pypi" }
+belief-rogue-detector = { path = "../ioc-governance-security-detections-techniques/library" }
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/ioc_ce_security_detections"]

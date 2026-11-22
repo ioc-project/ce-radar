@@ -1,4 +1,4 @@
-.PHONY: help stack-setup stack-up stack-down stack-clean stack-experiment stack-store-query stack-mas-onboard test-stack ci ci-fix ci-md ci-yaml ci-py ci-json
+.PHONY: help stack-setup stack-up ce-build stack-down stack-clean stack-experiment stack-store-query stack-mas-onboard test-stack ci ci-fix ci-md ci-yaml ci-py ci-json
 
 TEMPLATE_DIR := .specify/templates/commands
 
@@ -10,6 +10,9 @@ stack-setup: ## Create missing local settings files and list values to fill in
 
 stack-up: ## Start the full stack and wait until ready
 	@scripts/bash/stack.sh up
+
+ce-build: ## Build the ioc-ce-security-detections image with the stack's compose config and registry credentials
+	@scripts/bash/stack.sh build-ce
 
 stack-down: ## Stop the full stack and keep stored data
 	@scripts/bash/stack.sh down

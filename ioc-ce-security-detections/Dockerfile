@@ -20,6 +20,14 @@ ENV UV_LINK_MODE=copy \
 
 WORKDIR /src
 
+# The detector library is a path dependency (pyproject.toml: ../ioc-governance-security-detections-techniques/library,
+# which resolves to / from WORKDIR /src). Only what its build needs is copied. Rebuild after a submodule update.
+COPY ioc-governance-security-detections-techniques/library/pyproject.toml \
+     ioc-governance-security-detections-techniques/library/README.md \
+     /ioc-governance-security-detections-techniques/library/
+COPY ioc-governance-security-detections-techniques/library/belief_rogue_detector \
+     /ioc-governance-security-detections-techniques/library/belief_rogue_detector
+
 # Separate layer for caching: dependency resolution is independent of source code changes.
 COPY ioc-ce-security-detections/pyproject.toml ioc-ce-security-detections/uv.lock ./
 

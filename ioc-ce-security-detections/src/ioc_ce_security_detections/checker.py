@@ -1,7 +1,8 @@
 #  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
 #  SPDX-License-Identifier: Apache-2.0
 """Session event collection: each round asks OXP, through ``oxp-client``, for the new events of
-every running session and stores them per session.
+every running session and stores them per session. When a session has events the detector has
+not covered, the detection service then runs over all of the session's events.
 
 A request resumes from the newest stored event of the session (``start_event_id``), so only new
 events are transferred. Every request that shows how OXP itself is doing also updates the health
@@ -27,10 +28,10 @@ from oxp_client.models import RealtimeEventPage
 from oxp_client.types import UNSET
 
 from ioc_ce_security_detections.config import Settings
+from ioc_ce_security_detections.detection.service import DetectionService
 from ioc_ce_security_detections.metrics import Metrics
 from ioc_ce_security_detections.sessions import SessionStore
 from ioc_ce_security_detections.state import CheckResult, HealthState
-from ioc_ce_security_detections.store import build_request, store_output
 
 logger = logging.getLogger(__name__)
 
@@ -65,12 +66,12 @@ class OxpChecker:
         metrics: Metrics | None = None,
         transport: httpx.AsyncBaseTransport | None = None,
         sleep: Sleep = asyncio.sleep,
-        ce_id: Callable[[], str | None] = lambda: None,
+        detection: DetectionService | None = None,
     ) -> None:
         self._settings = settings
-        # Read at each cognition store write, so an id obtained later takes effect at once.
-        self._ce_id = ce_id
-        self._warned_no_ce_id = False
+        self._detection = detection
+        self._detection_failed = False
+        self._stopping = False
         self._state = state
         self._sessions = sessions if sessions is not None else SessionStore()
         self._metrics = metrics
@@ -93,8 +94,11 @@ class OxpChecker:
         due = [s.id for s in self._sessions.due_sessions()]
         stored = failed = 0
         for session_id in due:
+            self._detection_failed = False
             try:
                 stored += await self._collect(session_id)
+                if self._detection_failed:
+                    failed += 1
             except _SessionFailed as exc:
                 failed += 1
                 # %r escapes control characters in client-supplied ids.
@@ -149,34 +153,43 @@ class OxpChecker:
                     continue
                 return stored_total
             break
-        final = self._sessions.get(session_id)
         self._sessions.mark_collected(session_id)
-        if final is not None and final.state == "ended":
-            await self._store_output(session_id, list(final.events))
+        await self._detect(session_id)
         return stored_total
 
-    async def _store_output(self, session_id: str, events: list[dict[str, Any]]) -> None:
-        """Write the session's output to the cognition store. A failure is only logged."""
-        ce_id = self._ce_id()
-        if ce_id is None:
-            if not self._warned_no_ce_id:
-                self._warned_no_ce_id = True
-                logger.warning("no CFN-issued CE id; cognition store output is not written")
+    async def _detect(self, session_id: str) -> None:
+        """Run the detector over all of the session's events when it has not covered them."""
+        if self._detection is None or self._stopping:
             return
-        try:
-            body = build_request(ce_id, session_id, events)
-        except ValueError:
-            logger.warning(
-                "Cognition store write skipped: session=%r reason=CE id is not a UUID", session_id
-            )
-            if self._metrics is not None:
-                self._metrics.record_store(False)
+        session = self._sessions.get(session_id)
+        if session is None:
             return
-        reason = await store_output(self.client, self._settings, body)
-        if self._metrics is not None:
-            self._metrics.record_store(reason is None)
-        if reason is not None:
-            logger.warning("Cognition store write failed: session=%r reason=%s", session_id, reason)
+        if session.events_dropped:
+            # The early rounds are gone, so the record cannot be rebuilt: say so once.
+            if self._sessions.report_dropped(session_id):
+                self._detection_failed = True
+                if self._metrics is not None:
+                    self._metrics.record_detection_failure("mapping")
+                logger.warning("Detection skipped: session=%r reason=events_trimmed", session_id)
+            return
+        if not self._sessions.detection_due(session_id):
+            logger.debug("Detection not due: session=%r state=%s", session_id, session.state)
+            return
+        cursor, ended = session.cursor, session.state == "ended"
+        logger.debug(
+            "Detection starting: session=%r events=%d ended=%s",
+            session_id,
+            len(session.events),
+            ended,
+        )
+        outcome = await self._detection.run(
+            self.client, session_id, list(session.events), ended=ended
+        )
+        logger.debug("Detection finished: session=%r outcome=%s", session_id, outcome)
+        if outcome == "ok":
+            self._sessions.mark_detected(session_id, cursor=cursor, ended=ended)
+        elif outcome == "failed":
+            self._detection_failed = True
 
     async def _fetch(self, session_id: str, cursor: str | None) -> RealtimeEventPage | None:
         """One request to OXP. Returns None for "nothing yet", raises ``_SessionFailed``."""
@@ -236,8 +249,14 @@ class OxpChecker:
             await self._sleep(self._settings.check_interval_seconds)
 
     async def stop(self) -> None:
-        """Cancel any running round and release the HTTP client."""
+        """Cancel any running round and release the HTTP client.
+
+        A detector call in flight gets ``IOCCE_DETECTOR_SHUTDOWN_SECONDS`` to finish, then it
+        is abandoned and records nothing."""
         task, self._task = self._task, None
+        self._stopping = True
+        if task is not None and self._detection is not None:
+            await self._detection.drain(self._settings.detector_shutdown_seconds)
         if task is not None:
             task.cancel()
             try:

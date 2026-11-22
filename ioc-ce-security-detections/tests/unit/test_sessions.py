@@ -313,3 +313,76 @@ def test_no_delay_by_default(clock):
     store = SessionStore(clock=clock)
     store.apply_event(COMPLETED, "s1")
     assert store.final_ready("s1") is True and [s.id for s in store.due_sessions()] == ["s1"]
+
+
+# --- detection bookkeeping (specs/008) ---
+
+
+def test_a_new_session_has_nothing_detected_and_no_dropped_events(store):
+    store.apply_event(STARTED, "s1")
+    session = store.get("s1")
+    assert session.detected_cursor is None
+    assert session.events_dropped is False
+    assert store.detection_due("s1") is False  # no events yet
+
+
+def test_a_session_with_new_events_is_due_until_marked_detected(store):
+    store.apply_event(STARTED, "s1")
+    store.add_events("s1", [event(1), event(2)])
+    assert store.detection_due("s1") is True
+    store.mark_detected("s1", cursor="e0002", ended=False)
+    assert store.get("s1").detected_cursor == "e0002"
+    assert store.detection_due("s1") is False
+    store.add_events("s1", [event(3)])
+    assert store.detection_due("s1") is True
+
+
+def test_an_unknown_session_is_never_due(store):
+    assert store.detection_due("nope") is False
+    store.mark_detected("nope", cursor="e1", ended=False)  # no error
+
+
+def test_an_ended_session_waits_for_its_final_collection(store):
+    store.apply_event(STARTED, "s1")
+    store.add_events("s1", [event(1)])
+    store.mark_detected("s1", cursor="e0001", ended=False)
+    store.apply_event(COMPLETED, "s1")
+    assert store.get("s1").final_pending is True
+    assert store.detection_due("s1") is False  # final collection still pending
+    store.mark_collected("s1")
+    assert store.detection_due("s1") is True  # the end itself needs a run (gaps are filled)
+    store.mark_detected("s1", cursor="e0001", ended=True)
+    assert store.detection_due("s1") is False
+
+
+def test_an_ended_session_with_new_final_events_is_due_again(store):
+    store.apply_event(STARTED, "s1")
+    store.add_events("s1", [event(1)])
+    store.apply_event(COMPLETED, "s1")
+    store.mark_collected("s1")
+    store.mark_detected("s1", cursor="e0001", ended=True)
+    store.add_events("s1", [event(2)])
+    assert store.detection_due("s1") is True
+
+
+def test_an_ended_session_without_events_is_not_due(store):
+    store.apply_event(COMPLETED, "s1")
+    store.mark_collected("s1")
+    assert store.detection_due("s1") is False
+
+
+def test_events_dropped_is_set_when_the_retention_limit_evicts_events(store):
+    store.apply_event(STARTED, "s1")
+    store.add_events("s1", [event(n) for n in range(1, 6)])  # exactly the limit of 5
+    assert store.get("s1").events_dropped is False
+    store.add_events("s1", [event(6)])
+    assert store.get("s1").events_dropped is True
+
+
+def test_a_dropped_session_is_never_due_and_is_reported_once(store):
+    store.apply_event(STARTED, "s1")
+    store.add_events("s1", [event(n) for n in range(1, 8)])
+    assert store.detection_due("s1") is False
+    assert store.report_dropped("s1") is True
+    assert store.report_dropped("s1") is False
+    assert store.report_dropped("nope") is False

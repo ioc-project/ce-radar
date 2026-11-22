@@ -6,6 +6,9 @@
 !ioc-ce-security-detections/pyproject.toml
 !ioc-ce-security-detections/uv.lock
 !ioc-ce-security-detections/src
+!ioc-governance-security-detections-techniques/library/pyproject.toml
+!ioc-governance-security-detections-techniques/library/README.md
+!ioc-governance-security-detections-techniques/library/belief_rogue_detector
 !ioc-scaling-oxp/event-exporter/internal/otlp/realtime-client-event.schema.json
 **/__pycache__
 **/*.pyc

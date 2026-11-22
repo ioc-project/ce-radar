@@ -9,9 +9,12 @@ import pytest
 
 from ioc_ce_security_detections.checker import OxpChecker
 from ioc_ce_security_detections.config import Settings
+from ioc_ce_security_detections.detection.cache import StateCache
+from ioc_ce_security_detections.detection.service import DetectionService
 from ioc_ce_security_detections.metrics import Metrics
 from ioc_ce_security_detections.sessions import COMPLETED, STARTED, SessionStore
 from ioc_ce_security_detections.state import HealthState
+from tests.detection_fakes import FakeDetector, debate
 from tests.fake_oxp import FakeOxp, make_event
 
 T0 = datetime(2026, 10, 30, 12, 0, 0, tzinfo=UTC)
@@ -30,7 +33,7 @@ class Clock:
 
 
 class Rig:
-    def __init__(self, clock=None, ce_id=None, **settings):
+    def __init__(self, clock=None, ce_id=None, *, oxp=None, cache_bytes=10_000_000, **settings):
         # The index delay is 0 unless a test asks for one, so ended sessions are ready at once.
         defaults = {
             "events_page_size": 100,
@@ -40,7 +43,7 @@ class Rig:
         self.settings = Settings(
             _env_file=None, oxp_api_base_url="http://oxp.test:8000", **(defaults | settings)
         )
-        self.oxp = FakeOxp()
+        self.oxp = oxp if oxp is not None else FakeOxp()
         self.drops: list[tuple[str, int]] = []
         self.metrics = Metrics()
         self.store = SessionStore(
@@ -55,13 +58,22 @@ class Rig:
             ),
         )
         self.state = HealthState()
+        self.detector = FakeDetector()
+        self.cache = StateCache(cache_bytes)
+        self.detection = DetectionService(
+            self.detector,
+            self.settings,
+            self.metrics,
+            self.cache,
+            ce_id if ce_id is not None else (lambda: TEST_CE_ID),
+        )
         self.checker = OxpChecker(
             self.settings,
             self.state,
             sessions=self.store,
             metrics=self.metrics,
             transport=httpx.MockTransport(self.oxp),
-            ce_id=ce_id if ce_id is not None else (lambda: TEST_CE_ID),
+            detection=self.detection,
         )
 
     def start(self, *ids: str) -> None:
@@ -753,35 +765,39 @@ async def test_a_boundary_event_is_logged_once(rig, caplog):
     assert len([x for x in caplog.records if "Event collected" in x.getMessage()]) == 2
 
 
-async def test_ended_session_output_is_stored_once(rig):
+async def test_a_session_gets_a_run_while_running_and_a_final_run_when_it_ends(rig):
     r = rig()
     r.start("s1")
-    r.oxp.add("s1", 1, 2)
-    r.oxp.events["s1"][1]["correlation"] = {"trace_id": "a" * 32}
+    r.oxp.events["s1"] = debate(["a", "b"], 2, session="s1")
     await r.checker.run_round()
-    assert r.oxp.stored == []  # still running
+    assert len(r.oxp.stored_by_key("output")) == 1  # running: a has spoken twice
+    await r.checker.run_round()
+    assert len(r.oxp.stored_by_key("output")) == 1  # nothing new, no run
     r.store.apply_event(COMPLETED, "s1")
     await r.checker.run_round()
     await r.checker.run_round()
-    assert len(r.oxp.stored) == 1
-    body = r.oxp.stored[0]
-    assert body["ce_id"] == TEST_CE_ID
-    assert body["namespace"] == "ioc.ce.security-detections"
-    assert body["key"] == "output"
-    assert body["metadata"] == {"session_id": "s1", "trace_id": "a" * 32}
-    assert "trace_id" not in body["value"]
+    assert [b["key"] for b in r.oxp.stored].count("output") == 2  # the end gets one more run
+    for key in ("input", "state", "output"):
+        body = r.oxp.stored_by_key(key)[-1]
+        assert body["ce_id"] == TEST_CE_ID
+        assert body["namespace"] == "ioc.ce.security-detections"
+        assert body["metadata"] == {
+            "session_id": "s1",
+            "trace_id": "0123456789abcdef0123456789abcdef",
+        }
+    assert "trace_id" not in r.oxp.stored_by_key("output")[-1]["value"]
     await r.checker.aclose()
 
 
-async def test_store_validation_error_is_logged_not_raised(rig, caplog):
+async def test_store_validation_error_is_logged_and_fails_the_session(rig, caplog):
     r = rig()
     r.start("s1")
-    r.oxp.add("s1", 1, 1)
+    r.oxp.events["s1"] = debate(["a", "b"], 2, session="s1")
     r.oxp.store_response = httpx.Response(422, json={"detail": []})
     r.store.apply_event(COMPLETED, "s1")
     with caplog.at_level(logging.WARNING):
         summary = await r.checker.run_round()
-    assert summary.outcome == "ok"
+    assert summary.outcome == "failed"
     assert "reason=HTTP 422" in caplog.text
     await r.checker.aclose()
 
@@ -789,12 +805,12 @@ async def test_store_validation_error_is_logged_not_raised(rig, caplog):
 async def test_store_failure_is_logged_not_raised(rig, caplog):
     r = rig()
     r.start("s1")
-    r.oxp.add("s1", 1, 1)
+    r.oxp.events["s1"] = debate(["a", "b"], 2, session="s1")
     r.oxp.store_response = httpx.Response(500)
     r.store.apply_event(COMPLETED, "s1")
     with caplog.at_level(logging.WARNING):
         summary = await r.checker.run_round()
-    assert summary.outcome == "ok"
+    assert summary.outcome == "failed"
     assert "reason=HTTP 500" in caplog.text
     assert "SECRET" not in caplog.text
     await r.checker.aclose()

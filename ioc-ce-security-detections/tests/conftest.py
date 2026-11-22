@@ -24,6 +24,12 @@ def fixture_files(kind: str) -> list[Path]:
     return sorted((FIXTURES / kind).glob("*.json"))
 
 
+@pytest.fixture(autouse=True)
+def _detector_model(monkeypatch: pytest.MonkeyPatch) -> None:
+    """IOCCE_DETECTOR_MODEL is required; tests that build Settings get a fixed one."""
+    monkeypatch.setenv("IOCCE_DETECTOR_MODEL", "test-model")
+
+
 @pytest.fixture
 def settings() -> Settings:
     return Settings(_env_file=None, oxp_api_base_url="http://oxp.test:8000")

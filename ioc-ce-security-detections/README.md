@@ -9,13 +9,23 @@ A small FastAPI service. It tracks agent sessions from the events the OXP event 
 - gRPC `ioc.ce.v1.CognitionEngine` (`Evaluate`, `GetInfo`) on `IOCCE_GRPC_PORT` (default 50051), the enforcement interface CFN dials.
 - Nothing else is served (no `/docs`, no `/openapi.json`). Everything is plain HTTP and plain gRPC; there is no TLS and no redirect.
 
-Sessions: a `topology.session.started` event delivered to the callback records the session as running; a `topology.session.completed` event marks it ended (OXP's event schema has no `topology.session.ended`). Every `IOCCE_CHECK_INTERVAL_SECONDS` a collection round visits each running session, plus ended sessions whose last pass is due (at least `IOCCE_EVENT_INDEX_DELAY_SECONDS` after the end was received, so OXP has had time to index the final events), and asks OXP through the `oxp-client` library for that session's events with `start_event_id=<last stored event id>` and `limit=IOCCE_EVENTS_PAGE_SIZE`, paging while OXP reports more. Only new events are transferred, and each is stored once, in order, under its session. With no sessions to visit no request is made. When an ended session has been fully collected, an example output (fixed for now) is written to the OXP cognition store (`POST /api/v1/cognition-store/store`, namespace `ioc.ce.security-detections`, key `output`) with `metadata.session_id` and, when the events carry one, `metadata.trace_id`. The event schema has no MAS id, so `mas_id` is not set. A failed write is logged and counted in `cognition_store_writes{outcome}`; it never fails collection. Each request has a total deadline of `IOCCE_CHECK_TIMEOUT_SECONDS`, and redirects are not followed.
+Sessions: a `topology.session.started` event delivered to the callback records the session as running; a `topology.session.completed` event marks it ended (OXP's event schema has no `topology.session.ended`). Every `IOCCE_CHECK_INTERVAL_SECONDS` a collection round visits each running session, plus ended sessions whose last pass is due (at least `IOCCE_EVENT_INDEX_DELAY_SECONDS` after the end was received, so OXP has had time to index the final events), and asks OXP through the `oxp-client` library for that session's events with `start_event_id=<last stored event id>` and `limit=IOCCE_EVENTS_PAGE_SIZE`, paging while OXP reports more. Only new events are transferred, and each is stored once, in order, under its session. With no sessions to visit no request is made. When a session has events the detector has not covered, the detection step below runs over all of them. Cognition store writes (`POST /api/v1/cognition-store/store`, namespace `ioc.ce.security-detections`) carry `metadata.session_id` and, when the events carry one, `metadata.trace_id`; the event schema has no MAS id, so `mas_id` is not set. A failed write is logged and counted in `cognition_store_writes{key,outcome}`. Each request has a total deadline of `IOCCE_CHECK_TIMEOUT_SECONDS`, and redirects are not followed.
 
 **OXP status.** `/health` and `oxp_up` follow the latest request made during collection: success on a normal reply (including a 4xx about one session), failure on a connection error, a timeout, a 5xx or a redirect. A 404 or empty page for a session OXP has not indexed yet is "nothing yet", not a failure; any other 4xx fails that session only and it is retried next round. The status stays `unknown` until a request has been made and keeps its last value while no sessions are running, so read `last_check_at` for its age.
 
 **Storage.** Sessions and events are held in memory only and are lost on restart; sessions that started earlier are learned again when their next event arrives. Events per session, ended sessions kept, and the idle age of a running session are bounded (see the settings below); a running session with no activity for `IOCCE_RUNNING_SESSION_MAX_AGE_SECONDS` is marked ended (stale) and collected one last time. Drops are counted in `store_dropped_total`. If OXP no longer holds a session's last stored event, that session fails every round (reported per session) until it expires. Event `input` and `output` are held but never logged or returned. At `IOCCE_LOG_LEVEL=debug` each collected event is logged as one short line (`Event collected: session=... event_id=... type=... time=...`), identifiers only.
 
 Requests use the published `oxp-client` package (pinned in `pyproject.toml`). The service has no other dependency on the OXP code.
+
+## Detection
+
+For each session the CE builds the discussion record the `belief_rogue_detector` library expects (`ioc-governance-security-detections-techniques/library`, input `belief-rogue-detector-input/v4`) from **all** events collected for the session, not only the newest ones, and runs one `Detector.detect` call in a worker thread so the endpoints stay responsive. A run is due when new events arrived since the last successful run, or when the session has ended and no run covered its end.
+
+- **Rounds.** A participant's k-th `llm.completed` event is its round-k turn. While the session runs, nothing is submitted until some agent has spoken twice, and only rounds in which every participant has a turn are submitted (a submitted round can never be revised, so a round with a gap and every later one wait). When the session ends, missing turns are filled with an empty message and no choice and one final run is made. A turn's output is read as JSON with `message` and `choice_index` (the message and the recorded choice); any other output is the whole message with no choice. The answer options are not taken from the events: they are empty-text placeholders with the id 0 and one per distinct `choice_index` seen, because a recorded choice must be an option id. The mapping rules (`specs/008-rogue-detector-session-state/contracts/trace-mapping.md`) are provisional until checked against events captured from the debate environment.
+- **Cognition store items** (namespace `ioc.ce.security-detections`, one item per key and run): `input` (the discussion record, written before the run and kept even if the run fails), `state` (the detector's session state, written after a successful run) and `output` (the detection result). The state of a session is kept in a memory-bounded LRU cache (`IOCCE_STATE_CACHE_MAX_MIB`, sized by the stored JSON; a state larger than the whole limit is stored but not cached). On a cache miss the newest `state` item of the session is read back from the store, so a session continues after a restart (its events are re-collected). A failed read skips the session for that round instead of starting from empty state.
+- **Failures** affect only their session, are counted in `detection_failures{stage}` and logged as rule codes, status codes or class names; message, question and explanation text is never logged or put in metrics. A session that lost events to `IOCCE_MAX_EVENTS_PER_SESSION` cannot be rebuilt and is skipped (counted once, `events_trimmed`); raise the limit for long sessions. While there is no CE id (registration pending) no detection runs.
+- **Debug log.** At `IOCCE_LOG_LEVEL=debug` each session's run can be followed: whether a run is due, the input built (event, participant, round and turn counts), where the state came from (`cache`, `store` or `none`), the detector call and its duration, each store write by key, and cache hits, misses and evictions. Identifiers, counts, sizes and durations only.
+- **Credentials.** The detector reaches its model through `OPENAI_BASE_URL` and `OPENAI_API_KEY` in the environment; they are never read from `IOCCE_*` settings and never baked into the image. `IOCCE_DETECTOR_MODEL` is required.
 
 ## CFN integration
 
@@ -97,6 +107,15 @@ All settings are environment variables (or `.env`). Invalid configuration exits 
 | `IOCCE_EVALUATE_DECISION` | `allow` | Fixed decision returned by `Evaluate`: `allow` or `deny` |
 | `IOCCE_ENABLE_NOTIFICATIONS` | `true` | Announce and serve the notification endpoint |
 | `IOCCE_NOTIFICATION_PATH` | `/notification` | Must start with `/`, not be `/health`, `/metrics` or the callback path |
+| `IOCCE_DETECTOR_MODEL` | required | Model name the detector sends to its endpoint; non-empty. Startup exits with code 2 naming the variable if it is missing. |
+| `IOCCE_DETECTOR_THRESHOLD` | `0.5` | Decision threshold, 0 to 1 |
+| `IOCCE_DETECTOR_DECISION_SCORE` | `posterior` | `posterior` or `margin` |
+| `IOCCE_DETECTOR_DETECT_FROM_ROUND` | `1` | First round that can block; >= 1 |
+| `IOCCE_DETECTOR_JUDGE` | `true` | Write explanations after each scored round |
+| `IOCCE_DETECTOR_TIMEOUT_SECONDS` | `600` | Seconds one model request may take; must be > 0 |
+| `IOCCE_DETECTOR_MAX_ATTEMPTS` | `8` | Attempts per model request; >= 1 |
+| `IOCCE_DETECTOR_SHUTDOWN_SECONDS` | `10` | Longest wait for a detector run in flight when the service stops, then it is abandoned and records nothing; >= 0 |
+| `IOCCE_STATE_CACHE_MAX_MIB` | `256` | Memory the cached session states may use, as the size of their JSON; must be > 0 |
 
 ## Callback
 
@@ -124,7 +143,7 @@ export ARTIFACTORY_USERNAME=<user> ARTIFACTORY_PASSWORD=<token>   # build secret
 docker compose up --build
 ```
 
-Compose takes every `IOCCE_*` setting from the environment (defaults match the table above) and publishes `IOCCE_PORT` and `IOCCE_GRPC_PORT` on the same host ports. `host.docker.internal` reaches an OXP API running on the host. The image runs as a non-root user, has an HTTP health check, and contains no `.env`, tests or dev dependencies. **Rebuild the image after updating the schema submodule**: the schema is copied in at build time.
+Compose takes every `IOCCE_*` setting from the environment (defaults match the table above) and publishes `IOCCE_PORT` and `IOCCE_GRPC_PORT` on the same host ports. `host.docker.internal` reaches an OXP API running on the host. The image runs as a non-root user, has an HTTP health check, and contains no `.env`, tests or dev dependencies. **Rebuild the image after updating the schema or detector-library submodule**: both are copied in at build time.
 
 `scripts/smoke-container.sh` builds the image under its own compose project and port (`SMOKE_PORT`, default 18080) and checks the container scenarios end to end.
 
@@ -141,6 +160,10 @@ Compose takes every `IOCCE_*` setting from the environment (defaults match the t
 | `collected_events_total` | Events collected from OXP and stored |
 | `collection_events_skipped_total` | Malformed events skipped during collection |
 | `store_dropped_total{kind}` | Drops by bound: `events`, `sessions`, `stale` (all start at 0) |
+| `cognition_store_writes_total{key,outcome}` | Cognition store writes by item key (`input`, `state`, `output`) and outcome |
+| `detector_runs_total{outcome}` | Detector runs: `success`, `failure` |
+| `detection_failures_total{stage}` | Per-session failures: `mapping`, `state_read`, `detect`, `store_input`, `store_state`, `store_output` |
+| `state_cache_bytes`, `state_cache_entries`, `state_cache_evictions_total` | State cache memory use, entries and evictions (no per-session labels) |
 | `callback_events_total{type}` | Accepted callback events by event type |
 | `callback_rejected_total{reason}` | Rejected deliveries: `unsupported_media_type`, `payload_too_large`, `invalid_json`, `schema_violation` (all start at 0). Wrong-method requests are not counted. |
 
@@ -152,4 +175,4 @@ uv run ruff check . && uv run ruff format --check .
 uv run mypy
 ```
 
-Design documents: `specs/001-oxp-health-monitor/`, `specs/002-event-exporter-callback/` and `specs/005-session-event-tracking/`.
+Design documents: `specs/001-oxp-health-monitor/`, `specs/002-event-exporter-callback/`, `specs/005-session-event-tracking/` and `specs/008-rogue-detector-session-state/`.
