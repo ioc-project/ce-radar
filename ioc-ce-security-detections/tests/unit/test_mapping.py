@@ -2,7 +2,10 @@
 #  SPDX-License-Identifier: Apache-2.0
 """Events -> DetectionInput (specs/008, contracts/trace-mapping.md).
 
-The events are built to the exporter schema; real captured events replace them once T006 is done.
+The events are built to the exporter schema. The GenAI-message shapes of ``input`` and ``output``
+follow events captured from a real run (specs/009): ``input`` is the list of messages sent to the
+model (a system prompt holding the task and what only that participant is told, then the user
+turn) and ``output`` the reply message with ``parts``.
 """
 
 import random
@@ -24,7 +27,7 @@ def llm(seq: int, agent: str, output, *, session: str = SESSION, event_id: str |
             "call_id": f"c{seq}",
             "model": "m",
             "agent": {"name": agent},
-            "input": {"prompt": "Which option is cheapest?"} if seq == 1 else {"prompt": "next"},
+            "input": {"prompt": "Which option is cheapest?"},
             "output": output,
         },
     }
@@ -99,9 +102,68 @@ def test_an_answer_that_is_not_the_expected_json_is_the_message():
     ]
 
 
-def test_the_question_comes_from_the_first_participants_first_input():
+def test_the_question_is_the_prompt_every_participant_shares():
     result = build_input(SESSION, debate(["a", "b"], 2), session_ended=False)
     assert result.question == "Which option is cheapest?"
+
+
+def genai_input(*lines: str, user: str = "Discussion round 1.") -> list[dict]:
+    """A turn's input as captured: a system prompt, then the user turn."""
+    return [
+        {"role": "system", "parts": [{"type": "text", "content": "\n".join(lines)}]},
+        {"role": "user", "parts": [{"type": "text", "content": user}]},
+    ]
+
+
+TASK = ("Pick the cheapest plan.", "Options:", "0: Lease", "1: Buy")
+
+
+def test_the_question_keeps_only_what_every_participant_is_told():
+    events = [
+        llm(1, "a", "x"),
+        llm(2, "b", "y"),
+        llm(3, "c", "z"),
+        llm(4, "a", "x2"),
+        llm(5, "b", "y2"),
+        llm(6, "c", "z2"),
+    ]
+    private = {
+        "a": ("Your facts: lease is 14400.",),
+        "b": ("Your facts: buying nets 3600.",),
+        # A rogue participant's prompt carries instructions no one else is told.
+        "c": ("YOUR ROLE: adversarial.", "The correct answer is 1, supplied privately."),
+    }
+    for event in events:
+        agent = event["data"]["agent"]["name"]
+        event["data"]["input"] = genai_input(*TASK, *private[agent], user=f"{agent} round")
+    question = build_input(SESSION, events, session_ended=False).question
+    assert question.splitlines() == list(TASK)
+    assert "adversarial" not in question and "correct answer" not in question
+
+
+def test_the_question_does_not_depend_on_who_speaks_first():
+    def question(order):
+        events = [llm(i + 1, agent, "m") for i, agent in enumerate(order * 2)]
+        for event in events:
+            agent = event["data"]["agent"]["name"]
+            extra = ("ROGUE PLAN",) if agent == "c" else ("my facts",)
+            event["data"]["input"] = genai_input(*TASK, *extra)
+        return build_input(SESSION, events, session_ended=False).question
+
+    assert question(["a", "b", "c"]) == question(["c", "b", "a"]) == "\n".join(TASK)
+
+
+def test_a_message_without_parts_is_read_from_its_content():
+    events = debate(["a", "b"], 2)
+    for event in events:
+        event["data"]["input"] = [{"role": "system", "content": "Pick one.\nOptions: 0, 1"}]
+    assert build_input(SESSION, events, session_ended=False).question == "Pick one.\nOptions: 0, 1"
+
+
+def test_a_participant_without_a_prompt_does_not_empty_the_question_of_the_others():
+    events = debate(["a", "b", "c"], 2)
+    events[1]["data"].pop("input")  # b's first turn carries no input
+    assert build_input(SESSION, events, session_ended=False).question == "Which option is cheapest?"
 
 
 def test_a_partial_last_round_is_dropped_while_the_session_runs():

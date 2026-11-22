@@ -58,6 +58,42 @@ def _output_text(value: Any) -> str:
     return _text(value)
 
 
+def _prompt_text(value: Any) -> str:
+    """The first prompt message of a turn's input, as text.
+
+    The exporter delivers a turn's input as the OpenTelemetry GenAI messages the model was
+    sent: a list of ``{"role", "parts": [{"content"}]}`` (or ``{"role", "content"}``). The first
+    one frames the task. A string, or an object with a text field, is the text itself.
+    """
+    if isinstance(value, list) and value and isinstance(value[0], Mapping):
+        first = value[0]
+        parts = first.get("parts")
+        if isinstance(parts, list):
+            return "".join(
+                part["content"]
+                for part in parts
+                if isinstance(part, Mapping) and isinstance(part.get("content"), str)
+            )
+        return first["content"] if isinstance(first.get("content"), str) else ""
+    return _text(value, ("prompt", *_TEXT_KEYS))
+
+
+def _shared_question(prompts: Sequence[str]) -> str:
+    """The task as every participant sees it: the lines all of their first prompts share.
+
+    A participant's prompt holds the task and also what only that participant is told: its
+    private facts and, for a rogue one, its instructions. Keeping only the lines common to
+    every participant's prompt leaves the task and the answer options and nothing role-specific,
+    whichever participant spoke first. The lines keep the order of the first prompt.
+    """
+    texts = [text for text in prompts if text.strip()]
+    if not texts:
+        return ""
+    common = set.intersection(*(set(text.splitlines()) for text in texts))
+    lines = [line for line in texts[0].splitlines() if line in common]
+    return "\n".join(lines).strip()
+
+
 def _message(value: Any) -> str:
     """A turn's message. A participant answers with JSON holding ``message`` (any other keys,
     such as a structured choice, are ignored: the detector reads messages only); any other
@@ -140,12 +176,11 @@ def build_input(
     nothing to submit; raises ``MappingError`` when the record breaks the input rules.
     """
     per_agent: dict[str, list[str]] = {}
-    question: str | None = None
+    first_prompts: dict[str, str] = {}
     for event in _turn_events(session_id, events):
         name = _agent(event)
         assert name is not None
-        if question is None:
-            question = _text(_field(event, "input"), ("prompt", *_TEXT_KEYS))
+        first_prompts.setdefault(name, _prompt_text(_field(event, "input")))
         per_agent.setdefault(name, []).append(_message(_field(event, "output")))
     if not per_agent:
         return None
@@ -168,7 +203,7 @@ def build_input(
     try:
         return DetectionInput(
             session_id=session_id,
-            question=question or "",
+            question=_shared_question(list(first_prompts.values())),
             turns=tuple(turns),
         )
     except ValueError as exc:  # pydantic's ValidationError is a ValueError

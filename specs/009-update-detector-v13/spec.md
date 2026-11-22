@@ -132,7 +132,7 @@ Whatever the CE records or reports about a run (cognition store output, metrics,
 ## Assumptions
 
 - The submodule is pinned at the commit with protocol v13 and the CE's path dependency is rebuilt against it.
-- The question for a session is still taken from the first turn event's input, as today; where answer wording appeared only as separate options it is part of that text.
+- The question for a session is the task as every participant is told it: the lines shared by all participants' first prompts (checked against events captured from a real run). A participant's private facts and a rogue participant's instructions are in only some prompts, so they never reach the detector. This needs the traced run to capture prompt and reply text.
 - No migration of old stored `input`, `state` or `output` items is done; old items are replaced on the next run.
 - Notification and gRPC behaviour are unchanged by this update.
 
