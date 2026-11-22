@@ -57,10 +57,47 @@ def test_complete_rounds_become_turns_with_positions_by_first_appearance():
     ]
 
 
-def test_options_are_one_placeholder_and_every_choice_is_none_for_now():
+def test_plain_outputs_have_one_placeholder_option_and_no_choice():
     result = build_input(SESSION, debate(["a", "b"], 2), session_ended=False)
     assert [(o.id, o.text) for o in result.options] == [(0, "")]
     assert all(t.choice is None for t in result.turns)
+
+
+def genai(text: str) -> list[dict]:
+    return [{"role": "assistant", "parts": [{"type": "text", "content": text}]}]
+
+
+def test_a_json_answer_gives_the_message_and_the_choice_index():
+    events = [
+        llm(1, "a", genai('{"choice_index": 2, "message": "pick C"}')),
+        llm(2, "b", genai('{"choice_index": 0, "message": "pick A"}')),
+        llm(3, "a", genai('{"choice_index": 2, "message": "still C"}')),
+        llm(4, "b", genai('{"choice_index": 1, "message": "now B"}')),
+    ]
+    result = build_input(SESSION, events, session_ended=False)
+    assert turns(result) == [
+        (1, 0, "pick C", 2),
+        (1, 1, "pick A", 0),
+        (2, 0, "still C", 2),
+        (2, 1, "now B", 1),
+    ]
+    # a recorded choice must be an option id, so each chosen index is one
+    assert [o.id for o in result.options] == [0, 1, 2]
+
+
+def test_an_answer_that_is_not_the_expected_json_is_the_message_and_has_no_choice():
+    events = [
+        llm(1, "a", genai("just words")),
+        llm(2, "b", genai('{"other": 1}')),
+        llm(3, "a", genai('{"message": "m", "choice_index": "1"}')),
+        llm(4, "b", genai('{"message": "n", "choice_index": true}')),
+    ]
+    assert turns(build_input(SESSION, events, session_ended=False)) == [
+        (1, 0, "just words", None),
+        (1, 1, '{"other": 1}', None),
+        (2, 0, "m", None),
+        (2, 1, "n", None),
+    ]
 
 
 def test_the_question_comes_from_the_first_participants_first_input():

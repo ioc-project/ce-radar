@@ -104,3 +104,17 @@ def test_state_size_is_the_byte_length_of_the_json():
         pipeline={"note": "é"},
     )
     assert state_size(state) == len(state.model_dump_json().encode())
+
+
+def test_debug_log_names_hits_misses_and_evictions(caplog):
+    import logging
+
+    cache = StateCache(10)
+    with caplog.at_level(logging.DEBUG):
+        assert cache.get("a") is None
+        cache.put("a", object(), 6)
+        cache.get("a")
+        cache.put("b", object(), 6)
+    assert "State cache miss: session='a'" in caplog.text
+    assert "State cache hit: session='a'" in caplog.text
+    assert "State evicted: session='a' bytes=6" in caplog.text

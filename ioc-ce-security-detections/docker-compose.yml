@@ -31,7 +31,7 @@ services:
       IOCCE_CFN_RETRY_INTERVAL_SECONDS: ${IOCCE_CFN_RETRY_INTERVAL_SECONDS:-30}
       IOCCE_CFN_RETRY_MAX_ATTEMPTS: ${IOCCE_CFN_RETRY_MAX_ATTEMPTS:-10}
       # The host CFN uses to reach this CE; host-published ports, like the other cross-stack hops.
-      IOCCE_CE_HOST: ${IOCCE_CE_HOST:-host.docker.internal}
+      IOCCE_CE_HOST: ${IOCCE_CE_HOST:-ioc-ce-security-detections}
       IOCCE_CE_NAME: ${IOCCE_CE_NAME:-ioc-ce-security-detections}
       IOCCE_GRPC_PORT: ${IOCCE_GRPC_PORT:-50051}
       IOCCE_EVALUATE_DECISION: ${IOCCE_EVALUATE_DECISION:-allow}

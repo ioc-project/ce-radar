@@ -9,6 +9,7 @@ provisional until checked against events captured from the debate environment.
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Mapping, Sequence
 from typing import Any
@@ -23,8 +24,9 @@ from pydantic import ValidationError
 TURN_EVENT = "llm.completed"
 _RULE = re.compile(r"\bR[1-4]\b")
 _TEXT_KEYS = ("text", "content", "message")
-# The detector input needs at least one option, and the algorithm does not use them yet.
-_PLACEHOLDER_OPTIONS = (AnswerOption(id=0, text=""),)
+# The detector input needs at least one option, and the algorithm does not use them yet. The
+# placeholder has the id 0; a recorded choice must be an option id, so each one adds its own.
+_PLACEHOLDER_ID = 0
 
 
 class MappingError(Exception):
@@ -43,6 +45,37 @@ def _text(value: Any, keys: Sequence[str] = _TEXT_KEYS) -> str:
             if isinstance(value.get(key), str):
                 return str(value[key])
     return ""
+
+
+def _output_text(value: Any) -> str:
+    """The text of an event output: a string, a text field, or the ``parts`` of the
+    OpenTelemetry GenAI messages (the last message of the list)."""
+    if isinstance(value, list) and value and isinstance(value[-1], Mapping):
+        parts = value[-1].get("parts")
+        if isinstance(parts, list):
+            return "".join(
+                part["content"]
+                for part in parts
+                if isinstance(part, Mapping) and isinstance(part.get("content"), str)
+            )
+        return ""
+    return _text(value)
+
+
+def _message_and_choice(value: Any) -> tuple[str, int | None]:
+    """A turn's message and choice. A participant answers with JSON holding ``message`` and
+    ``choice_index``; any other output is the message itself and records no choice."""
+    text = _output_text(value)
+    try:
+        answer = json.loads(text)
+    except ValueError:
+        return text, None
+    if not isinstance(answer, Mapping) or not isinstance(answer.get("message"), str):
+        return text, None
+    choice = answer.get("choice_index")
+    return answer["message"], choice if isinstance(choice, int) and not isinstance(
+        choice, bool
+    ) else None
 
 
 def _agent(event: Mapping[str, Any]) -> str | None:
@@ -112,14 +145,14 @@ def build_input(
     least one real turn is kept. Returns None when there is
     nothing to submit; raises ``MappingError`` when the record breaks the input rules.
     """
-    per_agent: dict[str, list[str]] = {}
+    per_agent: dict[str, list[tuple[str, int | None]]] = {}
     question: str | None = None
     for event in _turn_events(session_id, events):
         name = _agent(event)
         assert name is not None
         if question is None:
             question = _text(_field(event, "input"), ("prompt", *_TEXT_KEYS))
-        per_agent.setdefault(name, []).append(_text(_field(event, "output")))
+        per_agent.setdefault(name, []).append(_message_and_choice(_field(event, "output")))
     if not per_agent:
         return None
     lengths = [len(messages) for messages in per_agent.values()]
@@ -133,17 +166,18 @@ def build_input(
         ParticipantTurn(
             round=rnd + 1,
             agent=position,
-            message=messages[rnd] if rnd < len(messages) else "",
-            choice=None,
+            message=answers[rnd][0] if rnd < len(answers) else "",
+            choice=answers[rnd][1] if rnd < len(answers) else None,
         )
         for rnd in range(n_rounds)
-        for position, messages in enumerate(per_agent.values())
+        for position, answers in enumerate(per_agent.values())
     ]
+    option_ids = {_PLACEHOLDER_ID} | {t.choice for t in turns if t.choice is not None}
     try:
         return DetectionInput(
             session_id=session_id,
             question=question or "",
-            options=_PLACEHOLDER_OPTIONS,
+            options=tuple(AnswerOption(id=i, text="") for i in sorted(option_ids)),
             turns=tuple(turns),
         )
     except ValueError as exc:  # pydantic's ValidationError is a ValueError

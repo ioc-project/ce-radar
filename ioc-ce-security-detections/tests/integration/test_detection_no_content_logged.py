@@ -29,6 +29,16 @@ async def test_success_path(caplog):
             await r.checker.run_round()
             await r.checker.run_round()
         assert r.detector.calls
+        for step in (
+            "Detection starting: session='s1'",
+            "Detection input built: session='s1'",
+            "State lookup: session='s1' source=none",
+            "Detector call finished: session='s1'",
+            "Store write: session='s1' key=state ok=True",
+            "State cached: session='s1'",
+            "Detection finished: session='s1' outcome=ok",
+        ):
+            assert step in caplog.text, step
         assert_clean(caplog, r)
     finally:
         await r.checker.aclose()

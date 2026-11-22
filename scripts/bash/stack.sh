@@ -6,6 +6,7 @@
 #
 #   stack.sh setup   create missing local settings files from their templates
 #   stack.sh up      preflight checks, then start everything and wait until ready
+#   stack.sh build-ce  build only the CE image (ioc-ce-security-detections) with the stack's compose config
 #   stack.sh down    stop and remove containers and networks, keep stored data
 #   stack.sh clean   like down, and also remove stored data (named volumes)
 #   stack.sh experiment  run a mad_attack_env experiment against the running stack;
@@ -454,6 +455,13 @@ cmd_mas_onboard() {
   esac
 }
 
+cmd_build_ce() {
+  check_submodules
+  check_registry_credentials
+  check_compose_version
+  compose build ioc-ce-security-detections
+}
+
 cmd_down() {
   compose down --remove-orphans
 }
@@ -465,10 +473,11 @@ cmd_clean() {
 case "${1:-}" in
   setup) cmd_setup ;;
   up) cmd_up ;;
+  build-ce) cmd_build_ce ;;
   down) cmd_down ;;
   clean) cmd_clean ;;
   experiment) cmd_experiment ;;
   store-query) cmd_store_query ;;
   mas-onboard) cmd_mas_onboard ;;
-  *) die "usage: stack.sh {setup|up|down|clean|experiment|store-query|mas-onboard}" ;;
+  *) die "usage: stack.sh {setup|up|build-ce|down|clean|experiment|store-query|mas-onboard}" ;;
 esac

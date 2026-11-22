@@ -11,7 +11,7 @@
 
 - Q: Does the detector receive only the newest events or all previous rounds? → A: Every run receives all completed rounds so far, rebuilt from all events collected for the session; the newest events only decide whether a run is due.
 - Q: What happens when a participant has no turn in a round? → A: While the session runs, such a round and every later round are held back until the turn arrives. When the session ends, remaining gaps are filled with an empty message and no choice, and one final run is made.
-- Q: Should the choice and the answer options be taken from the events? → A: Not for now. Every turn's choice is none and the options are a single placeholder option with empty text, because the algorithm does not use them yet; the detector requires at least one option, so an empty list is not possible.
+- Q: Should the choice and the answer options be taken from the events? → A: The choice is taken from the turn: a participant's output is JSON with `message` and `choice_index`, and `choice_index` is the choice (none when absent or not an integer). The options are not taken from the events: they are placeholder options with empty text, id 0 plus one per distinct chosen index, because the algorithm does not use them yet, the detector requires at least one option and a choice must be an option id. (Earlier answer: every choice none and one placeholder option; superseded.)
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -110,7 +110,7 @@ When a session's events cannot be turned into a valid detector input, the detect
 
 ### Functional Requirements
 
-- **FR-001**: For each session handled by the collection loop, the CE MUST convert the session's collected events into the detector's discussion input: a session id, the task question, a single placeholder answer option (the algorithm does not use options yet), and one turn (round, agent position, message, and no choice) for every participant in every completed round.
+- **FR-001**: For each session handled by the collection loop, the CE MUST convert the session's collected events into the detector's discussion input: a session id, the task question, placeholder answer options (the algorithm does not use options yet; one per recorded choice, and at least one), and one turn (round, agent position, message, and the choice the participant recorded, if any) for every participant in every completed round.
 - **FR-002**: The CE MUST NOT run the detector for a session that has no completed round, and MUST NOT submit a partially collected round or any round after one. A round is complete when every participant has a turn; once the session has ended, a participant with no turn in a round is given an empty message and no choice.
 - **FR-003**: The CE MUST run the detector once per handling of a session, passing every completed round so far, rebuilt from all events collected for the session and not only those collected since the last run, and the session's previous state when one exists.
 - **FR-003a**: A run is due when new events were collected for the session since its last successful run, or when the session has ended and no run has covered its final events. No run is made otherwise.
@@ -144,7 +144,7 @@ When a session's events cannot be turned into a valid detector input, the detect
 
 ## Assumptions
 
-- Events from the session already carry what is needed to build the discussion record (question and each agent's per-round message; choices and options are not taken from the events for now); the exact event-to-field mapping is settled in planning against the real event schema.
+- Events from the session already carry what is needed to build the discussion record (question, and each agent's per-round message and choice; options are not taken from the events for now); the exact event-to-field mapping is settled in planning against the real event schema.
 - Participants are numbered by the order in which they first speak in round 1, consistent with the detector's convention.
 - The detector is invoked in-process as a library, in a worker that does not block the web service's event loop.
 - Session ids are unique across MAS instances, so the session id alone identifies stored and cached state; the events carry no MAS id.

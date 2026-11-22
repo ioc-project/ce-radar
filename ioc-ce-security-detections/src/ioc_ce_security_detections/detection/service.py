@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import threading
+import time
 from collections.abc import Callable, Sequence
 from typing import Any, Literal, Protocol, TypeVar
 from uuid import UUID
@@ -92,29 +93,68 @@ class DetectionService:
         except MappingError as exc:
             return self._failed(session_id, "mapping", exc.rule)
         if record is None:
+            logger.debug(
+                "Detection skipped: session=%r reason=no complete round yet events=%d",
+                session_id,
+                len(events),
+            )
             return "skipped"
+        logger.debug(
+            "Detection input built: session=%r events=%d participants=%d rounds=%d turns=%d "
+            "ended=%s",
+            session_id,
+            len(events),
+            record.n_participants,
+            max(turn.round for turn in record.turns),
+            len(record.turns),
+            ended,
+        )
         trace_id = trace_id_from(events)
 
         state = self._cache.get(session_id)
+        source = "cache"
         if state is None:
             read = await read_state_item(client, self._settings, ce_id, session_id)
             if read.reason is not None:
                 return self._failed(session_id, "state_read", read.reason)
             state = read.value  # None: no state stored, the session starts here
+            source = "store" if state is not None else "none"
+        logger.debug("State lookup: session=%r source=%s", session_id, source)
 
         failed = not await self._write(
             client, ce_id, session_id, INPUT_KEY, record.model_dump(mode="json"), trace_id
         )
+        started = time.monotonic()
+        logger.debug("Detector call starting: session=%r", session_id)
         try:
             response = await self._in_thread(self._detector.detect, record, state)
         except Exception as exc:
             self._metrics.record_detector_run("failure")
+            logger.debug(
+                "Detector call failed: session=%r elapsed=%.1fs",
+                session_id,
+                time.monotonic() - started,
+            )
             # Class name only: the message of a refusal can quote the input.
             return self._failed(session_id, "detect", type(exc).__name__)
         self._metrics.record_detector_run("success")
+        logger.debug(
+            "Detector call finished: session=%r elapsed=%.1fs",
+            session_id,
+            time.monotonic() - started,
+        )
 
         new_state = response.state
-        self._cache.put(session_id, new_state, state_size(new_state))
+        size = state_size(new_state)
+        self._cache.put(session_id, new_state, size)
+        logger.debug(
+            "State cached: session=%r state_bytes=%d cached=%s cache_bytes=%d cache_entries=%d",
+            session_id,
+            size,
+            self._cache.get(session_id) is not None,
+            self._cache.bytes,
+            self._cache.entries,
+        )
         failed |= not await self._write(
             client, ce_id, session_id, STATE_KEY, new_state.model_dump(mode="json"), trace_id
         )
@@ -127,7 +167,10 @@ class DetectionService:
         """Wait up to ``seconds`` for a detector call in flight; never raises."""
         future = self._running
         if future is not None and not future.done():
-            await asyncio.wait([future], timeout=seconds)
+            logger.debug("Waiting up to %gs for the detector call in flight", seconds)
+            _, pending = await asyncio.wait([future], timeout=seconds)
+            if pending:
+                logger.debug("Detector call abandoned: still running after %gs", seconds)
 
     async def _in_thread(self, fn: Callable[..., T], *args: Any) -> T:
         """Run ``fn`` in a daemon thread. Unlike ``asyncio.to_thread`` an abandoned call (the
@@ -173,6 +216,7 @@ class DetectionService:
             client, self._settings, build_item(ce_id, session_id, key, value, trace_id)
         )
         self._metrics.record_store(reason is None, key=key)
+        logger.debug("Store write: session=%r key=%s ok=%s", session_id, key, reason is None)
         if reason is None:
             return True
         self._failed(session_id, f"store_{key}", reason)

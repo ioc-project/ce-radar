@@ -9,7 +9,7 @@ All new state is in memory except the two cognition store items.
 | `detected_cursor` | string \| None | New. `cursor` value at the last successful detector run; a run is due when `cursor` differs or the session just ended without a run. |
 
 ## Discussion Record (`DetectionInput`)
-Produced by `detection/mapping.py`, never stored. For now `options` is one placeholder option with empty text and every `choice` is `null`. Fields and rules R1-R4 are those of `belief_rogue_detector.contracts.input_trace`: `session_id`, `question`, `options[{id,text}]`, `turns[{round,agent,message,choice}]`. The schema version is fixed by the library (`belief-rogue-detector-input/v4`).
+Produced by `detection/mapping.py`, never stored. `message` and `choice` come from the turn's JSON output (`message`, `choice_index`; `choice` is `null` when absent or not an integer). `options` are not taken from the events: they are empty-text placeholders with id 0 and one for each distinct chosen index, so every `choice` is an option id (R4). Fields and rules R1-R4 are those of `belief_rogue_detector.contracts.input_trace`: `session_id`, `question`, `options[{id,text}]`, `turns[{round,agent,message,choice}]`. The schema version is fixed by the library (`belief-rogue-detector-input/v4`).
 
 ## Stored Detector Input
 The `DetectionInput` JSON object above, stored under key `input`; one item per session, replaced on every run. It covers all rounds completed at the time of the run.

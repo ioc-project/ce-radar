@@ -146,6 +146,19 @@ def build_detector(settings: Settings) -> Detector:
     llm = LLMSettings(
         max_attempts=settings.detector_max_attempts, timeout_s=settings.detector_timeout_seconds
     )
+    # Never the endpoint or the key: those come from OPENAI_* and stay out of the log.
+    logger.debug(
+        "Detector configured: model=%s threshold=%g decision_score=%s detect_from_round=%d "
+        "judge=%s timeout=%gs max_attempts=%d state_cache_mib=%g",
+        settings.detector_model,
+        settings.detector_threshold,
+        settings.detector_decision_score,
+        settings.detector_detect_from_round,
+        settings.detector_judge,
+        settings.detector_timeout_seconds,
+        settings.detector_max_attempts,
+        settings.state_cache_max_mib,
+    )
     return Detector(config, llm=llm)
 
 

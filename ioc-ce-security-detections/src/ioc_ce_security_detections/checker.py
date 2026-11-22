@@ -173,11 +173,19 @@ class OxpChecker:
                 logger.warning("Detection skipped: session=%r reason=events_trimmed", session_id)
             return
         if not self._sessions.detection_due(session_id):
+            logger.debug("Detection not due: session=%r state=%s", session_id, session.state)
             return
         cursor, ended = session.cursor, session.state == "ended"
+        logger.debug(
+            "Detection starting: session=%r events=%d ended=%s",
+            session_id,
+            len(session.events),
+            ended,
+        )
         outcome = await self._detection.run(
             self.client, session_id, list(session.events), ended=ended
         )
+        logger.debug("Detection finished: session=%r outcome=%s", session_id, outcome)
         if outcome == "ok":
             self._sessions.mark_detected(session_id, cursor=cursor, ended=ended)
         elif outcome == "failed":
