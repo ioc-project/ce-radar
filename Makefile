@@ -23,7 +23,7 @@ stack-clean: ## Stop the full stack and delete stored data
 stack-experiment: ## Run a traced experiment from deploy/mad_attack_env/ to generate events, with prompt content captured (EXPERIMENT_APP=colluding-hiddenbench[default]|colluding-mmlupro; LOG_LEVEL optional)
 	@scripts/bash/stack.sh experiment
 
-stack-store-query: ## Show the CE's stored 'output' for a session (SESSION_ID=<id>; OXP_URL, IOCCE_CE_ID optional: the ce_id to query, default IOCCE_DEFAULT_CE_ID)
+stack-store-query: ## Show a session's item stored by the CE (SESSION_ID=<id> required; STORE_ITEM=output[default]|input|state; OXP_URL, IOCCE_CE_ID optional: the ce_id to query, default the id CFN issued to the running CE)
 	@scripts/bash/stack.sh store-query
 
 stack-mas-onboard: ## Register a MAS declaration with the management API (MAS_FILE default: HiddenBench colluding; MGMT_URL, WORKSPACE_ID optional; MAS_UPDATE=1 updates an existing MAS)

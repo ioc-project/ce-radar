@@ -20,7 +20,7 @@ async def test_a_trimmed_session_does_not_stop_a_healthy_one_and_is_reported_onc
         assert summary.outcome == "partial"
         assert r.detector.calls and all(c[0].session_id == "s2" for c in r.detector.calls)
         for key in ("input", "state", "output"):
-            assert [b["metadata"]["session_id"] for b in r.oxp.stored_by_key(key)] == ["s2"]
+            assert [b["metadata"]["session_id"] for b in r.oxp.stored_by_kind(key)] == ["s2"]
         text = r.metrics.render().decode()
         assert failures(r, "mapping") + " 1.0" in text
         await r.checker.run_round()
@@ -45,8 +45,8 @@ async def test_a_detector_failure_for_one_session_leaves_the_others_untouched():
         r.oxp.events["s2"] = debate(["a", "b"], 2, session="s2")
         summary = await r.checker.run_round()
         assert summary.outcome == "partial"
-        assert [b["metadata"]["session_id"] for b in r.oxp.stored_by_key("output")] == ["s2"]
-        assert [b["metadata"]["session_id"] for b in r.oxp.stored_by_key("state")] == ["s2"]
+        assert [b["metadata"]["session_id"] for b in r.oxp.stored_by_kind("output")] == ["s2"]
+        assert [b["metadata"]["session_id"] for b in r.oxp.stored_by_kind("state")] == ["s2"]
         assert failures(r, "detect") + " 1.0" in r.metrics.render().decode()
     finally:
         await r.checker.aclose()

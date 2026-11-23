@@ -770,22 +770,23 @@ async def test_a_session_gets_a_run_while_running_and_a_final_run_when_it_ends(r
     r.start("s1")
     r.oxp.events["s1"] = debate(["a", "b"], 2, session="s1")
     await r.checker.run_round()
-    assert len(r.oxp.stored_by_key("output")) == 1  # running: a has spoken twice
+    assert len(r.oxp.stored_by_kind("output")) == 1  # running: a has spoken twice
     await r.checker.run_round()
-    assert len(r.oxp.stored_by_key("output")) == 1  # nothing new, no run
+    assert len(r.oxp.stored_by_kind("output")) == 1  # nothing new, no run
     r.store.apply_event(COMPLETED, "s1")
     await r.checker.run_round()
     await r.checker.run_round()
-    assert [b["key"] for b in r.oxp.stored].count("output") == 2  # the end gets one more run
-    for key in ("input", "state", "output"):
-        body = r.oxp.stored_by_key(key)[-1]
+    assert len(r.oxp.writes_of("output")) == 2  # the end gets one more run
+    for kind in ("input", "state", "output"):
+        (body,) = r.oxp.stored_by_kind(kind)  # one item per session, replaced by the final run
         assert body["ce_id"] == TEST_CE_ID
-        assert body["namespace"] == "ioc.ce.security-detections"
+        assert body["namespace"] == f"ioc.ce.security-detections.{kind}"
+        assert body["key"] == "s1"
         assert body["metadata"] == {
             "session_id": "s1",
             "trace_id": "0123456789abcdef0123456789abcdef",
         }
-    assert "trace_id" not in r.oxp.stored_by_key("output")[-1]["value"]
+    assert "trace_id" not in r.oxp.stored_by_kind("output")[-1]["value"]
     await r.checker.aclose()
 
 

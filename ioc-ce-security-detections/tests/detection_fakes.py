@@ -6,12 +6,13 @@ from __future__ import annotations
 
 import json
 import threading
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
 from belief_rogue_detector.contracts.configuration import DetectorConfig
 
-from ioc_ce_security_detections.store import STORE_NAMESPACE
+from ioc_ce_security_detections.store import item_namespace
 
 STATE_VERSION = "belief-rogue-detector-state/v13"
 CONFIG = DetectorConfig(model="test-model")
@@ -82,46 +83,91 @@ class FakeDetector:
         )()
 
 
+def store_timestamp(n: int) -> str:
+    """A strictly increasing UTC timestamp, one second per write."""
+    return (
+        (datetime(2026, 1, 1, tzinfo=UTC) + timedelta(seconds=n)).isoformat().replace("+00:00", "Z")
+    )
+
+
+def kind_of(namespace: str) -> str:
+    """The item kind of a CE namespace (``ioc.ce.security-detections.<kind>``)."""
+    return namespace.rsplit(".", 1)[-1]
+
+
 class FakeStore:
-    """The cognition store endpoints for ``httpx.MockTransport``, insertion ordered."""
+    """The cognition store endpoints for ``httpx.MockTransport``, like the real OXP store.
+
+    An item is identified by ``(namespace, key)`` alone: a write to an existing pair replaces
+    the item (``ce_id``, ``type``, ``value``, ``metadata``) and its timestamp, and keeps its
+    place in the insertion order. ``writes`` keeps every accepted write, in order, for tests
+    that count runs. ``fail_write`` is keyed by item kind.
+    """
 
     def __init__(self) -> None:
         self.items: list[dict[str, Any]] = []
+        self.writes: list[dict[str, Any]] = []
         self.requests: list[httpx.Request] = []
         self.fail_write: dict[str, httpx.Response | Exception] = {}
         self.fail_read: httpx.Response | Exception | None = None
         self.order: list[str] = []
+        self._clock = 0
 
-    def by_key(self, key: str) -> list[dict[str, Any]]:
-        return [i for i in self.items if i["key"] == key]
+    def by_kind(self, kind: str) -> list[dict[str, Any]]:
+        """The stored items of one kind (one per session)."""
+        return [i for i in self.items if i["namespace"] == item_namespace(kind)]
+
+    def writes_of(self, kind: str) -> list[dict[str, Any]]:
+        """Every accepted write of one kind, oldest first."""
+        return [w for w in self.writes if w["namespace"] == item_namespace(kind)]
+
+    def get(self, kind: str, session_id: str) -> dict[str, Any] | None:
+        for item in self.items:
+            if item["namespace"] == item_namespace(kind) and item["key"] == session_id:
+                return item
+        return None
+
+    def put(self, body: dict[str, Any]) -> dict[str, Any]:
+        """The store's write: replace on a repeated (namespace, key), else append."""
+        self._clock += 1
+        stored = {**body, "timestamp": store_timestamp(self._clock)}
+        self.writes.append(stored)
+        for index, item in enumerate(self.items):
+            if item["namespace"] == body["namespace"] and item["key"] == body["key"]:
+                self.items[index] = stored
+                return stored
+        self.items.append(stored)
+        return stored
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
         assert request.url.path == "/api/v1/cognition-store/store", request.url.path
         if request.method == "POST":
             body = json.loads(request.content)
-            self.order.append(body["key"])
-            failure = self.fail_write.get(body["key"])
+            kind = kind_of(body["namespace"])
+            self.order.append(kind)
+            failure = self.fail_write.get(kind)
             if isinstance(failure, Exception):
                 raise failure
             if failure is not None:
                 return failure
-            stored = {**body, "timestamp": f"2026-01-01T00:00:{len(self.items):02d}Z"}
-            self.items.append(stored)
-            return httpx.Response(200, json=stored)
-        self.order.append("read:" + request.url.params.get("key", ""))
+            return httpx.Response(200, json=self.put(body))
+        wanted = dict(request.url.params)
+        self.order.append("read:" + kind_of(wanted.get("namespace", "")))
         if isinstance(self.fail_read, Exception):
             raise self.fail_read
         if self.fail_read is not None:
             return self.fail_read
-        wanted = dict(request.url.params)
+        # Exact-match filters, ANDed; an absent filter does not restrict.
         found = [
             i
             for i in self.items
-            if i["key"] == wanted.get("key")
-            and i["namespace"] == wanted.get("namespace") == STORE_NAMESPACE
-            and i["ce_id"] == wanted.get("ce_id")
-            and (i.get("metadata") or {}).get("session_id") == wanted.get("metadata.session_id")
+            if all(
+                (i.get("metadata") or {}).get(name.removeprefix("metadata.")) == value
+                if name.startswith("metadata.")
+                else i.get(name) == value
+                for name, value in wanted.items()
+            )
         ]
         return httpx.Response(200, json=found)
 

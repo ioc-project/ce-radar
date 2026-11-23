@@ -27,10 +27,25 @@ from oxp_client.types import UNSET
 
 from ioc_ce_security_detections.config import Settings
 
+# The OXP cognition store identifies an item by (namespace, key) alone and replaces an existing
+# item on a repeated pair, whatever its ce_id or metadata. The identity therefore carries the kind
+# of item (in the namespace) and the session (as the key): one item per kind and session.
 STORE_NAMESPACE = "ioc.ce.security-detections"
 STORE_KEY = "output"
 INPUT_KEY = "input"
 STATE_KEY = "state"
+ITEM_KINDS = (INPUT_KEY, STATE_KEY, STORE_KEY)
+
+
+def item_namespace(kind: str) -> str:
+    """The namespace of one kind of item: ``ioc.ce.security-detections.<kind>``.
+
+    Raises ``ValueError`` for a kind other than ``input``, ``state`` and ``output``, so a typo
+    can never write to a namespace of its own.
+    """
+    if kind not in ITEM_KINDS:
+        raise ValueError(f"unknown store item kind: {kind!r}")
+    return f"{STORE_NAMESPACE}.{kind}"
 
 
 def trace_id_from(events: Any) -> str | None:
@@ -44,16 +59,19 @@ def trace_id_from(events: Any) -> str | None:
 
 
 def build_item(
-    ce_id: str, session_id: str, key: str, value: Any, trace_id: str | None
+    ce_id: str, session_id: str, kind: str, value: Any, trace_id: str | None
 ) -> StoreItemRequest:
-    """One store item for ``key``. Raises ``ValueError`` when ``ce_id`` is not a UUID.
+    """One store item of ``kind`` (``input``, ``state`` or ``output``) for the session.
 
-    The event schema has no MAS id, so ``metadata.mas_id`` is never set.
+    The namespace names the kind and the key is the session id, unchanged, so the item's
+    identity in the store is per kind and session. Raises ``ValueError`` when ``ce_id`` is not a
+    UUID or ``kind`` is unknown. The event schema has no MAS id, so ``metadata.mas_id`` is never
+    set.
     """
     return StoreItemRequest(
         ce_id=UUID(ce_id),
-        namespace=STORE_NAMESPACE,
-        key=key,
+        namespace=item_namespace(kind),
+        key=session_id,
         value=value,
         metadata=StoreMetadata(session_id=session_id, trace_id=trace_id or UNSET),
     )
@@ -79,14 +97,17 @@ def _newest(items: list[StoreItem]) -> StoreItem:
 async def read_state_item(
     client: Client, settings: Settings, ce_id: str, session_id: str
 ) -> StateRead:
-    """The newest ``state`` item of the session. Reasons are status codes or class names only."""
+    """The session's ``state`` item: namespace of the state kind, key = the session id.
+
+    Reasons are status codes or class names only.
+    """
     try:
         async with asyncio.timeout(settings.check_timeout_seconds):
             response = await list_store_items.asyncio_detailed(
                 client=client,
                 ce_id=UUID(ce_id),
-                namespace=STORE_NAMESPACE,
-                key=STATE_KEY,
+                namespace=item_namespace(STATE_KEY),
+                key=session_id,
                 metadata_session_id=session_id,
             )
     except (TimeoutError, httpx.TimeoutException):
