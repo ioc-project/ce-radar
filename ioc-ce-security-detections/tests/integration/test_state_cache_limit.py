@@ -35,7 +35,7 @@ async def test_a_state_larger_than_the_limit_is_stored_but_never_cached_and_evic
         r.oxp.events["s1"] = debate(["a", "b"], 2, session="s1")
         await r.checker.run_round()
         assert r.cache.entries == 0 and r.cache.evictions == 0
-        assert len(r.oxp.stored_by_key("state")) == 1
+        assert len(r.oxp.stored_by_kind("state")) == 1
         reads = r.oxp.store_reads
         r.oxp.events["s1"] = debate(["a", "b"], 3, session="s1")
         await r.checker.run_round()

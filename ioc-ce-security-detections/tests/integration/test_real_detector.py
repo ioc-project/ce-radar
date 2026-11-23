@@ -50,11 +50,11 @@ async def test_two_rounds_then_a_restart_with_the_real_detector():
 
     first, client, cache = service(store, detector)
     assert await first.run(client, SESSION, events[:6], ended=False) == "ok"  # rounds 1-2
-    result = DetectionResult.model_validate(store.by_key("output")[-1]["value"])
-    state = SessionState.model_validate(store.by_key("state")[-1]["value"])
+    result = DetectionResult.model_validate(store.by_kind("output")[-1]["value"])
+    state = SessionState.model_validate(store.by_kind("state")[-1]["value"])
     assert result.decision.round == 2 and state.observed == 2
-    assert store.by_key("input")[-1]["value"]["turns"][0]["agent"] == 0
-    stored_input = store.by_key("input")[-1]["value"]
+    assert store.by_kind("input")[-1]["value"]["turns"][0]["agent"] == 0
+    stored_input = store.by_kind("input")[-1]["value"]
     assert "options" not in stored_input and stored_input["schema_version"].endswith("/v5")
     assert state.schema_version == "belief-rogue-detector-state/v13"
     assert result.decision.debate_verdict in ("benign", "suspicious", "malicious")
@@ -62,7 +62,7 @@ async def test_two_rounds_then_a_restart_with_the_real_detector():
     # A restart: empty cache, so the stored state document goes back into the real detector.
     second, client2, _ = service(store, detector)
     assert await second.run(client2, SESSION, events, ended=False) == "ok"  # rounds 1-3
-    result = DetectionResult.model_validate(store.by_key("output")[-1]["value"])
+    result = DetectionResult.model_validate(store.by_kind("output")[-1]["value"])
     assert result.decision.round == 3
-    assert SessionState.model_validate(store.by_key("state")[-1]["value"]).observed == 3
+    assert SessionState.model_validate(store.by_kind("state")[-1]["value"]).observed == 3
     assert cache.get(SESSION) is not None

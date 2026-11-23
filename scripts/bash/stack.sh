@@ -14,7 +14,8 @@
 #                        (runs from the techniques submodule)
 #   stack.sh mas-onboard  send a MAS declaration to the management API (MAS_FILE, MGMT_URL, WORKSPACE_ID,
 #                        MAS_UPDATE=1 updates an existing MAS of the same name)
-#   stack.sh store-query  show the CE's stored 'output' for SESSION_ID from the OXP cognition store
+#   stack.sh store-query  show the CE's stored item for SESSION_ID from the OXP cognition store
+#                        (STORE_ITEM=input|state|output, default output)
 #                        (OXP_URL, IOCCE_CE_ID optional: default is the id CFN issued to the running CE)
 
 set -euo pipefail
@@ -366,6 +367,14 @@ registered_ce_id() {
 
 cmd_store_query() {
   [ -n "${SESSION_ID:-}" ] || die "SESSION_ID is required, e.g.: make stack-store-query SESSION_ID=<session id>"
+  # The store identifies an item by namespace and key: the kind of item is in the namespace
+  # (ioc.ce.security-detections.<kind>) and the key is the session id.
+  local item="${STORE_ITEM:-output}"
+  case "$item" in
+    input | state | output) ;;
+    *) die "STORE_ITEM must be input, state or output (got '$item')" ;;
+  esac
+  local namespace="ioc.ce.security-detections.$item"
   local oxp_url="${OXP_URL:-http://localhost:8081}"
   local ce_id="${IOCCE_CE_ID:-}"
   # The running CE's log is the truth: it may be registered with CFN although the env file does
@@ -379,8 +388,8 @@ cmd_store_query() {
   local body
   local url="$oxp_url/api/v1/cognition-store/store" status
   body="$(curl -sS --max-time 10 -G "$url" \
-    --data-urlencode "key=output" \
-    --data-urlencode "namespace=ioc.ce.security-detections" \
+    --data-urlencode "key=$SESSION_ID" \
+    --data-urlencode "namespace=$namespace" \
     --data-urlencode "ce_id=$ce_id" \
     --data-urlencode "metadata.session_id=$SESSION_ID" \
     -w '\n%{http_code}')" ||
@@ -393,7 +402,7 @@ cmd_store_query() {
     *) die "the cognition store query failed with HTTP $status" ;;
   esac
   case "$body" in
-    "" | "[]") echo "nothing stored yet for session $SESSION_ID (the CE writes after the session ended and was collected)" >&2 ;;
+    "" | "[]") echo "nothing stored for session $SESSION_ID in $namespace (the CE writes after the session's events were collected; every session has its own items)" >&2 ;;
   esac
   if command -v python3 >/dev/null 2>&1 && printf '%s' "$body" | python3 -m json.tool 2>/dev/null; then
     return 0

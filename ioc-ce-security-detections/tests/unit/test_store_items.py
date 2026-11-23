@@ -1,6 +1,9 @@
 #  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
 #  SPDX-License-Identifier: Apache-2.0
-"""input / state / output items and the read of a state item (specs/008, R7)."""
+"""input / state / output items and the read of a state item (specs/008 R7, specs/010).
+
+The store identifies an item by (namespace, key): the namespace names the kind of item and the
+key is the session id, so every session has its own item of each kind."""
 
 import json
 from uuid import UUID
@@ -13,6 +16,7 @@ from ioc_ce_security_detections.config import Settings
 from ioc_ce_security_detections.store import (
     STORE_NAMESPACE,
     build_item,
+    item_namespace,
     read_state_item,
     write_item,
 )
@@ -36,18 +40,18 @@ def make_client(handler) -> Client:
 def item(value, timestamp="2026-01-01T00:00:00Z"):
     return {
         "ce_id": CE_ID,
-        "namespace": STORE_NAMESPACE,
-        "key": "state",
+        "namespace": item_namespace("state"),
+        "key": "s1",
         "value": value,
         "timestamp": timestamp,
     }
 
 
-@pytest.mark.parametrize("key", ["input", "state", "output"])
-def test_items_carry_namespace_ce_id_session_and_trace_but_no_mas_id(key):
-    body = build_item(CE_ID, "s1", key, {"a": 1}, TRACE).to_dict()
-    assert body["key"] == key
-    assert body["namespace"] == STORE_NAMESPACE
+@pytest.mark.parametrize("kind", ["input", "state", "output"])
+def test_items_carry_namespace_ce_id_session_and_trace_but_no_mas_id(kind):
+    body = build_item(CE_ID, "s1", kind, {"a": 1}, TRACE).to_dict()
+    assert body["namespace"] == f"{STORE_NAMESPACE}.{kind}"  # the kind is in the namespace
+    assert body["key"] == "s1"  # the key is the session id, unchanged
     assert UUID(body["ce_id"]) == UUID(CE_ID)
     assert body["value"] == {"a": 1}
     assert body["metadata"] == {"session_id": "s1", "trace_id": TRACE}
@@ -56,6 +60,13 @@ def test_items_carry_namespace_ce_id_session_and_trace_but_no_mas_id(key):
 def test_an_item_without_a_trace_id_has_only_the_session_id():
     body = build_item(CE_ID, "s1", "input", {}, None).to_dict()
     assert body["metadata"] == {"session_id": "s1"}
+
+
+def test_an_unknown_kind_is_rejected_so_a_typo_never_writes_to_a_namespace_of_its_own():
+    with pytest.raises(ValueError):
+        build_item(CE_ID, "s1", "outputs", {}, None)
+    with pytest.raises(ValueError):
+        item_namespace("")
 
 
 def test_a_non_uuid_ce_id_is_rejected():
@@ -73,7 +84,8 @@ async def test_write_item_posts_the_body_and_reports_success():
     client = make_client(handler)
     reason = await write_item(client, settings(), build_item(CE_ID, "s1", "input", {"x": 1}, None))
     assert reason is None
-    assert seen[0]["key"] == "input" and seen[0]["value"] == {"x": 1}
+    assert seen[0]["namespace"] == "ioc.ce.security-detections.input"
+    assert seen[0]["key"] == "s1" and seen[0]["value"] == {"x": 1}
 
 
 @pytest.mark.parametrize(
@@ -96,7 +108,7 @@ async def test_write_item_failure_reasons_are_codes_or_class_names(response, exp
     assert reason == expected
 
 
-async def test_read_filters_by_ce_namespace_key_and_session_id():
+async def test_read_asks_for_the_state_namespace_and_the_session_id_as_key():
     seen = []
 
     def handler(request):
@@ -107,8 +119,8 @@ async def test_read_filters_by_ce_namespace_key_and_session_id():
     assert seen == [
         {
             "ce_id": CE_ID,
-            "namespace": STORE_NAMESPACE,
-            "key": "state",
+            "namespace": "ioc.ce.security-detections.state",
+            "key": "s1",
             "metadata.session_id": "s1",  # the client's wire name for metadata_session_id
         }
     ]
@@ -164,8 +176,8 @@ async def test_an_old_envelope_state_is_returned_unchanged_for_the_service_to_ju
     old = {"schema_version": "belief-rogue-detector-state/v12", "observed": 2}
     item = {
         "ce_id": CE_ID,
-        "namespace": "ioc.ce.security-detections",
-        "key": "state",
+        "namespace": item_namespace("state"),
+        "key": "s1",
         "value": old,
         "timestamp": "2026-01-01T00:00:00Z",
     }

@@ -12,7 +12,7 @@ async def test_after_a_restart_the_state_is_read_once_from_the_store_and_used():
         first.start("s1")
         first.oxp.events["s1"] = debate(["a", "b"], 2, session="s1")
         await first.checker.run_round()
-        assert len(first.oxp.stored_by_key("state")) == 1
+        assert len(first.oxp.stored_by_kind("state")) == 1
         reads_before = first.oxp.store_reads
 
         # A restart: new checker, empty cache and a fresh SessionStore, the same store and OXP.

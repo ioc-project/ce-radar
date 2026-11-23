@@ -32,7 +32,7 @@ async def test_stop_returns_within_the_bound_and_the_abandoned_run_writes_nothin
         assert 0.15 <= elapsed < 1.5  # waited for the bound, not for the 30 s block
         r.detector.block.set()  # the abandoned thread finishes late
         await asyncio.sleep(0.1)
-        assert r.oxp.stored_by_key("state") == [] and r.oxp.stored_by_key("output") == []
+        assert r.oxp.stored_by_kind("state") == [] and r.oxp.stored_by_kind("output") == []
     finally:
         r.detector.block.set()
 
@@ -47,7 +47,7 @@ async def test_a_run_that_finishes_within_the_bound_is_recorded():
         await started(r)
         asyncio.get_running_loop().call_later(0.1, r.detector.block.set)
         await r.checker.stop()
-        assert len(r.oxp.stored_by_key("output")) == 1
+        assert len(r.oxp.stored_by_kind("output")) == 1
     finally:
         r.detector.block.set()
 

@@ -647,9 +647,23 @@ test_60_store_query() {
   local log
   log="$(cat "$FIXTURE/tool.log")"
   assert_contains "asks the OXP API" "$log" "http://localhost:8081/api/v1/cognition-store/store"
-  assert_contains "filters on the key" "$log" "key=output"
+  assert_contains "queries the output namespace by default" "$log" "namespace=ioc.ce.security-detections.output"
+  assert_contains "the key is the session id" "$log" "key=s 1"
+  assert_not_contains "the kind is not in the key" "$log" "key=output"
+  assert_contains "an unknown or empty result says nothing is stored for the session and item" "$OUT" "nothing stored for session s 1 in ioc.ce.security-detections.output"
   assert_contains "uses the CFN-issued ce_id" "$log" "ce_id=22222222-2222-2222-2222-222222222222"
   assert_contains "filters on the session" "$log" "metadata.session_id=s 1"
+
+  # STORE_ITEM picks the kind of item: the namespace changes, the key stays the session id.
+  for kind in input state output; do
+    run_stack store-query "FIXTURE_LOG=$FIXTURE/tool.log" SESSION_ID=x IOCCE_CE_ID=11111111-1111-1111-1111-111111111111 "STORE_ITEM=$kind"
+    assert_eq "STORE_ITEM=$kind succeeds" "0" "$RC"
+    assert_contains "STORE_ITEM=$kind queries its namespace" "$(tail -n 1 "$FIXTURE/tool.log")" "namespace=ioc.ce.security-detections.$kind"
+    assert_contains "STORE_ITEM=$kind keeps the session id as key" "$(tail -n 1 "$FIXTURE/tool.log")" "key=x"
+  done
+  run_stack store-query "FIXTURE_LOG=$FIXTURE/tool.log" SESSION_ID=x IOCCE_CE_ID=11111111-1111-1111-1111-111111111111 STORE_ITEM=outputs
+  assert_nonzero "an unknown STORE_ITEM fails" "$RC"
+  assert_contains "names the valid kinds" "$OUT" "input, state or output"
 
   run_stack store-query "FIXTURE_LOG=$FIXTURE/tool.log" SESSION_ID=x IOCCE_CE_ID=11111111-1111-1111-1111-111111111111 OXP_URL=http://oxp.test:1
   assert_contains "honours IOCCE_CE_ID" "$(cat "$FIXTURE/tool.log")" "ce_id=11111111-1111-1111-1111-111111111111"

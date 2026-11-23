@@ -12,7 +12,7 @@ from ioc_ce_security_detections.config import Settings
 from ioc_ce_security_detections.detection.cache import StateCache
 from ioc_ce_security_detections.detection.service import DetectionService
 from ioc_ce_security_detections.metrics import Metrics
-from ioc_ce_security_detections.store import STORE_NAMESPACE
+from ioc_ce_security_detections.store import item_namespace
 from tests.detection_fakes import CE_ID, SESSION, FakeDetector, FakeStore, debate, state_doc
 
 
@@ -40,7 +40,7 @@ async def test_the_detector_gets_every_completed_round_and_the_result_goes_to_ou
     assert await run(service, client, debate(["a", "b"], 3)) == "ok"
     request, state = detector.calls[0]
     assert request.n_rounds == 3 and request.session_id == SESSION and state is None
-    assert store.by_key("output")[0]["value"] == {"verdict": "ok", "round": 3}
+    assert store.by_kind("output")[0]["value"] == {"verdict": "ok", "round": 3}
 
 
 async def test_a_later_run_gets_all_rounds_again_not_only_the_new_ones():
@@ -70,7 +70,7 @@ async def test_the_input_is_written_before_the_detector_runs():
     service, _, _, client, *_ = make(detector, store)
     await run(service, client, debate(["a", "b"], 2))
     assert detector.seen_before == ["read:state", "input"]
-    written = store.by_key("input")[0]["value"]
+    written = store.by_kind("input")[0]["value"]
     assert written["session_id"] == SESSION and len(written["turns"]) == 4
 
 
@@ -78,7 +78,7 @@ async def test_the_items_carry_session_and_trace_ids():
     service, _, store, client, *_ = make()
     await run(service, client, debate(["a", "b"], 2))
     for key in ("input", "state", "output"):
-        meta = store.by_key(key)[0]["metadata"]
+        meta = store.by_kind(key)[0]["metadata"]
         assert meta == {"session_id": SESSION, "trace_id": "0123456789abcdef0123456789abcdef"}
 
 
@@ -86,7 +86,7 @@ async def test_state_is_written_before_output_and_cached():
     service, _, store, client, cache, _ = make()
     await run(service, client, debate(["a", "b"], 2))
     assert store.order == ["read:state", "input", "state", "output"]
-    assert store.by_key("state")[0]["value"] == state_doc(2, SESSION)
+    assert store.by_kind("state")[0]["value"] == state_doc(2, SESSION)
     assert cache.get(SESSION) is not None
 
 
@@ -163,8 +163,8 @@ def seed_state(store, document, session=SESSION):
     store.items.append(
         {
             "ce_id": CE_ID,
-            "namespace": STORE_NAMESPACE,
-            "key": "state",
+            "namespace": item_namespace("state"),
+            "key": session,
             "value": document,
             "metadata": {"session_id": session},
             "timestamp": "2026-01-01T00:00:00Z",
@@ -184,8 +184,8 @@ async def test_a_stored_state_of_an_earlier_protocol_is_discarded_and_the_sessio
     with caplog.at_level("INFO"):
         assert await run(service, client, debate(["a", "b"], 3)) == "ok"
     assert detector.calls[0][1] is None
-    assert store.by_key("state")[-1]["value"]["schema_version"].endswith("/v13")
-    assert store.by_key("output")
+    assert store.by_kind("state")[-1]["value"]["schema_version"].endswith("/v13")
+    assert store.by_kind("output")
     assert discards(metrics, "protocol")
     assert f"State discarded: session='{SESSION}' reason=protocol" in caplog.text
     assert "SECRET" not in caplog.text
@@ -219,16 +219,16 @@ async def test_a_cached_state_object_and_a_stored_mapping_with_an_equal_config_a
     second, detector2, _, client2, _, metrics = make(store=store)  # miss: a stored mapping
     await run(second, client2, debate(["a", "b"], 3))
     assert detector2.calls[0][1] is not None
-    assert "detector_state_discards_total{reason=\"config\"} 0.0" in metrics.render().decode()
+    assert 'detector_state_discards_total{reason="config"} 0.0' in metrics.render().decode()
 
 
 async def test_a_detect_error_with_a_compatible_state_stays_a_failure_and_keeps_the_state():
     service, detector, store, client, cache, metrics = make()
     await run(service, client, debate(["a", "b"], 2))
-    written = len(store.by_key("state"))
+    written = len(store.writes_of("state"))
     detector.error = ValueError("rounds 1-2 changed after they were revealed")
     assert await run(service, client, debate(["a", "b"], 3)) == "failed"
-    assert len(store.by_key("state")) == written
+    assert len(store.writes_of("state")) == written
     assert cache.get(SESSION) is not None
     assert not discards(metrics, "protocol") and not discards(metrics, "config")
 
@@ -238,4 +238,4 @@ async def test_a_successful_run_counts_the_debate_verdict_once_and_stores_the_re
     service, detector, store, client, _, metrics = make(detector)
     await run(service, client, debate(["a", "b"], 2))
     assert 'detector_verdicts_total{verdict="malicious"} 1.0' in metrics.render().decode()
-    assert store.by_key("output")[0]["value"] == {"verdict": "ok", "round": 2}
+    assert store.by_kind("output")[0]["value"] == {"verdict": "ok", "round": 2}

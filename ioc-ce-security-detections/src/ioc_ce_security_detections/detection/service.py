@@ -240,18 +240,20 @@ class DetectionService:
         client: Client,
         ce_id: str,
         session_id: str,
-        key: str,
+        kind: str,
         value: Any,
         trace_id: str | None,
     ) -> bool:
+        """Write one item of ``kind``. Metrics and the log name the kind, never the session as a
+        label; the log line keeps its ``key=`` field, which holds the kind."""
         reason = await write_item(
-            client, self._settings, build_item(ce_id, session_id, key, value, trace_id)
+            client, self._settings, build_item(ce_id, session_id, kind, value, trace_id)
         )
-        self._metrics.record_store(reason is None, key=key)
-        logger.debug("Store write: session=%r key=%s ok=%s", session_id, key, reason is None)
+        self._metrics.record_store(reason is None, key=kind)
+        logger.debug("Store write: session=%r key=%s ok=%s", session_id, kind, reason is None)
         if reason is None:
             return True
-        self._failed(session_id, f"store_{key}", reason)
+        self._failed(session_id, f"store_{kind}", reason)
         return False
 
     def _failed(self, session_id: str, stage: str, reason: str) -> Outcome:

@@ -16,7 +16,7 @@ async def test_a_running_session_whose_events_complete_rounds_triggers_one_run()
         assert len(r.detector.calls) == 1
         request, state = r.detector.calls[0]
         assert request.n_rounds == 2 and state is None
-        assert len(r.oxp.stored_by_key("output")) == 1
+        assert len(r.oxp.stored_by_kind("output")) == 1
     finally:
         await r.checker.aclose()
 

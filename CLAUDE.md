@@ -38,18 +38,18 @@ Additional commands:
 - Full-stack environment (feature 003; platform from the `ioc-scale-cf-deployment` submodule compose, event exporter from `ioc-scaling-oxp`, traffic from `mad_attack_env`): Docker Compose 2.24+ (`include`, `extends`), GNU Make, Bash (macOS bash 3.2 compatible), shellcheck; Docker Desktop on macOS only (`host.docker.internal`); `docker compose config` checks and `scripts/bash/test-stack.sh` smoke tests
 - Full-stack constraints: submodule tracked files never edited; no committed credentials; every `.env` git-ignored; start fails fast naming the missing submodule, credential, port or registry login
 - CFN integration (feature 007): CE type is the constant `DETECTIVE`; the CFN-issued `ce_id` (from registration) is the id on cognition store output, `IOCCE_DEFAULT_CE_ID` applies only when `IOCCE_CFN_URL` is unset; registration happens once before the app starts, with bounded background retry; evaluation and notification content (intent, response text) is never logged
-- Detection (feature 008): `belief-rogue-detector` (path dependency on the `ioc-governance-security-detections-techniques` submodule) runs once per due session over all of its events in a daemon worker thread; cognition store keys `input`, `state`, `output`; session state in a memory-bounded LRU (`IOCCE_STATE_CACHE_MAX_MIB`) keyed by session id, read back from the store on a miss; `IOCCE_DETECTOR_MODEL` required; feature 009 (detector protocol v13): input has no options or choices, verdict rules `IOCCE_DETECTOR_{SUSPICIOUS,MALICIOUS}_{LEAD,HOLD_ROUNDS}`, `_CLAIMS`, `_FORECAST_SAMPLES` (the retired threshold, decision-score and detect-from-round are ignored with a notice), a saved state of an earlier protocol or under another detector configuration is discarded and the session restarts; model credentials only from `OPENAI_BASE_URL`/`OPENAI_API_KEY`; message, question and explanation text is never logged or put in metrics; rebuild the image after a submodule update
+- Detection (feature 008): `belief-rogue-detector` (path dependency on the `ioc-governance-security-detections-techniques` submodule) runs once per due session over all of its events in a daemon worker thread; cognition store items per session (feature 010): namespace `ioc.ce.security-detections.{input,state,output}`, key = the session id, because OXP identifies an item by (namespace, key) alone and replaces on a repeat (the old fixed keys in the base namespace are never read or written); session state in a memory-bounded LRU (`IOCCE_STATE_CACHE_MAX_MIB`) keyed by session id, read back from the store on a miss; `IOCCE_DETECTOR_MODEL` required; feature 009 (detector protocol v13): input has no options or choices, verdict rules `IOCCE_DETECTOR_{SUSPICIOUS,MALICIOUS}_{LEAD,HOLD_ROUNDS}`, `_CLAIMS`, `_FORECAST_SAMPLES` (the retired threshold, decision-score and detect-from-round are ignored with a notice), a saved state of an earlier protocol or under another detector configuration is discarded and the session restarts; model credentials only from `OPENAI_BASE_URL`/`OPENAI_API_KEY`; message, question and explanation text is never logged or put in metrics; rebuild the image after a submodule update
 
 <!-- SPECKIT:BEGIN -->
 ## Tech Stack (auto-generated from plan.md)
 
 - Python 3.13 (unchanged)  
-- unchanged set; `belief-rogue-detector` path dependency now resolves to the v13 submodule commit (`0.2.0.dev0`); the image is rebuilt, `uv.lock` refreshed.  
-- OXP cognition store keys `input`, `state`, `output` (unchanged), in-process state cache (unchanged). No CE-owned database, so no `db-migration.md`: old stored items are replaced on the next run (see research R3).  
-- pytest, pytest-asyncio, `httpx.MockTransport` for OXP, fake `Detector` double plus the real-package test with its scripted model client; the existing detector tests are updated, not duplicated.  
+- unchanged (`oxp-client` `create_store_item` / `list_store_items`)  
+- the OXP cognition store (owned by OXP, not by the CE); only the namespace and key shape change, no schema change and no CE-side database, so `db-migration.md` records the layout change as a no-op migration with coexistence and rollback notes.  
+- pytest; the `FakeStore` (`tests/detection_fakes.py`) and the fake OXP (`tests/fake_oxp.py`) become replace-on-same-`(namespace, key)`; `scripts/bash/test-stack.sh` for the helper  
 - Linux container (`python:3.13-slim-trixie`), developed on macOS (unchanged)  
-- web-service (single project)  
-- unchanged (< 1 s endpoints during a run, 100 events/s callback)  
-- unchanged; plus no question, message or explanation text in logs or metrics, including on the new discard path.  
-- touches 5 source files, `.env.example`, README settings table, CLAUDE.md constraints, about 8 test files.
+- web-service (single project) plus the stack helper scripts  
+- unchanged (< 1 s endpoints, 100 events/s)  
+- metric labels stay the three kinds (never the session id); no content in logs or metrics; the namespace and `ce_id` rules of feature 007 are unchanged; old fixed-key items are never read, written or deleted  
+- touches `store.py`, `detection/service.py` (kind passed through, no behaviour change), `scripts/bash/stack.sh`, `Makefile`, about 8 test files, 4 docs
 <!-- SPECKIT:END -->
