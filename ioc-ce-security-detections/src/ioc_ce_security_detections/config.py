@@ -87,10 +87,15 @@ class Settings(BaseSettings):
     # Rogue-participant detector. The model is required; credentials come from OPENAI_API_KEY
     # and OPENAI_BASE_URL in the environment, never from IOCCE_* settings.
     detector_model: str = Field(min_length=1)
-    detector_threshold: float = Field(default=0.5, ge=0, le=1)
-    detector_decision_score: Literal["posterior", "margin"] = "posterior"
-    detector_detect_from_round: int = Field(default=1, ge=1)
+    # Verdict rules: an agent whose manipulator chance leads by `lead` for `hold_rounds` scored
+    # rounds in a row is suspicious (benign again once it no longer leads) or malicious (final).
+    detector_suspicious_lead: float = Field(default=1.25, gt=1, allow_inf_nan=False)
+    detector_suspicious_hold_rounds: int = Field(default=2, ge=1)
+    detector_malicious_lead: float = Field(default=4.0, gt=1, allow_inf_nan=False)
+    detector_malicious_hold_rounds: int = Field(default=2, ge=1)
     detector_judge: bool = True
+    detector_claims: bool = True
+    detector_forecast_samples: int = Field(default=1, ge=1, le=3)
     detector_timeout_seconds: float = Field(default=600, gt=0)
     detector_max_attempts: int = Field(default=8, ge=1)
     # Longest wait for a detector run in flight when the service stops.
@@ -121,6 +126,10 @@ class Settings(BaseSettings):
             raise ValueError("IOCCE_GRPC_PORT must differ from IOCCE_PORT")
         if self.notification_path.rstrip("/") == self.callback_path.rstrip("/"):
             raise ValueError("IOCCE_NOTIFICATION_PATH must differ from IOCCE_CALLBACK_PATH")
+        if self.detector_malicious_lead < self.detector_suspicious_lead:
+            raise ValueError(
+                "IOCCE_DETECTOR_MALICIOUS_LEAD must be at least IOCCE_DETECTOR_SUSPICIOUS_LEAD"
+            )
         return self
 
     @field_validator("oxp_api_base_url")

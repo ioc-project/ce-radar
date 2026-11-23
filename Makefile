@@ -20,7 +20,7 @@ stack-down: ## Stop the full stack and keep stored data
 stack-clean: ## Stop the full stack and delete stored data
 	@scripts/bash/stack.sh clean
 
-stack-experiment: ## Run experiments to generate events (EXPERIMENT_APP=colluding-hiddenbench[default]|colluding-mmlupro)
+stack-experiment: ## Run a traced experiment from deploy/mad_attack_env/ to generate events, with prompt content captured (EXPERIMENT_APP=colluding-hiddenbench[default]|colluding-mmlupro; LOG_LEVEL optional)
 	@scripts/bash/stack.sh experiment
 
 stack-store-query: ## Show the CE's stored 'output' for a session (SESSION_ID=<id>; OXP_URL, IOCCE_CE_ID optional: the ce_id to query, default IOCCE_DEFAULT_CE_ID)

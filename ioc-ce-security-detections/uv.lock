@@ -112,7 +112,7 @@ wheels = [
 
 [[package]]
 name = "belief-rogue-detector"
-version = "0.1.0"
+version = "0.2.0.dev0"
 source = { directory = "../ioc-governance-security-detections-techniques/library" }
 dependencies = [
     { name = "openai" },
@@ -128,7 +128,9 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "jsonschema", specifier = ">=4.18" },
+    { name = "mypy", specifier = ">=2.4" },
     { name = "pytest", specifier = ">=8" },
+    { name = "ruff", specifier = ">=0.15" },
     { name = "uv-build", specifier = ">=0.9.18,<0.14" },
 ]
 

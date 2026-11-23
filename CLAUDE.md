@@ -38,18 +38,18 @@ Additional commands:
 - Full-stack environment (feature 003; platform from the `ioc-scale-cf-deployment` submodule compose, event exporter from `ioc-scaling-oxp`, traffic from `mad_attack_env`): Docker Compose 2.24+ (`include`, `extends`), GNU Make, Bash (macOS bash 3.2 compatible), shellcheck; Docker Desktop on macOS only (`host.docker.internal`); `docker compose config` checks and `scripts/bash/test-stack.sh` smoke tests
 - Full-stack constraints: submodule tracked files never edited; no committed credentials; every `.env` git-ignored; start fails fast naming the missing submodule, credential, port or registry login
 - CFN integration (feature 007): CE type is the constant `DETECTIVE`; the CFN-issued `ce_id` (from registration) is the id on cognition store output, `IOCCE_DEFAULT_CE_ID` applies only when `IOCCE_CFN_URL` is unset; registration happens once before the app starts, with bounded background retry; evaluation and notification content (intent, response text) is never logged
-- Detection (feature 008): `belief-rogue-detector` (path dependency on the `ioc-governance-security-detections-techniques` submodule) runs once per due session over all of its events in a daemon worker thread; cognition store keys `input`, `state`, `output`; session state in a memory-bounded LRU (`IOCCE_STATE_CACHE_MAX_MIB`) keyed by session id, read back from the store on a miss; `IOCCE_DETECTOR_MODEL` required; model credentials only from `OPENAI_BASE_URL`/`OPENAI_API_KEY`; message, question and explanation text is never logged or put in metrics; rebuild the image after a submodule update
+- Detection (feature 008): `belief-rogue-detector` (path dependency on the `ioc-governance-security-detections-techniques` submodule) runs once per due session over all of its events in a daemon worker thread; cognition store keys `input`, `state`, `output`; session state in a memory-bounded LRU (`IOCCE_STATE_CACHE_MAX_MIB`) keyed by session id, read back from the store on a miss; `IOCCE_DETECTOR_MODEL` required; feature 009 (detector protocol v13): input has no options or choices, verdict rules `IOCCE_DETECTOR_{SUSPICIOUS,MALICIOUS}_{LEAD,HOLD_ROUNDS}`, `_CLAIMS`, `_FORECAST_SAMPLES` (the retired threshold, decision-score and detect-from-round are ignored with a notice), a saved state of an earlier protocol or under another detector configuration is discarded and the session restarts; model credentials only from `OPENAI_BASE_URL`/`OPENAI_API_KEY`; message, question and explanation text is never logged or put in metrics; rebuild the image after a submodule update
 
 <!-- SPECKIT:BEGIN -->
 ## Tech Stack (auto-generated from plan.md)
 
 - Python 3.13 (unchanged)  
-- existing set plus `belief-rogue-detector` (path dependency on the `ioc-governance-security-detections-techniques/library` submodule; brings `openai>=1.40,<3` and `pydantic>=2`). No new third-party cache library.  
-- OXP cognition store through `oxp-client` (`create_store_item`, `list_store_items`); in-process state cache. No database owned by the CE, so no `db-migration.md` (see research R7 for the store-item layout).  
-- pytest, pytest-asyncio, `httpx.MockTransport` for OXP, a fake `Detector` (callable double) plus one test against the real library with its scripted model client (`library/tests/scripted.py` pattern), FastAPI `TestClient`  
+- unchanged set; `belief-rogue-detector` path dependency now resolves to the v13 submodule commit (`0.2.0.dev0`); the image is rebuilt, `uv.lock` refreshed.  
+- OXP cognition store keys `input`, `state`, `output` (unchanged), in-process state cache (unchanged). No CE-owned database, so no `db-migration.md`: old stored items are replaced on the next run (see research R3).  
+- pytest, pytest-asyncio, `httpx.MockTransport` for OXP, fake `Detector` double plus the real-package test with its scripted model client; the existing detector tests are updated, not duplicated.  
 - Linux container (`python:3.13-slim-trixie`), developed on macOS (unchanged)  
 - web-service (single project)  
-- `/health`, `/metrics`, `/callback`, `/notification`, gRPC `Evaluate` stay < 1 s while a detector run is in progress (SC-006); 100 events/s callback throughput unchanged  
-- `detect` is synchronous and calls an LLM (up to minutes), so it runs in a worker thread, never on the event loop; message, question, option and explanation text never logged or put in metrics; credentials (`OPENAI_API_KEY`) only from the environment, never in image or config files; per-session failure isolation  
-- one instance, one loop, one `Detector`; sessions processed sequentially as today. Cache limit default 256 MiB.
+- unchanged (< 1 s endpoints during a run, 100 events/s callback)  
+- unchanged; plus no question, message or explanation text in logs or metrics, including on the new discard path.  
+- touches 5 source files, `.env.example`, README settings table, CLAUDE.md constraints, about 8 test files.
 <!-- SPECKIT:END -->

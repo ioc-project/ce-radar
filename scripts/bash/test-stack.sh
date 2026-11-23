@@ -564,12 +564,13 @@ test_40_clean_removes_volumes_only_through_docker() {
 # Fixture plus the techniques submodule marker and stubbed `make` and `curl` (recorded in $FIXTURE/tool.log).
 new_experiment_fixture() {
   new_stack_fixture
-  mkdir -p "$FIXTURE/ioc-governance-security-detections-techniques/mad_attack_env"
-  : >"$FIXTURE/ioc-governance-security-detections-techniques/mad_attack_env/Makefile"
-  printf '#!/usr/bin/env bash\necho "make $*" >>"$FIXTURE_LOG"\n' >"$FIXTURE/bin/make"
+  mkdir -p "$FIXTURE/ioc-governance-security-detections-techniques/mad_attack_env" "$FIXTURE/deploy/mad_attack_env"
+  : >"$FIXTURE/ioc-governance-security-detections-techniques/mad_attack_env/pyproject.toml"
+  : >"$FIXTURE/deploy/mad_attack_env/hiddenbench-colluding.yaml"
+  : >"$FIXTURE/deploy/mad_attack_env/mmlupro-colluding.yaml"
   printf '#!/usr/bin/env bash\necho "curl $*" >>"$FIXTURE_LOG"\n[ -z "${STUB_APP_DOWN:-}" ]\n' >"$FIXTURE/bin/curl"
   printf '#!/usr/bin/env bash\necho "uv $*" >>"$FIXTURE_LOG"\n' >"$FIXTURE/bin/uv"
-  chmod +x "$FIXTURE/bin/make" "$FIXTURE/bin/curl" "$FIXTURE/bin/uv"
+  chmod +x "$FIXTURE/bin/curl" "$FIXTURE/bin/uv"
   : >"$FIXTURE/tool.log"
 }
 
@@ -581,7 +582,8 @@ test_50_experiment_defaults_to_hiddenbench() {
   new_experiment_fixture
   run_experiment
   assert_eq "experiment succeeds" "0" "$RC"
-  assert_contains "runs the traced hiddenbench target" "$(cat "$FIXTURE/tool.log")" "make -C ioc-governance-security-detections-techniques/mad_attack_env colluding-hiddenbench-otel"
+  assert_contains "runs the app with the stack's hiddenbench config" "$(cat "$FIXTURE/tool.log")" "deploy/mad_attack_env/hiddenbench-colluding.yaml --log_level INFO"
+  assert_contains "runs it from the techniques project" "$(cat "$FIXTURE/tool.log")" "uv run --project ioc-governance-security-detections-techniques/mad_attack_env mad-attack"
   assert_eq "no docker call" "" "$(docker_calls)"
   cleanup_fixture
 }
@@ -592,12 +594,12 @@ test_53_experiment_colluding_apps() {
     new_experiment_fixture
     run_experiment "EXPERIMENT_APP=colluding-$app"
     assert_eq "colluding-$app succeeds" "0" "$RC"
-    assert_contains "colluding-$app runs the traced target" "$(cat "$FIXTURE/tool.log")" "make -C ioc-governance-security-detections-techniques/mad_attack_env colluding-$app-otel"
+    assert_contains "colluding-$app runs the app with its config" "$(cat "$FIXTURE/tool.log")" "deploy/mad_attack_env/$app-colluding.yaml"
     cleanup_fixture
   done
 
   new_experiment_fixture
-  rm -f "$FIXTURE/ioc-governance-security-detections-techniques/mad_attack_env/Makefile"
+  rm -f "$FIXTURE/ioc-governance-security-detections-techniques/mad_attack_env/pyproject.toml"
   run_experiment EXPERIMENT_APP=colluding-mmlupro
   assert_nonzero "missing techniques submodule fails" "$RC"
   assert_contains "points at submodule update" "$OUT" "git submodule update --init --recursive"
@@ -607,7 +609,14 @@ test_53_experiment_colluding_apps() {
   run_experiment EXPERIMENT_APP=colluding-mmlupro STUB_APP_DOWN=1
   assert_nonzero "unreachable collector fails" "$RC"
   assert_contains "names the collector" "$OUT" "http://localhost:4318"
-  assert_not_contains "make never started" "$(cat "$FIXTURE/tool.log")" "make -C"
+  assert_not_contains "the app never started" "$(cat "$FIXTURE/tool.log")" "mad-attack"
+  cleanup_fixture
+
+  new_experiment_fixture
+  rm -f "$FIXTURE/deploy/mad_attack_env/mmlupro-colluding.yaml"
+  run_experiment EXPERIMENT_APP=colluding-mmlupro
+  assert_nonzero "a missing stack config fails" "$RC"
+  assert_contains "names the config" "$OUT" "deploy/mad_attack_env/mmlupro-colluding.yaml"
   cleanup_fixture
 
   new_experiment_fixture
@@ -649,6 +658,13 @@ test_60_store_query() {
   sed -i.bak 's/^IOCCE_CFN_URL=.*/IOCCE_CFN_URL=/' "$FIXTURE/.env"
   run_stack store-query "FIXTURE_LOG=$FIXTURE/tool.log" SESSION_ID=x
   assert_contains "without CFN, uses the default ce_id" "$(cat "$FIXTURE/tool.log")" "ce_id=bbb8abd7-982b-4d07-908d-bc0204930d30"
+
+  # The env file does not set IOCCE_CFN_URL but the running CE registered anyway (the URL came
+  # from the compose file or the shell): the id in the CE log wins over the default.
+  run_stack store-query "FIXTURE_LOG=$FIXTURE/tool.log" SESSION_ID=x \
+    "STUB_CE_LOG=INFO CE registered: ce_id=33333333-3333-3333-3333-333333333333 cfn_id=c1
+"
+  assert_contains "a registered CE's id wins even when the env file has no CFN URL" "$(cat "$FIXTURE/tool.log")" "ce_id=33333333-3333-3333-3333-333333333333"
 
   run_stack store-query "FIXTURE_LOG=$FIXTURE/tool.log" SESSION_ID=x STUB_APP_DOWN=1
   assert_nonzero "unreachable OXP fails" "$RC"

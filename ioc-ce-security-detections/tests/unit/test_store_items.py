@@ -158,3 +158,18 @@ async def test_a_failed_read_is_a_reason_not_a_missing_state(response, expected)
 
     read = await read_state_item(make_client(handler), settings(), CE_ID, "s1")
     assert read.value is None and read.reason == expected
+
+
+async def test_an_old_envelope_state_is_returned_unchanged_for_the_service_to_judge():
+    old = {"schema_version": "belief-rogue-detector-state/v12", "observed": 2}
+    item = {
+        "ce_id": CE_ID,
+        "namespace": "ioc.ce.security-detections",
+        "key": "state",
+        "value": old,
+        "timestamp": "2026-01-01T00:00:00Z",
+    }
+    read = await read_state_item(
+        make_client(lambda request: httpx.Response(200, json=[item])), settings(), CE_ID, "s1"
+    )
+    assert read.reason is None and read.value == old

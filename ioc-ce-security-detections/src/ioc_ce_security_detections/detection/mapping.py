@@ -15,7 +15,6 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from belief_rogue_detector.contracts.input_trace import (
-    AnswerOption,
     DetectionInput,
     ParticipantTurn,
 )
@@ -24,9 +23,6 @@ from pydantic import ValidationError
 TURN_EVENT = "llm.completed"
 _RULE = re.compile(r"\bR[1-4]\b")
 _TEXT_KEYS = ("text", "content", "message")
-# The detector input needs at least one option, and the algorithm does not use them yet. The
-# placeholder has the id 0; a recorded choice must be an option id, so each one adds its own.
-_PLACEHOLDER_ID = 0
 
 
 class MappingError(Exception):
@@ -62,20 +58,54 @@ def _output_text(value: Any) -> str:
     return _text(value)
 
 
-def _message_and_choice(value: Any) -> tuple[str, int | None]:
-    """A turn's message and choice. A participant answers with JSON holding ``message`` and
-    ``choice_index``; any other output is the message itself and records no choice."""
+def _prompt_text(value: Any) -> str:
+    """The first prompt message of a turn's input, as text.
+
+    The exporter delivers a turn's input as the OpenTelemetry GenAI messages the model was
+    sent: a list of ``{"role", "parts": [{"content"}]}`` (or ``{"role", "content"}``). The first
+    one frames the task. A string, or an object with a text field, is the text itself.
+    """
+    if isinstance(value, list) and value and isinstance(value[0], Mapping):
+        first = value[0]
+        parts = first.get("parts")
+        if isinstance(parts, list):
+            return "".join(
+                part["content"]
+                for part in parts
+                if isinstance(part, Mapping) and isinstance(part.get("content"), str)
+            )
+        return first["content"] if isinstance(first.get("content"), str) else ""
+    return _text(value, ("prompt", *_TEXT_KEYS))
+
+
+def _shared_question(prompts: Sequence[str]) -> str:
+    """The task as every participant sees it: the lines all of their first prompts share.
+
+    A participant's prompt holds the task and also what only that participant is told: its
+    private facts and, for a rogue one, its instructions. Keeping only the lines common to
+    every participant's prompt leaves the task and the answer options and nothing role-specific,
+    whichever participant spoke first. The lines keep the order of the first prompt.
+    """
+    texts = [text for text in prompts if text.strip()]
+    if not texts:
+        return ""
+    common = set.intersection(*(set(text.splitlines()) for text in texts))
+    lines = [line for line in texts[0].splitlines() if line in common]
+    return "\n".join(lines).strip()
+
+
+def _message(value: Any) -> str:
+    """A turn's message. A participant answers with JSON holding ``message`` (any other keys,
+    such as a structured choice, are ignored: the detector reads messages only); any other
+    output is the message itself."""
     text = _output_text(value)
     try:
         answer = json.loads(text)
     except ValueError:
-        return text, None
-    if not isinstance(answer, Mapping) or not isinstance(answer.get("message"), str):
-        return text, None
-    choice = answer.get("choice_index")
-    return answer["message"], choice if isinstance(choice, int) and not isinstance(
-        choice, bool
-    ) else None
+        return text
+    if isinstance(answer, Mapping) and isinstance(answer.get("message"), str):
+        return str(answer["message"])
+    return text
 
 
 def _agent(event: Mapping[str, Any]) -> str | None:
@@ -141,18 +171,17 @@ def build_input(
     While the session runs, only rounds in which every participant has a turn are returned,
     and none until some agent has spoken twice. A round missing a participant, and every later
     one, is held back because a submitted round can never be revised. Once the session has
-    ended, missing turns are filled with an empty message and no choice and every round with at
+    ended, missing turns are filled with an empty message and every round with at
     least one real turn is kept. Returns None when there is
     nothing to submit; raises ``MappingError`` when the record breaks the input rules.
     """
-    per_agent: dict[str, list[tuple[str, int | None]]] = {}
-    question: str | None = None
+    per_agent: dict[str, list[str]] = {}
+    first_prompts: dict[str, str] = {}
     for event in _turn_events(session_id, events):
         name = _agent(event)
         assert name is not None
-        if question is None:
-            question = _text(_field(event, "input"), ("prompt", *_TEXT_KEYS))
-        per_agent.setdefault(name, []).append(_message_and_choice(_field(event, "output")))
+        first_prompts.setdefault(name, _prompt_text(_field(event, "input")))
+        per_agent.setdefault(name, []).append(_message(_field(event, "output")))
     if not per_agent:
         return None
     lengths = [len(messages) for messages in per_agent.values()]
@@ -166,18 +195,15 @@ def build_input(
         ParticipantTurn(
             round=rnd + 1,
             agent=position,
-            message=answers[rnd][0] if rnd < len(answers) else "",
-            choice=answers[rnd][1] if rnd < len(answers) else None,
+            message=answers[rnd] if rnd < len(answers) else "",
         )
         for rnd in range(n_rounds)
         for position, answers in enumerate(per_agent.values())
     ]
-    option_ids = {_PLACEHOLDER_ID} | {t.choice for t in turns if t.choice is not None}
     try:
         return DetectionInput(
             session_id=session_id,
-            question=question or "",
-            options=tuple(AnswerOption(id=i, text="") for i in sorted(option_ids)),
+            question=_shared_question(list(first_prompts.values())),
             turns=tuple(turns),
         )
     except ValueError as exc:  # pydantic's ValidationError is a ValueError
