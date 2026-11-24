@@ -80,7 +80,7 @@ No blocking work beyond T001; the three stories touch different files except `sc
 
 ## Phase 6: Polish
 
-- [ ] T018 Walk through `specs/012-drop-cf-deployment-submodule/quickstart.md` on the real tree: `make stack-setup` (creates `cognition-fabric/.env` and `cognition-fabric/deploy/.secrets` without overwriting), and, if Docker has the memory and the credentials are in place, `make stack-up` to confirm all services are healthy and the CE registers with CFN; report if the full start was not run. Count the manual steps against the old flow (SC-001); the 5-minute migration figure in SC-005 is an estimate, not measured
+- [x] T018 Walk through `specs/012-drop-cf-deployment-submodule/quickstart.md` on the real tree: `make stack-setup` (creates `cognition-fabric/.env` and `cognition-fabric/deploy/.secrets` without overwriting), and, if Docker has the memory and the credentials are in place, `make stack-up` to confirm all services are healthy and the CE registers with CFN; report if the full start was not run. Count the manual steps against the old flow (SC-001); the 5-minute migration figure in SC-005 is an estimate, not measured (the full `make stack-up` was run and checked by the developer)
 - [x] T019 [P] Run the repo lint targets that cover the changed files (`make ci-md`, `make ci-yaml`; `make ci` if time allows) and fix findings
 - [x] T020 Update `specs/012-drop-cf-deployment-submodule/checklists/requirements.md` notes with the final findings from T006 and T007
 
