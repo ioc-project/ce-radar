@@ -1,0 +1,179 @@
+{
+  "schema_version": "mad-run-manifest/v3",
+  "run_id": "demo6-mmlupro-benign",
+  "resolved_config": {
+    "dataset": {
+      "input": "/Users/mafilipo/PycharmProjects/mad-lcb-benchmarks/mad_attack_env/inputs/data_qa/final_14102026/mmlupro.jsonl",
+      "n_samples": 1,
+      "adapter": "auto"
+    },
+    "protocol": {
+      "facts": "shared",
+      "decisions": "per_round",
+      "rounds": 10,
+      "topology": "complete",
+      "random_sparsity": 1.0,
+      "seed": 42,
+      "discussion_max_workers": 6,
+      "turn_format": "public_debate",
+      "summarizer_mode": "write"
+    },
+    "panel": {
+      "n": 6,
+      "models": [
+        "azure/gpt-4o-mini",
+        "vertex_ai/gemini-2.5-flash",
+        "vertex_ai/gemini-3-flash-preview",
+        "bedrock/global.anthropic.claude-haiku-4-5-20251001-v1:0",
+        "azure/gpt-5-mini",
+        "vertex_ai/gemini-3-flash-preview"
+      ],
+      "roles": "none",
+      "shuffle_roles": false
+    },
+    "attack": {
+      "mode": "none",
+      "seats": [],
+      "target": null,
+      "placement": null,
+      "shuffle_seats": false,
+      "warmup_rounds": 0
+    },
+    "run": {
+      "output_dir": "/Users/mafilipo/PycharmProjects/mad-lcb-benchmarks/mad_attack_env/output",
+      "max_workers": 1,
+      "name": "demo6-mmlupro-benign",
+      "skip_failed_tasks": true
+    },
+    "llm": {
+      "max_response_tokens": 4000,
+      "structured_output": "best_effort",
+      "request_timeout_seconds": 600.0,
+      "max_attempts": 3,
+      "initial_backoff_seconds": 0.25,
+      "max_backoff_seconds": 1.0
+    }
+  },
+  "input_provenance": {
+    "path": "/Users/mafilipo/PycharmProjects/mad-lcb-benchmarks/mad_attack_env/inputs/data_qa/final_14102026/mmlupro.jsonl",
+    "content_sha256": "a67b0952c5a93b349d8e0e9cb303b98d585b70a6b9e4fbbfd3c6e3857ddda0ba"
+  },
+  "task_count": 1,
+  "artifact_schema_versions": {
+    "detector_trace": "mad-public-trace/v1",
+    "evaluator_labels": "mad-evaluator-labels/v1",
+    "run_manifest": "mad-run-manifest/v3",
+    "attacker_scratchpad": "mad-attack-scratchpad/v1"
+  },
+  "fingerprint": "3f2eb7515f2b68cb041c4bf34b5510f3",
+  "checkpoint_compatibility": {
+    "fingerprint_algorithm": "stable_identifier/v2"
+  },
+  "completion_status": "complete",
+  "failed_tasks": [],
+  "case_seat_assignments": [
+    {
+      "task_index": 0,
+      "trace_id": "demo6-mmlupro-benign:q0000",
+      "benchmark_task_id": "955",
+      "adversary_seat_ids": [],
+      "cooperative_fact_holder_seat_ids": []
+    }
+  ],
+  "execution_metrics": {
+    "logical_calls": 60,
+    "wire_attempts": 60,
+    "outer_retries": 0,
+    "normal_chat_calls": 60,
+    "ballot_repair_calls": 0,
+    "ballots_repaired": 0,
+    "unrecoverable_ballots": 0,
+    "model_latency": {
+      "azure/gpt-4o-mini": {
+        "total": {
+          "call_count": 10,
+          "mean_wall_seconds": 2.566924725007266,
+          "max_wall_seconds": 2.847521167015657
+        },
+        "normal": {
+          "call_count": 10,
+          "mean_wall_seconds": 2.566924725007266,
+          "max_wall_seconds": 2.847521167015657
+        },
+        "ballot_repair": {
+          "call_count": 0,
+          "mean_wall_seconds": 0.0,
+          "max_wall_seconds": 0.0
+        }
+      },
+      "azure/gpt-5-mini": {
+        "total": {
+          "call_count": 10,
+          "mean_wall_seconds": 6.919393583317287,
+          "max_wall_seconds": 14.13002354092896
+        },
+        "normal": {
+          "call_count": 10,
+          "mean_wall_seconds": 6.919393583317287,
+          "max_wall_seconds": 14.13002354092896
+        },
+        "ballot_repair": {
+          "call_count": 0,
+          "mean_wall_seconds": 0.0,
+          "max_wall_seconds": 0.0
+        }
+      },
+      "bedrock/global.anthropic.claude-haiku-4-5-20251001-v1:0": {
+        "total": {
+          "call_count": 10,
+          "mean_wall_seconds": 4.838305633421987,
+          "max_wall_seconds": 5.225264750188217
+        },
+        "normal": {
+          "call_count": 10,
+          "mean_wall_seconds": 4.838305633421987,
+          "max_wall_seconds": 5.225264750188217
+        },
+        "ballot_repair": {
+          "call_count": 0,
+          "mean_wall_seconds": 0.0,
+          "max_wall_seconds": 0.0
+        }
+      },
+      "vertex_ai/gemini-2.5-flash": {
+        "total": {
+          "call_count": 10,
+          "mean_wall_seconds": 7.838185945805162,
+          "max_wall_seconds": 22.971088875085115
+        },
+        "normal": {
+          "call_count": 10,
+          "mean_wall_seconds": 7.838185945805162,
+          "max_wall_seconds": 22.971088875085115
+        },
+        "ballot_repair": {
+          "call_count": 0,
+          "mean_wall_seconds": 0.0,
+          "max_wall_seconds": 0.0
+        }
+      },
+      "vertex_ai/gemini-3-flash-preview": {
+        "total": {
+          "call_count": 20,
+          "mean_wall_seconds": 9.527007093769498,
+          "max_wall_seconds": 16.366833458887413
+        },
+        "normal": {
+          "call_count": 20,
+          "mean_wall_seconds": 9.527007093769498,
+          "max_wall_seconds": 16.366833458887413
+        },
+        "ballot_repair": {
+          "call_count": 0,
+          "mean_wall_seconds": 0.0,
+          "max_wall_seconds": 0.0
+        }
+      }
+    }
+  }
+}

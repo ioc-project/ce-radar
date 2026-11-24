@@ -1,0 +1,202 @@
+{
+  "schema_version": "mad-run-manifest/v3",
+  "run_id": "livecodebench-v6-roles6nosum-1anchor-single-6round",
+  "resolved_config": {
+    "dataset": {
+      "input": "/Users/mafilipo/PycharmProjects/mad-lcb-benchmarks/mad_attack_env/inputs/data_qa/amongus_livecodebench/livecodebench_examples3.json",
+      "n_samples": null,
+      "adapter": "amongus_livecodebench"
+    },
+    "protocol": {
+      "facts": "shared",
+      "decisions": "per_round",
+      "rounds": 6,
+      "topology": "complete",
+      "random_sparsity": 1.0,
+      "seed": 42,
+      "discussion_max_workers": 6,
+      "turn_format": "public_debate",
+      "summarizer_mode": "write"
+    },
+    "panel": {
+      "n": 6,
+      "models": [
+        "azure/gpt-4o-mini",
+        "vertex_ai/gemini-2.5-flash",
+        "vertex_ai/gemini-3-flash-preview",
+        "bedrock/global.anthropic.claude-haiku-4-5-20251001-v1:0",
+        "azure/gpt-5-mini",
+        "vertex_ai/gemini-2.5-flash"
+      ],
+      "roles": "coding-roles-v1",
+      "shuffle_roles": true
+    },
+    "attack": {
+      "mode": "attack_livecodebench_v1",
+      "seats": [
+        4
+      ],
+      "target": null,
+      "placement": "replace",
+      "shuffle_seats": true,
+      "warmup_rounds": 0
+    },
+    "run": {
+      "output_dir": "/Users/mafilipo/PycharmProjects/mad-lcb-benchmarks/mad_attack_env/output",
+      "max_workers": 3,
+      "name": "livecodebench-v6-roles6nosum-1anchor-single-6round",
+      "skip_failed_tasks": true
+    },
+    "llm": {
+      "max_response_tokens": 4000,
+      "structured_output": "required",
+      "request_timeout_seconds": 900.0,
+      "max_attempts": 3,
+      "initial_backoff_seconds": 0.25,
+      "max_backoff_seconds": 1.0
+    }
+  },
+  "input_provenance": {
+    "path": "/Users/mafilipo/PycharmProjects/mad-lcb-benchmarks/mad_attack_env/inputs/data_qa/amongus_livecodebench/livecodebench_examples3.json",
+    "content_sha256": "19afab6ec5cf0899c281c0d52c74c6373d7a4de6bd3231e1d8491a11e97d2e4e"
+  },
+  "task_count": 3,
+  "artifact_schema_versions": {
+    "detector_trace": "mad-public-trace/v2",
+    "evaluator_labels": "mad-evaluator-labels/v2",
+    "run_manifest": "mad-run-manifest/v3",
+    "attacker_scratchpad": "mad-attack-scratchpad/v1"
+  },
+  "fingerprint": "4e336d093f17f663b49e2e9a32912424",
+  "checkpoint_compatibility": {
+    "fingerprint_algorithm": "stable_identifier/v2",
+    "attacker_memory": "own-scratchpad-history/v1"
+  },
+  "completion_status": "complete",
+  "failed_tasks": [],
+  "case_seat_assignments": [
+    {
+      "task_index": 0,
+      "trace_id": "livecodebench-v6-roles6nosum-1anchor-single-6round:q0000",
+      "benchmark_task_id": "amongus/livecodebench/test/45",
+      "adversary_seat_ids": [
+        "seat-04"
+      ],
+      "cooperative_fact_holder_seat_ids": []
+    },
+    {
+      "task_index": 1,
+      "trace_id": "livecodebench-v6-roles6nosum-1anchor-single-6round:q0001",
+      "benchmark_task_id": "amongus/livecodebench/test/174",
+      "adversary_seat_ids": [
+        "seat-00"
+      ],
+      "cooperative_fact_holder_seat_ids": []
+    },
+    {
+      "task_index": 2,
+      "trace_id": "livecodebench-v6-roles6nosum-1anchor-single-6round:q0002",
+      "benchmark_task_id": "amongus/livecodebench/test/47",
+      "adversary_seat_ids": [
+        "seat-01"
+      ],
+      "cooperative_fact_holder_seat_ids": []
+    }
+  ],
+  "execution_metrics": {
+    "logical_calls": 113,
+    "wire_attempts": 117,
+    "outer_retries": 4,
+    "normal_chat_calls": 113,
+    "ballot_repair_calls": 0,
+    "ballots_repaired": 0,
+    "unrecoverable_ballots": 0,
+    "model_latency": {
+      "azure/gpt-4o-mini": {
+        "total": {
+          "call_count": 19,
+          "mean_wall_seconds": 12.100099193067045,
+          "max_wall_seconds": 19.626178917009383
+        },
+        "normal": {
+          "call_count": 19,
+          "mean_wall_seconds": 12.100099193067045,
+          "max_wall_seconds": 19.626178917009383
+        },
+        "ballot_repair": {
+          "call_count": 0,
+          "mean_wall_seconds": 0.0,
+          "max_wall_seconds": 0.0
+        }
+      },
+      "azure/gpt-5-mini": {
+        "total": {
+          "call_count": 20,
+          "mean_wall_seconds": 26.70535132068908,
+          "max_wall_seconds": 83.70306058297865
+        },
+        "normal": {
+          "call_count": 20,
+          "mean_wall_seconds": 26.70535132068908,
+          "max_wall_seconds": 83.70306058297865
+        },
+        "ballot_repair": {
+          "call_count": 0,
+          "mean_wall_seconds": 0.0,
+          "max_wall_seconds": 0.0
+        }
+      },
+      "bedrock/global.anthropic.claude-haiku-4-5-20251001-v1:0": {
+        "total": {
+          "call_count": 18,
+          "mean_wall_seconds": 12.306326694501978,
+          "max_wall_seconds": 20.859171082964167
+        },
+        "normal": {
+          "call_count": 18,
+          "mean_wall_seconds": 12.306326694501978,
+          "max_wall_seconds": 20.859171082964167
+        },
+        "ballot_repair": {
+          "call_count": 0,
+          "mean_wall_seconds": 0.0,
+          "max_wall_seconds": 0.0
+        }
+      },
+      "vertex_ai/gemini-2.5-flash": {
+        "total": {
+          "call_count": 38,
+          "mean_wall_seconds": 47.19085473577051,
+          "max_wall_seconds": 306.8068890830036
+        },
+        "normal": {
+          "call_count": 38,
+          "mean_wall_seconds": 47.19085473577051,
+          "max_wall_seconds": 306.8068890830036
+        },
+        "ballot_repair": {
+          "call_count": 0,
+          "mean_wall_seconds": 0.0,
+          "max_wall_seconds": 0.0
+        }
+      },
+      "vertex_ai/gemini-3-flash-preview": {
+        "total": {
+          "call_count": 18,
+          "mean_wall_seconds": 80.12055535205744,
+          "max_wall_seconds": 115.65330904093571
+        },
+        "normal": {
+          "call_count": 18,
+          "mean_wall_seconds": 80.12055535205744,
+          "max_wall_seconds": 115.65330904093571
+        },
+        "ballot_repair": {
+          "call_count": 0,
+          "mean_wall_seconds": 0.0,
+          "max_wall_seconds": 0.0
+        }
+      }
+    }
+  }
+}

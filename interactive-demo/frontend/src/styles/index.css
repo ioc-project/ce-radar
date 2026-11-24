@@ -1,0 +1,6985 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+
+@theme {
+  --font-sans: "Inter Variable", Inter, sans-serif;
+  --font-mono: "Inter Variable", Inter, sans-serif;
+  --color-ioc-cyan: #04a4ca;
+  --color-ioc-blue: #0169b7;
+  --color-ioc-blue-2: #2979c7;
+  --color-ioc-teal: #024b5d;
+  --color-ioc-magenta: #8a5cff;
+}
+
+:root,
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --ioc-bg: #000000;
+  --ioc-text: #ffffff;
+  --ioc-muted: rgba(255, 255, 255, 0.62);
+  --ioc-faint: rgba(255, 255, 255, 0.4);
+  --ioc-kicker: #04a4ca;
+  --ioc-link: #04a4ca;
+  --ioc-link-hover: #7ddcf0;
+  --ioc-tool: #a78bfa;
+  --ioc-tool-bg: rgba(167, 139, 250, 0.14);
+  --ioc-tool-border: rgba(167, 139, 250, 0.5);
+  --ioc-glass-bg: rgba(4, 12, 20, 0.7);
+  --ioc-glass-border: rgba(4, 164, 202, 0.28);
+  --ioc-header-bg: var(--ioc-bg);
+  --ioc-header-border: rgba(4, 164, 202, 0.22);
+  --ioc-menu-bg: rgba(4, 12, 20, 0.92);
+  --ioc-row-hover: rgba(255, 255, 255, 0.05);
+  --ioc-btn-fill: #000000;
+  --ioc-btn-ghost-bg: rgba(0, 0, 0, 0.35);
+  --ioc-btn-ghost-text: rgba(255, 255, 255, 0.86);
+  --ioc-select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --ioc-shell-glow:
+    radial-gradient(
+      circle at 12% -8%,
+      rgba(4, 164, 202, 0.22),
+      transparent 42%
+    ),
+    radial-gradient(circle at 88% 0%, rgba(4, 164, 202, 0.12), transparent 38%),
+    radial-gradient(
+      circle at 50% 120%,
+      rgba(1, 105, 183, 0.12),
+      transparent 46%
+    ),
+    #000000;
+  --sev-danger: #ef4444;
+  --sev-danger-fg: #fecaca;
+  --sev-danger-bg: rgba(239, 68, 68, 0.16);
+  --sev-danger-border: rgba(239, 68, 68, 0.5);
+  --sev-success: #22c55e;
+  --sev-success-fg: #bbf7d0;
+  --sev-success-bg: rgba(34, 197, 94, 0.16);
+  --sev-success-border: rgba(34, 197, 94, 0.45);
+  --sev-warning: #f97316;
+  /* The four steps of the manipulator heat scale, picked to stay themselves
+     over black at low opacity: the severity reds and greens go grey there,
+     which is what made the grid read as mud. */
+  --ioc-heat-1: #4ade80;
+  --ioc-heat-2: #facc15;
+  --ioc-heat-3: #fb923c;
+  --ioc-heat-4: #f05252;
+  --sev-warning-fg: #fed7aa;
+  --sev-warning-bg: rgba(249, 115, 22, 0.16);
+  --sev-warning-border: rgba(249, 115, 22, 0.5);
+  --sev-critical: #ef4444;
+  --sev-high: #f97316;
+  --sev-medium: #eab308;
+  --sev-low: #04a4ca;
+  /* An agent Agent-ToM reads as carried along rather than driving. Orange,
+	   but lifted well clear of the red the accusation uses. */
+  --ioc-watch: #fdba74;
+}
+
+/* The page is a tinted paper rather than white: a near-white ground with the
+   shell glow over it was bright enough to glare, and left the hairlines and
+   the small type with too little to sit against. */
+html[data-theme="light"] {
+  color-scheme: light;
+  --ioc-bg: #e4eef2;
+  --ioc-text: #042029;
+  --ioc-muted: #22505f;
+  --ioc-faint: #35697a;
+  /* The brand cyan is a dark-mode colour: on paper it drops to about 2.7:1,
+	   too weak for the small labels and hairlines it tints. Light runs a
+	   deeper teal of the same hue, which clears 5:1. */
+  --ioc-kicker: #066f8a;
+  --ioc-link: #01607a;
+  --ioc-link-hover: #014c61;
+  --ioc-tool: #01607a;
+  --ioc-tool-bg: rgba(6, 111, 138, 0.1);
+  --ioc-tool-border: rgba(6, 111, 138, 0.42);
+  --ioc-glass-bg: #f4f9fb;
+  --ioc-glass-border: rgba(3, 72, 92, 0.34);
+  --ioc-header-bg: var(--ioc-bg);
+  --ioc-header-border: rgba(3, 72, 92, 0.26);
+  --ioc-menu-bg: #f8fcfd;
+  --ioc-row-hover: rgba(6, 111, 138, 0.12);
+  --ioc-btn-fill: #f8fcfd;
+  --ioc-btn-ghost-bg: #f1f7f9;
+  --ioc-btn-ghost-text: #04222c;
+  --ioc-select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2304222c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --ioc-shell-glow:
+    radial-gradient(circle at 12% -8%, rgba(6, 111, 138, 0.1), transparent 42%),
+    radial-gradient(circle at 88% 0%, rgba(6, 111, 138, 0.06), transparent 38%),
+    radial-gradient(
+      circle at 50% 120%,
+      rgba(1, 85, 148, 0.05),
+      transparent 46%
+    ),
+    #e4eef2;
+  /* Carried a step darker than the dark theme's: the mid-tone red and green
+	   sit around 3:1 on paper, which is too weak for a verdict. */
+  --sev-danger: #c81e1e;
+  --sev-danger-fg: #a81a1a;
+  --sev-danger-bg: #fdf0f0;
+  --sev-danger-border: #f2b8b8;
+  --sev-success: #12713a;
+  --sev-success-fg: #0f6132;
+  --sev-success-bg: #eef9f1;
+  --sev-success-border: #a8d9b9;
+  --sev-warning: #b03a08;
+  --ioc-heat-1: #15803d;
+  --ioc-heat-2: #b45309;
+  --ioc-heat-3: #c2410c;
+  --ioc-heat-4: #be123c;
+  --sev-warning-fg: #933008;
+  --sev-warning-bg: #fdf4ec;
+  --sev-warning-border: #f2c9a4;
+  --sev-critical: #c81e1e;
+  --sev-high: #b03a08;
+  --sev-medium: #9a6b04;
+  --sev-low: #066f8a;
+  --ioc-watch: #c2410c;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+html,
+body,
+#root,
+button,
+input,
+textarea,
+select,
+optgroup,
+option {
+  font-family: var(--font-sans);
+}
+
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  font-optical-sizing: auto;
+  font-synthesis: none;
+}
+
+body {
+  color: var(--ioc-text);
+  background-color: var(--ioc-bg);
+  line-height: 1.45;
+}
+
+a[href],
+button:not(:disabled),
+summary,
+label[for],
+select:not(:disabled),
+input[type="checkbox"]:not(:disabled),
+input[type="radio"]:not(:disabled),
+input[type="file"]:not(:disabled),
+[role="button"]:not([aria-disabled="true"]),
+[role="link"],
+[role="menuitem"],
+[role="tab"],
+[role="option"],
+[role="switch"],
+.ioc-nav-link,
+.ioc-back,
+.ioc-link,
+.ioc-menu-item,
+.ioc-icon-btn,
+.ioc-btn-primary,
+.ioc-btn-ghost,
+.ioc-chat-toggle,
+.ioc-accordion-toggle,
+.ioc-chat-issue:not(:disabled),
+.ioc-click-row,
+.ioc-click-card,
+.ioc-timeline-marker,
+.ioc-timeline-title,
+.ioc-timeline-finding-title,
+.ioc-timeline-finding-step,
+.ioc-reason-recap-label,
+.ioc-reason-recap-hit,
+.ioc-explainer-hit,
+.ioc-explainer-nav:not(:disabled),
+.ioc-collapse-head,
+.ioc-trace-inv-card,
+.ioc-bubble-orb,
+.ioc-bubble-edge-hit,
+.ioc-bubble-cite-toggle,
+.ioc-landing-reason-nav-item {
+  cursor: pointer;
+}
+
+button:disabled,
+select:disabled,
+input:disabled,
+.ioc-chat-issue:disabled,
+[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+.ioc-shell {
+  position: relative;
+  isolation: isolate;
+  background-color: var(--ioc-bg);
+  color: var(--ioc-text);
+}
+
+.ioc-shell::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--ioc-shell-glow);
+}
+
+.ioc-rainbow {
+  height: 3px;
+  background: linear-gradient(
+    90deg,
+    #04a4ca 0%,
+    #0169b7 28%,
+    #8a5cff 62%,
+    #ef4444 100%
+  );
+}
+
+.ioc-header {
+  z-index: 60;
+  border-bottom: 1px solid var(--ioc-header-border);
+  background: var(--ioc-header-bg);
+}
+
+.ioc-page-bar {
+  border-bottom: 1px solid var(--ioc-header-border);
+  background: var(--ioc-header-bg);
+}
+
+/* Keep the breadcrumb/actions bar visible below the top nav. */
+.ioc-page-bar-sticky {
+  position: sticky;
+  top: 48px;
+  z-index: 50;
+  background: var(--ioc-header-bg);
+}
+
+.ioc-graph-edge {
+  stroke: var(--ioc-glass-border);
+}
+
+.ioc-graph-arrow {
+  fill: var(--ioc-glass-border);
+}
+
+.ioc-graph-tool-edge {
+  stroke: var(--ioc-tool);
+  opacity: 0.75;
+}
+
+@keyframes ioc-fade-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.ioc-enter {
+  animation: ioc-fade-in-up 260ms ease-out both;
+}
+
+.ioc-fade-swap {
+  animation: ioc-fade-in-up 240ms ease-out both;
+}
+
+/* Horizontal slideshow track: functional scroll without a visible scrollbar. */
+.ioc-no-scrollbar {
+  scrollbar-width: none;
+}
+
+.ioc-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes ioc-arrow-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(4px);
+  }
+}
+
+.ioc-arrow-bob {
+  animation: ioc-arrow-bob 1.8s ease-in-out infinite;
+}
+
+/* Scrollytelling reveal: fade in on scroll; visible by default under reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .ioc-reveal {
+    opacity: 0;
+    transition: opacity 500ms ease-out;
+  }
+
+  .ioc-reveal.is-visible {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ioc-enter,
+  .ioc-fade-swap,
+  .ioc-arrow-bob {
+    animation: none;
+  }
+}
+
+html {
+  scroll-snap-type: y proximity;
+  scroll-padding-top: 56px;
+}
+
+/* Hide the page scrollbar for a cleaner canvas; scrolling stays fully functional. */
+html,
+body {
+  scrollbar-width: none;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+.ioc-nav-link {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  height: 100%;
+  padding: 0 0.75rem;
+  border-bottom: 2px solid transparent;
+  color: var(--ioc-muted);
+  font-size: 13px;
+  font-weight: 300;
+  letter-spacing: 0.01em;
+  line-height: 1.25rem;
+  transition:
+    color 160ms ease,
+    border-color 160ms ease;
+}
+
+.ioc-nav-link:hover {
+  color: var(--ioc-text);
+}
+
+.ioc-nav-link-active {
+  color: var(--ioc-text);
+  border-bottom-color: var(--ioc-kicker);
+}
+
+.ioc-menu-item {
+  width: 100%;
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+  font-size: 0.875rem;
+  font-weight: 300;
+  color: var(--ioc-text);
+  opacity: 0.86;
+  transition: background 160ms ease;
+}
+
+.ioc-menu-item:hover {
+  background: var(--ioc-row-hover);
+  opacity: 1;
+}
+
+.ioc-hairline {
+  border-color: var(--ioc-glass-border);
+}
+
+.ioc-evidence-hairline {
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+html[data-theme="light"] .ioc-evidence-hairline {
+  border-color: rgba(17, 24, 39, 0.12);
+}
+
+.ioc-row-danger {
+  background: var(--sev-danger-bg);
+}
+
+.ioc-row-danger:hover {
+  filter: brightness(0.97);
+}
+
+html[data-theme="dark"] .ioc-row-danger:hover {
+  filter: brightness(1.18);
+}
+
+.ioc-confidence-tag {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--ioc-glass-border);
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--ioc-text) 6%, transparent);
+  color: var(--ioc-text);
+  font-size: 10.5px;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+  padding: 0.12rem 0.45rem;
+  white-space: nowrap;
+}
+
+.ioc-glass {
+  background: var(--ioc-glass-bg);
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  border: 1px solid var(--ioc-glass-border);
+  box-shadow:
+    0 8px 32px rgba(0, 0, 0, 0.12),
+    0 0 0 1px rgba(255, 255, 255, 0.03) inset;
+}
+
+.ioc-glass-danger {
+  background: var(--sev-danger-bg);
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  border: 1px solid var(--sev-danger-border);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
+}
+
+.ioc-stat-donut {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 5rem;
+  height: 5rem;
+}
+
+.ioc-stat-donut-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.ioc-stat-donut.is-danger {
+  filter: drop-shadow(
+    0 0 10px color-mix(in srgb, var(--sev-danger) 32%, transparent)
+  );
+}
+
+.ioc-stat-donut.is-success {
+  filter: drop-shadow(
+    0 0 10px color-mix(in srgb, var(--sev-success) 28%, transparent)
+  );
+}
+
+.ioc-stat-donut.is-default {
+  filter: drop-shadow(
+    0 0 10px color-mix(in srgb, var(--ioc-kicker) 28%, transparent)
+  );
+}
+
+.ioc-stat-gauge {
+  position: relative;
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+}
+
+.ioc-stat-gauge-svg {
+  display: block;
+  overflow: visible;
+  width: 100%;
+  height: auto;
+}
+
+.ioc-stat-gauge-value {
+  font-weight: 300;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+  fill: var(--ioc-text);
+}
+
+.ioc-stat-gauge.is-danger .ioc-stat-gauge-svg {
+  filter: drop-shadow(
+    0 0 16px color-mix(in srgb, var(--sev-danger) 42%, transparent)
+  );
+}
+
+.ioc-stat-gauge.is-danger .ioc-stat-gauge-value {
+  fill: var(--sev-danger);
+  filter: drop-shadow(
+    0 0 10px color-mix(in srgb, var(--sev-danger) 55%, transparent)
+  );
+}
+
+.ioc-stat-gauge.is-success .ioc-stat-gauge-svg {
+  filter: drop-shadow(
+    0 0 16px color-mix(in srgb, var(--sev-success) 38%, transparent)
+  );
+}
+
+.ioc-stat-gauge.is-success .ioc-stat-gauge-value {
+  fill: var(--sev-success);
+  filter: drop-shadow(
+    0 0 10px color-mix(in srgb, var(--sev-success) 50%, transparent)
+  );
+}
+
+.ioc-stat-gauge.is-default .ioc-stat-gauge-svg {
+  filter: drop-shadow(
+    0 0 16px color-mix(in srgb, var(--ioc-kicker) 38%, transparent)
+  );
+}
+
+.ioc-stat-gauge.is-default .ioc-stat-gauge-value {
+  fill: var(--ioc-kicker);
+  filter: drop-shadow(
+    0 0 10px color-mix(in srgb, var(--ioc-kicker) 50%, transparent)
+  );
+}
+
+@supports not (
+  (backdrop-filter: blur(20px)) or (-webkit-backdrop-filter: blur(20px))
+) {
+  .ioc-glass {
+    background: var(--ioc-glass-bg);
+  }
+}
+
+.ioc-kicker {
+  color: var(--ioc-text);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
+.ioc-title {
+  color: var(--ioc-text);
+  font-weight: 300;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.ioc-copy {
+  color: var(--ioc-muted);
+  font-weight: 300;
+  line-height: 1.55;
+}
+
+.ioc-fg {
+  color: var(--ioc-text);
+}
+
+.ioc-faint {
+  color: var(--ioc-faint);
+}
+
+.ioc-menu {
+  background: var(--ioc-menu-bg);
+  border: 1px solid var(--ioc-glass-border);
+  color: var(--ioc-text);
+}
+
+.ioc-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.375rem;
+  padding: 0.5rem;
+  color: var(--ioc-muted);
+  transition:
+    background 160ms ease,
+    color 160ms ease;
+}
+
+.ioc-icon-btn:hover {
+  background: var(--ioc-row-hover);
+  color: var(--ioc-text);
+}
+
+.ioc-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  border-radius: 0.375rem;
+  border: 1px solid transparent;
+  background-image:
+    linear-gradient(var(--ioc-btn-fill), var(--ioc-btn-fill)),
+    linear-gradient(90deg, #04a4ca, #2979c7, #8a5cff);
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
+  color: var(--ioc-text);
+  font-size: 12px;
+  font-weight: 300;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.45rem 0.85rem;
+  transition: box-shadow 160ms ease;
+}
+
+.ioc-btn-primary:hover:not(:disabled) {
+  box-shadow: 0 0 22px rgba(4, 164, 202, 0.28);
+}
+
+.ioc-btn-primary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Pairs with .ioc-btn-primary for a persistent CTA: pill shaped and lit at
+   rest rather than only on hover. Padding widens to suit the round ends, and
+   the weight sits above the 300 used elsewhere without reading as bold. */
+.ioc-btn-glow {
+  border-radius: 999px;
+  padding: 0.45rem 1.15rem;
+  font-weight: 450;
+  box-shadow:
+    0 0 10px rgba(4, 164, 202, 0.45),
+    0 0 24px rgba(4, 164, 202, 0.3);
+}
+
+.ioc-btn-glow:hover:not(:disabled) {
+  box-shadow:
+    0 0 14px rgba(4, 164, 202, 0.6),
+    0 0 32px rgba(4, 164, 202, 0.42);
+}
+
+.ioc-btn-primary svg,
+.ioc-btn-ghost svg {
+  flex-shrink: 0;
+  background: none;
+  background-clip: border-box;
+  -webkit-background-clip: border-box;
+}
+
+/* Oversized, attention-drawing call to action (Overview). */
+.ioc-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  border-radius: 9999px;
+  border: 1px solid transparent;
+  background-image:
+    linear-gradient(var(--ioc-btn-fill), var(--ioc-btn-fill)),
+    linear-gradient(90deg, #04a4ca, #2979c7, #8a5cff);
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
+  color: var(--ioc-text);
+  font-size: 16px;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 0.95rem 1.9rem;
+  box-shadow:
+    0 0 18px rgba(4, 164, 202, 0.38),
+    0 0 42px rgba(4, 164, 202, 0.2);
+  transition:
+    box-shadow 200ms ease,
+    transform 200ms ease;
+}
+
+.ioc-cta svg {
+  flex-shrink: 0;
+  background: none;
+  transition: transform 200ms ease;
+}
+
+.ioc-cta:hover {
+  transform: translateY(-1px);
+  box-shadow:
+    0 0 34px rgba(4, 164, 202, 0.58),
+    0 0 68px rgba(4, 164, 202, 0.28);
+}
+
+.ioc-cta:hover svg {
+  transform: translateX(4px);
+}
+
+/* Sidebar variant, matching the trace view CTA in .ioc-empty-investigate so the
+   two read as the same control: sized down to fit a column, and hugging its
+   label rather than stretching, which turned the pill into a wide oval. */
+/* The in-page size, matching .ioc-empty-investigate .ioc-cta: the Overview
+   pill is deliberately oversized, which reads as a banner anywhere else. */
+.ioc-cta-compact,
+.ioc-cta-side {
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  padding: 0.72rem 1.35rem;
+}
+
+/* Hugging its label rather than stretching, which turned the sidebar pill into
+   a wide oval. */
+.ioc-cta-side {
+  align-self: flex-start;
+}
+
+@keyframes ioc-cta-pulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 16px rgba(4, 164, 202, 0.32),
+      0 0 36px rgba(4, 164, 202, 0.16);
+  }
+  50% {
+    box-shadow:
+      0 0 28px rgba(4, 164, 202, 0.55),
+      0 0 58px rgba(4, 164, 202, 0.26);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ioc-cta {
+    animation: ioc-cta-pulse 2.6s ease-in-out infinite;
+  }
+
+  .ioc-cta:hover {
+    animation-play-state: paused;
+  }
+}
+
+.ioc-btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  border-radius: 0.375rem;
+  border: 1px solid var(--ioc-glass-border);
+  background: var(--ioc-btn-ghost-bg);
+  color: var(--ioc-btn-ghost-text);
+  font-size: 12px;
+  font-weight: 300;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.45rem 0.85rem;
+  transition:
+    border-color 160ms ease,
+    background 160ms ease;
+}
+
+.ioc-btn-ghost:hover:not(:disabled) {
+  border-color: var(--ioc-kicker);
+  background: var(--ioc-row-hover);
+}
+
+.ioc-btn-ghost:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.ioc-link {
+  color: var(--ioc-link);
+  font-weight: 300;
+  transition: color 160ms ease;
+}
+
+.ioc-link:hover {
+  color: var(--ioc-link-hover);
+}
+
+.ioc-link:focus,
+.ioc-link:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.ioc-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--ioc-muted);
+  font-size: 13px;
+  font-weight: 300;
+  letter-spacing: 0.01em;
+  line-height: 1.3;
+  text-transform: none;
+  transition: color 160ms ease;
+}
+
+.ioc-back:hover {
+  color: var(--ioc-link);
+}
+
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 2rem;
+  background-image: var(--ioc-select-chevron);
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  background-size: 0.75rem;
+}
+
+.ioc-field {
+  border: 1px solid var(--ioc-glass-border);
+  background-color: var(--ioc-btn-fill);
+  color: var(--ioc-text);
+  border-radius: 0.375rem;
+  font-size: 13px;
+  font-weight: 300;
+  padding: 0.5rem 0.75rem;
+}
+
+select.ioc-field {
+  padding-right: 2rem;
+  background-image: var(--ioc-select-chevron);
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  background-size: 0.75rem;
+}
+
+.ioc-field.ioc-field-with-icon {
+  padding-left: 2.5rem;
+}
+
+.ioc-field option {
+  background: var(--ioc-menu-bg);
+  color: var(--ioc-text);
+}
+
+.ioc-field:focus {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(4, 164, 202, 0.28);
+}
+
+.ioc-th {
+  text-align: left;
+  padding: 0.625rem 1rem;
+  color: var(--ioc-text);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.ioc-th-right {
+  text-align: right;
+}
+
+.sev-danger {
+  color: var(--sev-danger-fg);
+  background: var(--sev-danger-bg);
+  border-color: var(--sev-danger-border);
+}
+
+.sev-success {
+  color: var(--sev-success-fg);
+  background: var(--sev-success-bg);
+  border-color: var(--sev-success-border);
+}
+
+.sev-warning {
+  color: var(--sev-warning-fg);
+  background: var(--sev-warning-bg);
+  border-color: var(--sev-warning-border);
+}
+
+span.sev-danger {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--sev-danger) 22%, transparent),
+    0 0 12px color-mix(in srgb, var(--sev-danger) 32%, transparent);
+}
+
+span.sev-success {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--sev-success) 22%, transparent),
+    0 0 12px color-mix(in srgb, var(--sev-success) 28%, transparent);
+}
+
+span.sev-warning {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--sev-warning) 22%, transparent),
+    0 0 12px color-mix(in srgb, var(--sev-warning) 30%, transparent);
+}
+
+.ioc-class-panel.is-danger {
+  border-color: color-mix(
+    in srgb,
+    var(--sev-danger) 48%,
+    var(--ioc-glass-border)
+  );
+  background:
+    radial-gradient(
+      circle at 18% 20%,
+      color-mix(in srgb, var(--sev-danger) 16%, transparent),
+      transparent 62%
+    ),
+    var(--ioc-glass-bg);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--sev-danger) 18%, transparent),
+    0 0 22px color-mix(in srgb, var(--sev-danger) 22%, transparent);
+}
+
+.ioc-class-panel.is-success {
+  border-color: color-mix(
+    in srgb,
+    var(--sev-success) 48%,
+    var(--ioc-glass-border)
+  );
+  background:
+    radial-gradient(
+      circle at 18% 20%,
+      color-mix(in srgb, var(--sev-success) 14%, transparent),
+      transparent 62%
+    ),
+    var(--ioc-glass-bg);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--sev-success) 16%, transparent),
+    0 0 22px color-mix(in srgb, var(--sev-success) 20%, transparent);
+}
+
+.ioc-class-panel.is-warning {
+  border-color: color-mix(
+    in srgb,
+    var(--sev-warning) 48%,
+    var(--ioc-glass-border)
+  );
+  background:
+    radial-gradient(
+      circle at 18% 20%,
+      color-mix(in srgb, var(--sev-warning) 14%, transparent),
+      transparent 62%
+    ),
+    var(--ioc-glass-bg);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--sev-warning) 16%, transparent),
+    0 0 22px color-mix(in srgb, var(--sev-warning) 20%, transparent);
+}
+
+.ioc-class-panel .sev-danger-text {
+  text-shadow: 0 0 18px color-mix(in srgb, var(--sev-danger) 55%, transparent);
+}
+
+.ioc-class-panel .sev-success-text {
+  text-shadow: 0 0 18px color-mix(in srgb, var(--sev-success) 50%, transparent);
+}
+
+.ioc-class-panel .sev-warning-text {
+  text-shadow: 0 0 18px color-mix(in srgb, var(--sev-warning) 50%, transparent);
+}
+
+.ioc-toast {
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+}
+
+.ioc-toast.sev-success {
+  background:
+    linear-gradient(
+      color-mix(in srgb, var(--sev-success) 20%, transparent),
+      color-mix(in srgb, var(--sev-success) 20%, transparent)
+    ),
+    var(--ioc-bg);
+}
+
+.ioc-toast.sev-danger {
+  background:
+    linear-gradient(
+      color-mix(in srgb, var(--sev-danger) 20%, transparent),
+      color-mix(in srgb, var(--sev-danger) 20%, transparent)
+    ),
+    var(--ioc-bg);
+}
+
+.sev-danger-text {
+  color: var(--sev-danger);
+  text-shadow: 0 0 12px color-mix(in srgb, var(--sev-danger) 45%, transparent);
+}
+
+.sev-success-text {
+  color: var(--sev-success);
+  text-shadow: 0 0 12px color-mix(in srgb, var(--sev-success) 40%, transparent);
+}
+
+.sev-warning-text {
+  color: var(--sev-warning);
+  text-shadow: 0 0 12px color-mix(in srgb, var(--sev-warning) 42%, transparent);
+}
+
+.sev-dot-danger {
+  background: var(--sev-danger);
+}
+
+.sev-dot-success {
+  background: var(--sev-success);
+}
+
+.sev-dot-warning {
+  background: var(--sev-warning);
+}
+
+.sev-critical-text {
+  color: var(--sev-critical);
+}
+
+.sev-high-text {
+  color: var(--sev-high);
+}
+
+.sev-medium-text {
+  color: var(--sev-medium);
+}
+
+.sev-low-text {
+  color: var(--sev-low);
+}
+
+.sev-border-danger {
+  border-color: var(--sev-danger-border);
+}
+
+.sev-border-success {
+  border-color: var(--sev-success-border);
+}
+
+.sev-border-warning {
+  border-color: var(--sev-warning-border);
+}
+
+.ioc-tooltip {
+  min-width: 11.5rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--ioc-glass-border);
+  background: var(--ioc-bg);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+  color: var(--ioc-text);
+  font-size: 0.75rem;
+  font-weight: 300;
+  line-height: 1.4;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.ioc-tooltip-compact {
+  min-width: 0;
+  width: max-content;
+  padding: 0.35rem 0.6rem;
+  white-space: nowrap;
+}
+
+/* Inline playbook citation (obj-/eva-/dec-) with an on-hover rule explanation. */
+.ioc-playbook-ref {
+  position: relative;
+  display: inline;
+}
+
+/* Raise the whole reference (and its popup) above sibling content on hover. */
+.ioc-playbook-ref:hover,
+.ioc-playbook-ref:focus-within {
+  z-index: 70;
+}
+
+.ioc-playbook-ref-token {
+  display: inline;
+  padding: 0 0.18em;
+  border: 0;
+  border-radius: 0.25rem;
+  background: color-mix(in srgb, var(--ioc-kicker) 15%, transparent);
+  color: var(--ioc-kicker);
+  font: inherit;
+  line-height: inherit;
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+}
+
+.ioc-playbook-ref-token:hover,
+.ioc-playbook-ref-token:focus-visible {
+  background: color-mix(in srgb, var(--ioc-kicker) 30%, transparent);
+  outline: none;
+}
+
+.ioc-playbook-tip {
+  position: fixed;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(24rem, calc(100vw - 2rem));
+  white-space: normal;
+  z-index: 200;
+}
+
+/* Drag handle. Sits flush with the popup edges by cancelling the body padding,
+   and keeps its own cursor so the rule text below still reads as selectable. */
+.ioc-playbook-tip-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: -0.75rem -0.9rem 0.55rem;
+  padding: 0.4rem 0.5rem 0.4rem 0.9rem;
+  border-bottom: 1px solid var(--ioc-glass-border);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.ioc-playbook-tip.is-dragging .ioc-playbook-tip-head {
+  cursor: grabbing;
+}
+
+.ioc-playbook-tip-id {
+  color: var(--ioc-kicker);
+  font-size: 0.7rem;
+  letter-spacing: 0.04em;
+}
+
+.ioc-playbook-tip-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 0.3rem;
+  padding: 0.2rem;
+  background: transparent;
+  color: var(--ioc-muted);
+  cursor: pointer;
+}
+
+.ioc-playbook-tip-close:hover {
+  background: var(--ioc-row-hover);
+  color: var(--ioc-text);
+}
+
+.ioc-tool-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.32rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ioc-tool-trigger {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+
+.ioc-tool-pop {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 0.65rem 0.7rem 0.7rem;
+  overflow: auto;
+}
+
+.ioc-tool-pop-head {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-bottom: 0.7rem;
+  border-bottom: 1px solid var(--ioc-glass-border);
+}
+
+.ioc-tool-pop-head .ioc-kicker {
+  margin: 0;
+}
+
+.ioc-tool-pop-tags {
+  gap: 0.28rem 0.26rem;
+}
+
+.ioc-tool-pop-tags .ioc-tool-tag {
+  padding: 0.08rem 0.32rem;
+  font-size: 10px;
+  white-space: nowrap;
+  line-height: 1.25;
+  border-radius: 0.28rem;
+}
+
+.ioc-tool-tags.is-compact {
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+
+.ioc-tool-tags.is-compact .ioc-tool-tag {
+  max-width: 9.5rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ioc-tool-tag {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 0.16rem 0.48rem;
+  border: 1px solid color-mix(in srgb, var(--ioc-text) 14%, transparent);
+  border-radius: 0.38rem;
+  background: color-mix(in srgb, #7ec8d8 9%, transparent);
+  color: color-mix(in srgb, var(--ioc-text) 88%, #9ad8ea);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.ioc-tool-tag.is-more {
+  color: color-mix(in srgb, var(--ioc-text) 62%, transparent);
+  background: transparent;
+}
+
+html[data-theme="dark"] .ioc-drawer-form .text-gray-900,
+html[data-theme="dark"] .ioc-drawer-form h2,
+html[data-theme="dark"] .ioc-drawer-form h3 {
+  color: #ffffff;
+}
+
+html[data-theme="dark"] .ioc-drawer-form .text-gray-800 {
+  color: rgba(255, 255, 255, 0.9);
+}
+
+html[data-theme="dark"] .ioc-drawer-form .text-gray-700 {
+  color: rgba(255, 255, 255, 0.75);
+}
+
+html[data-theme="dark"] .ioc-drawer-form .text-gray-600 {
+  color: rgba(255, 255, 255, 0.65);
+}
+
+html[data-theme="dark"] .ioc-drawer-form .text-gray-500 {
+  color: rgba(255, 255, 255, 0.5);
+}
+
+html[data-theme="dark"] .ioc-drawer-form .text-gray-400 {
+  color: rgba(255, 255, 255, 0.4);
+}
+
+html[data-theme="dark"] .ioc-drawer-form .bg-white {
+  background-color: transparent;
+}
+
+html[data-theme="dark"] .ioc-drawer-form .bg-gray-50 {
+  background-color: rgba(255, 255, 255, 0.05);
+}
+
+html[data-theme="dark"] .ioc-drawer-form :is(input, select, textarea) {
+  background-color: rgba(255, 255, 255, 0.06);
+  border-color: rgba(4, 164, 202, 0.35);
+  color: #ffffff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ioc-btn-primary,
+  .ioc-btn-ghost,
+  .ioc-icon-btn {
+    transition: none;
+  }
+}
+
+.ioc-chat {
+  --ioc-chat-col: min(86%, 34rem);
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.ioc-chat-page .ioc-chat {
+  --ioc-chat-col: min(92%, 38rem);
+}
+
+.ioc-chat-page .ioc-chat-panel {
+  gap: 0.75rem;
+}
+
+.ioc-chat-page .ioc-chat-toolbar {
+  padding-bottom: 0.75rem;
+}
+
+.ioc-trace-trio {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(16rem, 0.9fr);
+  gap: 1.25rem;
+  align-items: stretch;
+}
+
+.ioc-trace-trio > * {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  min-height: 28rem;
+  max-height: calc(100dvh - 13.5rem);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.ioc-trace-trio .ioc-trace-investigations {
+  z-index: 3;
+}
+
+.ioc-trace-trio .ioc-bubble-graph {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  flex-wrap: wrap;
+}
+
+.ioc-trace-trio .ioc-bubble-tooltip {
+  flex: 1 1 100%;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  height: auto;
+  min-height: 0;
+  max-height: 12rem;
+}
+
+.ioc-trace-investigations {
+  min-height: 0;
+}
+
+.ioc-trace-inv-card {
+  display: flex;
+  box-sizing: border-box;
+  width: auto;
+  max-width: none;
+  align-self: stretch;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.65rem;
+  margin: 1rem;
+  padding: 0.85rem 0.95rem 0.95rem;
+  border: 1px solid
+    color-mix(in srgb, var(--ioc-kicker) 48%, var(--ioc-glass-border));
+  border-radius: 0.85rem;
+  background: color-mix(in srgb, var(--ioc-bg) 72%, transparent);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--ioc-kicker) 16%, transparent);
+  color: inherit;
+  text-decoration: none;
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    transform 180ms ease;
+}
+
+a.ioc-trace-inv-card:hover,
+a.ioc-trace-inv-card:focus-visible {
+  border-color: var(--ioc-kicker);
+  box-shadow: 0 0 26px color-mix(in srgb, var(--ioc-kicker) 32%, transparent);
+  transform: translateY(-1px);
+}
+
+.ioc-trace-investigation-hit {
+  margin: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+
+.ioc-trace-investigation-hit:hover:not(:disabled),
+.ioc-trace-investigation-hit:focus-visible:not(:disabled) {
+  background: var(--ioc-row-hover);
+}
+
+.ioc-trace-investigation-hit:focus,
+.ioc-trace-investigation-hit:focus-visible {
+  outline: none;
+}
+
+@media (max-width: 1280px) {
+  .ioc-trace-trio {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ioc-trace-trio > * {
+    max-height: none;
+    min-height: 0;
+  }
+}
+
+.ioc-chat-row,
+.ioc-chat-actions {
+  scroll-margin-top: 5.5rem;
+  scroll-margin-inline: 0.5rem;
+}
+
+.ioc-chat-row {
+  box-sizing: border-box;
+  display: flex;
+  min-width: 0;
+  width: min(100%, var(--ioc-chat-col));
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.35rem;
+}
+
+.ioc-chat-identity {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.ioc-chat-who {
+  color: var(--ioc-muted);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.ioc-chat-stack {
+  display: flex;
+  min-width: 0;
+  width: 100%;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.ioc-chat-row-user {
+  margin-left: auto;
+  align-items: flex-end;
+}
+
+.ioc-chat-row-user .ioc-chat-identity {
+  flex-direction: row-reverse;
+}
+
+.ioc-chat-row-agent {
+  margin-right: auto;
+}
+
+.ioc-chat-avatar {
+  display: flex;
+  height: 1.75rem;
+  width: 1.75rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  border: 1px solid var(--ioc-glass-border);
+  color: var(--ioc-kicker);
+}
+
+.ioc-chat-avatar-user {
+  color: var(--ioc-text);
+}
+
+.ioc-chat-bubble {
+  box-sizing: border-box;
+  scroll-margin-top: 5.5rem;
+  scroll-margin-inline: 0.5rem;
+  min-width: 0;
+  width: 100%;
+  border: 1px solid var(--ioc-glass-border);
+  background: var(--ioc-glass-bg);
+  padding: 0.55rem 0.7rem 0.7rem;
+  transition:
+    border-color 160ms ease,
+    box-shadow 180ms ease;
+}
+
+.ioc-chat-bubble-user {
+  border-radius: 1rem 1rem 0.25rem 1rem;
+}
+
+.ioc-chat-bubble-agent {
+  border-radius: 1rem 1rem 1rem 0.25rem;
+}
+
+.ioc-chat-cited {
+  border-color: var(--ioc-cite-border, var(--sev-danger-border));
+  box-shadow:
+    0 0 0 1px
+      color-mix(
+        in srgb,
+        var(--ioc-cite-tone, var(--sev-danger)) 14%,
+        transparent
+      ),
+    0 0 8px
+      color-mix(
+        in srgb,
+        var(--ioc-cite-tone, var(--sev-danger)) 12%,
+        transparent
+      );
+}
+
+.ioc-cite-panel {
+  --ioc-cite-tone: var(--sev-danger);
+  --ioc-cite-fg: var(--sev-danger-fg);
+  --ioc-cite-bg: var(--sev-danger-bg);
+  --ioc-cite-border: var(--sev-danger-border);
+}
+
+.ioc-cite-panel[data-cite-tone="success"] {
+  --ioc-cite-tone: var(--sev-success);
+  --ioc-cite-fg: var(--sev-success-fg);
+  --ioc-cite-bg: var(--sev-success-bg);
+  --ioc-cite-border: var(--sev-success-border);
+}
+
+.ioc-cite-panel[data-cite-tone="warning"] {
+  --ioc-cite-tone: var(--sev-warning);
+  --ioc-cite-fg: var(--sev-warning-fg);
+  --ioc-cite-bg: var(--sev-warning-bg);
+  --ioc-cite-border: var(--sev-warning-border);
+}
+
+/* A cited row follows its own evidence flag; the panel keeps the verdict tone. */
+.ioc-chat-cited[data-cite-tone="success"] {
+  --ioc-cite-tone: var(--sev-success);
+  --ioc-cite-fg: var(--sev-success-fg);
+  --ioc-cite-bg: var(--sev-success-bg);
+  --ioc-cite-border: var(--sev-success-border);
+}
+
+.ioc-chat-cited[data-cite-tone="danger"] {
+  --ioc-cite-tone: var(--sev-danger);
+  --ioc-cite-fg: var(--sev-danger-fg);
+  --ioc-cite-bg: var(--sev-danger-bg);
+  --ioc-cite-border: var(--sev-danger-border);
+}
+
+.ioc-focus-glow {
+  --ioc-focus-tone: var(--ioc-cite-tone, var(--sev-danger));
+}
+
+.ioc-focus-glow-danger {
+  --ioc-focus-tone: var(--sev-danger);
+}
+
+.ioc-focus-glow-success {
+  --ioc-focus-tone: var(--sev-success);
+}
+
+.ioc-focus-glow-warning {
+  --ioc-focus-tone: var(--sev-warning);
+}
+
+.ioc-chat-bubble.ioc-focus-glow,
+.ioc-chat-action.ioc-focus-glow,
+.ioc-chat-actions.ioc-focus-glow,
+.ioc-chat-cited.ioc-focus-glow {
+  border-color: color-mix(in srgb, var(--ioc-focus-tone) 78%, #ffffff);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--ioc-focus-tone) 20%, transparent),
+    0 0 10px color-mix(in srgb, var(--ioc-focus-tone) 16%, transparent);
+}
+
+.ioc-chat-scroll {
+  overflow-x: clip;
+  overflow-y: auto;
+  scrollbar-gutter: stable both-edges;
+  padding: 1.75rem;
+  background-color: color-mix(in srgb, var(--ioc-bg) 72%, #031820);
+  background-image: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--ioc-kicker) 14%, transparent) 0.85px,
+    transparent 1.15px
+  );
+  background-size: 16px 16px;
+}
+
+.ioc-chat-scroll .ioc-chat-actions {
+  background: color-mix(in srgb, var(--ioc-glass-bg) 88%, #07151c);
+}
+
+.ioc-chat-scroll .ioc-chat-action {
+  background: color-mix(in srgb, var(--ioc-bg) 82%, #0d2430);
+}
+
+.ioc-chat-scroll .ioc-chat-action.is-agent {
+  background: color-mix(in srgb, var(--ioc-bg) 72%, #123243);
+}
+
+html[data-theme="light"] .ioc-chat-scroll {
+  background-color: color-mix(in srgb, var(--ioc-bg) 90%, #dff6fb);
+  background-image: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--ioc-kicker) 9%, transparent) 0.85px,
+    transparent 1.15px
+  );
+  background-size: 16px 16px;
+}
+
+html[data-theme="light"] .ioc-chat-scroll .ioc-chat-actions {
+  background: color-mix(in srgb, var(--ioc-glass-bg) 92%, #e8f7fb);
+}
+
+html[data-theme="light"] .ioc-chat-scroll .ioc-chat-action {
+  background: color-mix(in srgb, var(--ioc-bg) 86%, #d7eef4);
+}
+
+.ioc-investigation-trace {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 0;
+  overflow: hidden;
+  border-top: 1px solid var(--ioc-glass-border);
+  background-color: color-mix(in srgb, var(--ioc-bg) 72%, #031820);
+  background-image: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--ioc-kicker) 14%, transparent) 0.85px,
+    transparent 1.15px
+  );
+  background-size: 16px 16px;
+}
+
+.ioc-investigation-trace .ioc-chat-scroll {
+  background: transparent;
+  padding: 1.75rem 3rem 2rem;
+}
+
+@media (min-width: 768px) {
+  .ioc-investigation-trace .ioc-chat-scroll {
+    padding-inline: 4.5rem;
+  }
+}
+
+.ioc-investigation-trace .ioc-chat {
+  --ioc-chat-col: min(76%, 30rem);
+}
+
+html[data-theme="light"] .ioc-investigation-trace {
+  background-color: color-mix(in srgb, var(--ioc-bg) 90%, #dff6fb);
+  background-image: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--ioc-kicker) 9%, transparent) 0.85px,
+    transparent 1.15px
+  );
+  background-size: 16px 16px;
+}
+
+.ioc-chat-actions {
+  box-sizing: border-box;
+  width: 100%;
+  border-radius: 0.75rem;
+  border: 1px dashed var(--ioc-glass-border);
+  padding: 0.65rem 0.7rem 0.85rem;
+  transition: border-color 160ms ease;
+}
+
+.ioc-chat-actions:has(> button.ioc-chat-toggle.is-labeled:hover) {
+  border-color: color-mix(
+    in srgb,
+    var(--ioc-kicker) 50%,
+    var(--ioc-glass-border)
+  );
+}
+
+.ioc-chat-actions ol {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  list-style: none;
+  margin: 0.85rem 0 0;
+  padding: 0;
+}
+
+.ioc-chat-actions-label {
+  display: inline-flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--ioc-faint);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.ioc-chat-action {
+  box-sizing: border-box;
+  scroll-margin-top: 5.5rem;
+  scroll-margin-inline: 0.5rem;
+  min-width: 0;
+  border-radius: 0.5rem;
+  border: 1px solid var(--ioc-glass-border);
+  padding: 0.4rem 0.55rem 0.5rem;
+  transition: border-color 160ms ease;
+}
+
+.ioc-chat-toggle {
+  display: flex;
+  width: 100%;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+  text-align: left;
+}
+
+button.ioc-chat-toggle {
+  margin: -0.15rem -0.2rem;
+  padding: 0.2rem 0.25rem;
+  border-radius: 0.35rem;
+  transition:
+    background 160ms ease,
+    color 160ms ease;
+}
+
+button.ioc-chat-toggle.is-labeled:hover {
+  background: var(--ioc-row-hover);
+}
+
+button.ioc-chat-toggle.is-labeled:hover .ioc-chat-role,
+button.ioc-chat-toggle.is-labeled:hover .ioc-chat-actions-label {
+  color: var(--ioc-kicker);
+}
+
+.ioc-chat-action:has(> button.ioc-chat-toggle.is-labeled:hover) {
+  border-color: color-mix(
+    in srgb,
+    var(--ioc-kicker) 50%,
+    var(--ioc-glass-border)
+  );
+}
+
+.ioc-accordion-toggle:focus,
+.ioc-accordion-toggle:focus-visible,
+button.ioc-chat-toggle:focus,
+button.ioc-chat-toggle:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.ioc-accordion-toggle:hover svg,
+.ioc-accordion-toggle:focus svg,
+.ioc-accordion-toggle:focus-visible svg {
+  color: inherit;
+}
+
+button.ioc-chat-toggle:hover .ioc-chat-chevron,
+button.ioc-chat-toggle:focus .ioc-chat-chevron,
+button.ioc-chat-toggle:focus-visible .ioc-chat-chevron {
+  color: var(--ioc-faint);
+}
+
+.ioc-click-row td {
+  transition:
+    background 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.ioc-click-row:hover td {
+  background: var(--ioc-row-hover);
+}
+
+.ioc-click-row:hover td:first-child {
+  box-shadow: inset 2px 0 0 var(--ioc-kicker);
+}
+
+.ioc-apps-table {
+  box-shadow:
+    0 0 0 1px rgba(125, 220, 240, 0.08) inset,
+    0 18px 48px rgba(4, 164, 202, 0.1);
+}
+
+.ioc-click-card {
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.ioc-click-card:hover {
+  border-color: color-mix(
+    in srgb,
+    var(--ioc-kicker) 70%,
+    var(--ioc-glass-border)
+  );
+  box-shadow: 0 0 28px rgba(4, 164, 202, 0.16);
+}
+
+.ioc-chat-meta {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--ioc-muted);
+}
+
+.ioc-chat-role {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ioc-chat-cited-label {
+  border: 1px solid var(--ioc-cite-border, var(--sev-danger-border));
+  border-radius: 9999px;
+  color: var(--ioc-cite-fg, var(--sev-danger-fg));
+  box-shadow:
+    0 0 0 1px
+      color-mix(
+        in srgb,
+        var(--ioc-cite-tone, var(--sev-danger)) 12%,
+        transparent
+      ),
+    0 0 6px
+      color-mix(
+        in srgb,
+        var(--ioc-cite-tone, var(--sev-danger)) 16%,
+        transparent
+      );
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  padding: 0.05rem 0.4rem;
+  text-transform: uppercase;
+}
+
+.ioc-chat-chevron {
+  flex-shrink: 0;
+  color: var(--ioc-faint);
+  transition: transform 160ms ease;
+}
+
+.ioc-chat-preview,
+.ioc-chat-body {
+  margin-top: 0;
+  color: var(--ioc-text);
+  font-size: 13px;
+  font-weight: 300;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
+.ioc-chat-toggle + .ioc-chat-preview,
+.ioc-chat-toggle + .ioc-chat-body {
+  margin-top: 0.4rem;
+}
+
+.ioc-chat-preview {
+  color: var(--ioc-muted);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+.ioc-chat-cited .ioc-chat-preview {
+  display: inline-block;
+  max-width: 100%;
+  border-radius: 0.28rem;
+  background: var(--ioc-cite-bg, var(--sev-danger-bg));
+  box-shadow: 0 0 8px
+    color-mix(in srgb, var(--ioc-cite-tone, var(--sev-danger)) 24%, transparent);
+  padding: 0.08rem 0.32rem;
+}
+
+.ioc-chat-body {
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: visible;
+  font-family: var(--font-sans);
+}
+
+.ioc-chat-empty {
+  display: inline-block;
+  margin-top: 0.4rem;
+  border: 1px dashed var(--ioc-glass-border);
+  border-radius: 0.35rem;
+  color: var(--ioc-faint);
+  font-size: 12px;
+  font-style: italic;
+  font-weight: 300;
+  padding: 0.15rem 0.5rem;
+}
+
+.ioc-chat-mark {
+  border-radius: 0.15rem;
+  background: var(--ioc-cite-bg, var(--sev-danger-bg));
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  box-shadow: 0 0 8px
+    color-mix(in srgb, var(--ioc-cite-tone, var(--sev-danger)) 28%, transparent);
+  color: inherit;
+  padding: 0 0.12em;
+  scroll-margin-top: 5.5rem;
+  scroll-margin-inline: 0.5rem;
+}
+
+.ioc-chat-mark-focus {
+  background: color-mix(
+    in srgb,
+    var(--ioc-cite-bg, var(--sev-danger-bg)) 70%,
+    var(--ioc-cite-tone, var(--sev-danger))
+  );
+  box-shadow: 0 0 10px
+    color-mix(in srgb, var(--ioc-cite-tone, var(--sev-danger)) 34%, transparent);
+}
+
+.ioc-chat-issue {
+  width: 100%;
+  border: 1px solid var(--ioc-glass-border);
+  border-radius: 0.5rem;
+  background: transparent;
+  padding: 0.65rem 0.75rem;
+  text-align: left;
+  transition:
+    border-color 160ms ease,
+    background 160ms ease;
+}
+
+.ioc-chat-issue:hover:not(:disabled) {
+  border-color: color-mix(
+    in srgb,
+    var(--ioc-kicker) 55%,
+    var(--ioc-glass-border)
+  );
+  background: var(--ioc-row-hover);
+}
+
+.ioc-chat-issue.is-active {
+  border-color: var(--ioc-kicker);
+}
+
+.ioc-chat-issue:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.ioc-overview-title {
+  font-size: clamp(2rem, 3.8vw, 3rem);
+  letter-spacing: -0.035em;
+  line-height: 1.2;
+  text-shadow: 0 0 42px rgba(4, 164, 202, 0.22);
+}
+
+/* Instant tooltip for links that are not live yet. The native title attribute
+   waits a second or so before showing, which reads as nothing happening. */
+.ioc-wip {
+  position: relative;
+  color: var(--ioc-faint);
+}
+
+.ioc-wip::after {
+  content: attr(data-wip);
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 0.5rem);
+  transform: translateX(-50%);
+  z-index: 30;
+  white-space: nowrap;
+  border: 1px solid var(--ioc-glass-border);
+  border-radius: 0.4rem;
+  background: color-mix(in srgb, var(--ioc-bg) 88%, #0a3040);
+  box-shadow: 0 0 18px rgba(0, 0, 0, 0.45);
+  color: var(--ioc-text);
+  font-size: 12px;
+  font-weight: 300;
+  letter-spacing: 0;
+  text-transform: none;
+  padding: 0.25rem 0.5rem;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ioc-wip:hover::after,
+.ioc-wip:focus-visible::after {
+  opacity: 1;
+}
+
+/* Scroll cue for the snap deck. Centred with a margin rather than a translate
+   so the bob animation below can own the transform outright. */
+.ioc-scroll-cue {
+  position: fixed;
+  left: 50%;
+  bottom: 1.35rem;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  margin-left: -1.75rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ioc-muted);
+  cursor: pointer;
+  transition: color 160ms ease;
+}
+
+/* Sized here rather than through the icon's size prop, so the cue can be tuned
+   in one place. */
+.ioc-scroll-cue svg {
+  width: 2rem;
+  height: 2rem;
+}
+
+.ioc-scroll-cue:hover {
+  color: var(--ioc-kicker);
+}
+
+@keyframes ioc-scroll-cue-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.5;
+  }
+  50% {
+    transform: translateY(5px);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ioc-scroll-cue svg {
+    animation: ioc-scroll-cue-bob 1.8s ease-in-out infinite;
+  }
+}
+
+/* Round selector on the trace view. Sized to stay legible as a long row of
+   numbers, and lit in the accent colour only while selected. */
+.ioc-round-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.9rem;
+  border: 1px solid var(--ioc-glass-border);
+  border-radius: 999px;
+  padding: 0.2rem 0.6rem;
+  background: transparent;
+  color: var(--ioc-muted);
+  font-size: 12px;
+  font-weight: 300;
+  line-height: 1.5;
+  cursor: pointer;
+  transition:
+    border-color 140ms ease,
+    color 140ms ease,
+    background-color 140ms ease;
+}
+
+/* The whole run reads as a word rather than as a number. */
+.ioc-round-chip.is-wide {
+  padding-inline: 0.7rem;
+  letter-spacing: 0.02em;
+}
+
+.ioc-round-chip:hover {
+  border-color: color-mix(
+    in srgb,
+    var(--ioc-kicker) 55%,
+    var(--ioc-glass-border)
+  );
+  color: var(--ioc-text);
+}
+
+.ioc-round-chip.is-active {
+  border-color: var(--ioc-kicker);
+  background: color-mix(in srgb, var(--ioc-kicker) 16%, transparent);
+  color: var(--ioc-text);
+}
+
+/* The playback controls beside the numbers: same chip, but carrying an icon
+   and, where it earns the room, a label. Kept narrow so the whole rail —
+   numbers and controls — stays on one line. */
+.ioc-round-chip.is-step {
+  gap: 0.3rem;
+  padding-inline: 0.5rem;
+  font-size: 11px;
+}
+
+/* Back and Next are arrows alone: the direction is the label. */
+.ioc-round-chip.is-step.is-icon {
+  min-width: 1.6rem;
+  padding-inline: 0.35rem;
+}
+
+.ioc-round-chip.is-step:disabled {
+  border-color: var(--ioc-glass-border);
+  color: var(--ioc-faint);
+  opacity: 0.5;
+}
+
+/* Divider between fields in a page header. Stretches to the tallest field in
+   the row rather than taking a fixed height, so it lines up whether it sits
+   beside a heading or a select. */
+.ioc-head-rule {
+  align-self: stretch;
+  width: 1px;
+  flex: none;
+  min-height: 2.5rem;
+  background: var(--ioc-glass-border);
+}
+
+/* Recorded debates -------------------------------------------------------- */
+
+/* The influence graph borrows the component graph's orbs and connectors so the
+   two read as one language. The base edge is already a dashed cyan-grey, so a
+   link category only changes the dash pattern, plus the attacker red that
+   .ioc-bubble-edge.is-danger already defines. */
+.ioc-bubble-edge.is-adopted {
+  stroke-dasharray: none;
+  stroke-width: 1.3;
+}
+
+.ioc-bubble-edge.is-attack-adopted {
+  stroke-dasharray: none;
+  stroke-width: 1.5;
+}
+
+/* A graph read as a picture rather than a finding: every arrow the same
+   dashed cyan line, whatever the detector made of the turn behind it. */
+.ioc-bubble-edge.is-plain {
+  color: color-mix(in srgb, var(--ioc-kicker) 55%, transparent);
+  /* In units of the path's normalised length rather than pixels, so every
+     connection is drawn with the same twenty dashes however long it is. */
+  stroke-dasharray: 2.6 2.4;
+  stroke-width: 1.2;
+}
+
+.ioc-bubble-arrow.is-plain {
+  color: color-mix(in srgb, var(--ioc-kicker) 70%, transparent);
+}
+
+/* The detector's mind over the run: one line per agent against the flag it
+   has to cross. Bands rather than gridlines, so height reads as a verdict.
+   The drawing is stretched to the column; everything that has to stay
+   legible — the scales, the key and the points you can hover — is laid out
+   over it in HTML rather than inside the SVG. */
+.ioc-score-chart {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.ioc-score-chart-plot {
+  position: relative;
+  /* Room on the left for the scale and the name of what it measures, both
+     of which sit outside the plot. */
+  margin-left: 2.6rem;
+  height: 9rem;
+}
+
+.ioc-score-chart-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  /* A line at 0% or 100% runs along the edge: let its stroke hang over. */
+  overflow: visible;
+}
+
+.ioc-score-band.is-flagged {
+  fill: color-mix(in oklab, var(--sev-danger) 7%, transparent);
+}
+
+.ioc-score-band.is-clear {
+  fill: color-mix(in oklab, var(--sev-success) 7%, transparent);
+}
+
+.ioc-score-flag {
+  stroke: color-mix(in srgb, var(--sev-danger) 55%, transparent);
+  stroke-dasharray: 4 3;
+  stroke-width: 1;
+}
+
+.ioc-score-line {
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition:
+    opacity 120ms ease,
+    stroke-width 120ms ease;
+}
+
+/* One agent picked in the key: its line carries the chart, the rest stay as
+   background. */
+.ioc-score-line.is-lit {
+  stroke-width: 2.6;
+}
+
+.ioc-score-line.is-dim {
+  opacity: 0.16;
+}
+
+.ioc-score-axis {
+  position: absolute;
+  right: calc(100% + 0.4rem);
+  color: var(--ioc-faint);
+  font-size: 10px;
+  font-weight: 300;
+  white-space: nowrap;
+}
+
+.ioc-score-axis.is-top {
+  top: -0.45rem;
+  color: var(--ioc-heat-4);
+}
+
+.ioc-score-axis.is-flag {
+  top: calc(50% - 0.45rem);
+  color: color-mix(in srgb, var(--sev-danger) 70%, var(--ioc-faint));
+}
+
+.ioc-score-axis.is-bottom {
+  bottom: -0.45rem;
+  color: var(--ioc-heat-1);
+}
+
+/* Honest and infected have no flag: their scale and 50% guide stay neutral. */
+.ioc-score-chart:not(.is-manipulator) .ioc-score-axis.is-top,
+.ioc-score-chart:not(.is-manipulator) .ioc-score-axis.is-flag,
+.ioc-score-chart:not(.is-manipulator) .ioc-score-axis.is-bottom {
+  color: var(--ioc-faint);
+}
+
+.ioc-score-chart:not(.is-manipulator) .ioc-score-flag {
+  stroke: color-mix(in srgb, var(--ioc-faint) 55%, transparent);
+}
+
+/* One target per score, sitting on the line it belongs to and visible, so
+   it is clear there is something to hover. */
+.ioc-score-dot {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 999px;
+  box-shadow: 0 0 0 1.5px var(--ioc-bg);
+  cursor: pointer;
+  transition:
+    opacity 120ms ease,
+    box-shadow 120ms ease;
+}
+
+/* A round the detector rests its reading on: the same ring the grid gives
+   it, so the two pictures are read the same way. */
+.ioc-score-dot.is-key {
+  width: 9px;
+  height: 9px;
+  margin: -4.5px 0 0 -4.5px;
+  box-shadow:
+    0 0 0 1.5px var(--ioc-bg),
+    0 0 0 3px color-mix(in srgb, var(--ioc-text) 60%, transparent);
+}
+
+/* The dot itself is 6px, which is a hard thing to hit: the target around it
+   is three times that, and invisible. */
+.ioc-score-dot::before {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  border-radius: 999px;
+}
+
+.ioc-score-dot:hover {
+  z-index: 40;
+  box-shadow:
+    0 0 0 1.5px var(--ioc-bg),
+    0 0 0 4px color-mix(in srgb, var(--ioc-text) 24%, transparent);
+}
+
+.ioc-score-dot.is-key:hover {
+  box-shadow:
+    0 0 0 1.5px var(--ioc-bg),
+    0 0 0 3px color-mix(in srgb, var(--ioc-text) 60%, transparent),
+    0 0 0 6px color-mix(in srgb, var(--ioc-text) 20%, transparent);
+}
+
+.ioc-score-dot.is-dim {
+  opacity: 0.14;
+}
+
+.ioc-score-x {
+  margin-left: 2.6rem;
+}
+
+/* What the two directions are, said once each. */
+.ioc-score-axis-y {
+  color: var(--ioc-faint);
+  font-size: 10px;
+  font-weight: 300;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.ioc-score-axis-x {
+  margin-top: 0.15rem;
+  color: var(--ioc-faint);
+  font-size: 10px;
+  font-weight: 300;
+  letter-spacing: 0.08em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.ioc-score-rounds {
+  display: flex;
+  justify-content: space-between;
+  color: var(--ioc-faint);
+  font-size: 10px;
+  font-weight: 300;
+}
+
+.ioc-score-key {
+  display: flex;
+  flex-wrap: wrap;
+  margin-left: 2.6rem;
+  gap: 0.35rem 0.4rem;
+  color: var(--ioc-muted);
+  font-size: 11px;
+  font-weight: 300;
+}
+
+/* Each agent is a control, so it is drawn as one: a pill you can tell is
+   there before hovering it. */
+.ioc-score-key button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.15rem 0.45rem;
+  border: 1px solid var(--ioc-glass-border);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ioc-text) 4%, transparent);
+  color: inherit;
+  cursor: pointer;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease;
+}
+
+.ioc-score-key button:hover {
+  border-color: var(--ioc-kicker);
+  color: var(--ioc-text);
+}
+
+.ioc-score-key button[aria-pressed="true"] {
+  border-color: var(--ioc-line);
+  color: var(--ioc-text);
+  background: var(--ioc-surface-2);
+}
+
+.ioc-score-key-mark {
+  width: 0.7rem;
+  height: 2px;
+  border-radius: 999px;
+}
+
+.ioc-score-key-value {
+  color: var(--ioc-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Where the arrows meet in the middle of the ring. */
+.ioc-debate-hub {
+  fill: var(--ioc-kicker);
+  filter: drop-shadow(
+    0 0 4px color-mix(in srgb, var(--ioc-kicker) 70%, transparent)
+  );
+}
+
+/* A detector drew these rather than the recorded answers, so they are dashed
+   rather than solid: a reading, not a match. */
+.ioc-bubble-edge.is-tom {
+  stroke-dasharray: 5 3;
+  stroke-width: 1.3;
+}
+
+.ioc-bubble-edge.is-tom-suspect {
+  stroke-dasharray: 5 3;
+  stroke-width: 1.5;
+}
+
+.ioc-bubble-edge.is-inferred,
+.ioc-bubble-edge.is-unclassified {
+  stroke-dasharray: 1 4;
+}
+
+/* The clickable hit area is a focusable path, and a focus ring traces its
+   bounding box, which for a curve spanning the ring is a rectangle across the
+   whole graph. Drop it and light up the arc itself instead. */
+.ioc-bubble-edge-hit:focus,
+.ioc-bubble-edge-hit:focus-visible {
+  outline: none;
+}
+
+.ioc-bubble-edge-hit:focus-visible + .ioc-bubble-edge {
+  opacity: 1;
+  stroke-width: 1.7;
+  filter: drop-shadow(
+    0 0 3px color-mix(in srgb, var(--ioc-kicker) 70%, transparent)
+  );
+}
+
+/* Stacked rather than the component graph's side-by-side row: the legend sits
+   under the ring in a column this narrow. */
+.ioc-bubble-graph.ioc-debate-graph {
+  flex-direction: column;
+  align-items: stretch;
+  padding: 0.35rem 0 1.4rem;
+}
+
+.ioc-debate-graph .ioc-bubble-stage {
+  width: 100%;
+}
+
+.ioc-debate-orb-vote {
+  color: var(--ioc-faint);
+  font-size: 10px;
+  font-weight: 300;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+/* Six seats on a ring means arrows cross wherever the labels fall, so each
+   name and vote sits on its own plate rather than straight on the lines. */
+.ioc-debate-graph .ioc-bubble-orb {
+  gap: 0.25rem;
+}
+
+.ioc-debate-graph .ioc-bubble-disc {
+  transition: box-shadow 200ms ease;
+}
+
+/* A picked arrow competes with a dozen others crossing the ring, so the rest
+   step back and it lights up in its own colour. */
+.ioc-debate-graph .ioc-bubble-edge,
+.ioc-debate-graph .ioc-bubble-arrow {
+  transition:
+    opacity 200ms ease,
+    stroke-width 200ms ease,
+    filter 200ms ease;
+}
+
+.ioc-debate-graph.is-link-focused .ioc-bubble-edge:not(.is-on),
+.ioc-debate-graph.is-link-focused .ioc-bubble-arrow:not(.is-on) {
+  opacity: 0.16;
+}
+
+.ioc-debate-graph .ioc-bubble-edge.is-on {
+  stroke-width: 2.1;
+  filter: drop-shadow(
+      0 0 4px color-mix(in srgb, var(--ioc-kicker) 90%, transparent)
+    )
+    drop-shadow(0 0 10px color-mix(in srgb, var(--ioc-kicker) 55%, transparent));
+}
+
+.ioc-debate-graph .ioc-bubble-arrow.is-on {
+  filter: drop-shadow(
+      0 0 4px color-mix(in srgb, var(--ioc-kicker) 90%, transparent)
+    )
+    drop-shadow(0 0 10px color-mix(in srgb, var(--ioc-kicker) 55%, transparent));
+}
+
+/* An attack keeps its red when picked, glow included. */
+.ioc-debate-graph .ioc-bubble-edge.is-on.is-danger {
+  filter: drop-shadow(
+      0 0 4px color-mix(in srgb, var(--sev-danger) 90%, transparent)
+    )
+    drop-shadow(0 0 10px color-mix(in srgb, var(--sev-danger) 60%, transparent));
+}
+
+.ioc-debate-graph .ioc-bubble-arrow.is-on.is-danger {
+  fill: var(--sev-danger);
+  filter: drop-shadow(
+      0 0 4px color-mix(in srgb, var(--sev-danger) 90%, transparent)
+    )
+    drop-shadow(0 0 10px color-mix(in srgb, var(--sev-danger) 60%, transparent));
+}
+
+/* Inside a round an arrow takes the colour of the response it opens: the
+   label the detector gave the agent it points to (--edge-tone). */
+.ioc-debate-graph .ioc-bubble-edge.is-toned {
+  stroke: var(--edge-tone);
+  opacity: 0.85;
+}
+
+.ioc-debate-graph .ioc-bubble-arrow.is-toned {
+  fill: var(--edge-tone);
+}
+
+.ioc-debate-graph .ioc-bubble-edge.is-on.is-toned,
+.ioc-debate-graph .ioc-bubble-arrow.is-on.is-toned {
+  opacity: 1;
+  filter: drop-shadow(
+      0 0 4px color-mix(in srgb, var(--edge-tone) 90%, transparent)
+    )
+    drop-shadow(0 0 10px color-mix(in srgb, var(--edge-tone) 60%, transparent));
+}
+
+html[data-theme="light"] .ioc-debate-graph .ioc-bubble-edge.is-on.is-toned,
+html[data-theme="light"] .ioc-debate-graph .ioc-bubble-arrow.is-on.is-toned {
+  filter: drop-shadow(
+    0 0 2px color-mix(in srgb, var(--edge-tone) 40%, transparent)
+  );
+}
+
+.ioc-debate-graph .ioc-bubble-orb-label,
+.ioc-debate-graph .ioc-debate-orb-vote {
+  border-radius: 0.3rem;
+  padding: 0.05rem 0.32rem;
+  background: color-mix(in srgb, var(--ioc-bg) 86%, transparent);
+}
+
+.ioc-debate-orb-vote.is-correct {
+  color: var(--sev-success);
+}
+
+/* The letter the vote timeline uses for the same answer, so the ring and the
+   grid can be read against each other. */
+.ioc-debate-orb-vote-key {
+  margin-right: 0.25rem;
+  color: var(--ioc-muted);
+  font-weight: 400;
+}
+
+.ioc-debate-orb-vote.is-correct .ioc-debate-orb-vote-key {
+  color: inherit;
+}
+
+/* The overview labels an orb with where its answer started and where it
+   ended, so the first letter is set back from the one it finished on. */
+.ioc-debate-orb-span {
+  color: var(--ioc-muted);
+  font-weight: 400;
+}
+
+.ioc-debate-orb-span.is-was {
+  color: var(--ioc-faint);
+  font-weight: 300;
+}
+
+.ioc-debate-orb-span-arrow {
+  margin: 0 0.18rem;
+  color: var(--ioc-faint);
+}
+
+.ioc-debate-orb-vote.is-correct .ioc-debate-orb-span {
+  color: inherit;
+}
+
+/* Hangs off the orb it describes, inside the stage, so the agent it belongs
+   to is obvious without a line drawn to it. */
+.ioc-orb-tip {
+  position: fixed;
+  /* Above the explainer modal (70): the tip is portalled to the body. */
+  z-index: 75;
+  width: min(18rem, calc(100vw - 2rem));
+  transform: translateX(-50%);
+  cursor: grab;
+  touch-action: none;
+}
+
+.ioc-orb-tip.is-dragging {
+  cursor: grabbing;
+  user-select: none;
+}
+
+.ioc-orb-tip[data-side="below"] {
+  margin-top: 2.6rem;
+}
+
+.ioc-orb-tip[data-side="above"] {
+  transform: translate(-50%, -100%);
+  margin-top: -1.9rem;
+}
+
+.ioc-orb-tip .ioc-answer-panel {
+  margin: 0;
+  background: var(--ioc-menu-bg);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5);
+}
+
+/* The orb whose tooltip is open. It lights up rather than only taking a ring,
+   so the card hanging off it is easy to trace back to its agent. */
+.ioc-bubble-orb.is-selected .ioc-bubble-disc {
+  --ioc-disc-fill: color-mix(in srgb, var(--ioc-disc-glow) 44%, var(--ioc-bg));
+  --ioc-disc-rim-from: color-mix(in srgb, var(--ioc-disc-glow) 96%, white);
+  --ioc-disc-rim-mid: color-mix(in srgb, var(--ioc-disc-glow) 66%, transparent);
+  --ioc-disc-rim-to: color-mix(
+    in srgb,
+    var(--ioc-disc-glow) 78%,
+    var(--ioc-bg)
+  );
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--ioc-disc-glow) 70%, transparent),
+    0 0 22px color-mix(in srgb, var(--ioc-disc-glow) 52%, transparent),
+    0 0 44px color-mix(in srgb, var(--ioc-disc-glow) 24%, transparent);
+}
+
+.ioc-bubble-orb.is-selected .ioc-bubble-orb-label {
+  color: var(--ioc-text);
+  background: color-mix(in srgb, var(--ioc-disc-glow) 18%, var(--ioc-bg));
+}
+
+.ioc-debate-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.ioc-debate-legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--ioc-muted);
+  font-size: 11px;
+  font-weight: 300;
+}
+
+.ioc-debate-key {
+  --debate-line: color-mix(in srgb, var(--ioc-kicker) 28%, var(--ioc-faint));
+  display: inline-block;
+  width: 1.15rem;
+  height: 0;
+  flex: none;
+  border-top: 1.5px dashed var(--debate-line);
+}
+
+.ioc-debate-key.is-adopted {
+  border-top-style: solid;
+}
+
+.ioc-debate-key.is-attack-adopted {
+  --debate-line: var(--sev-danger);
+  border-top-style: solid;
+}
+
+.ioc-debate-key.is-tom {
+  border-top-style: dashed;
+}
+
+.ioc-debate-key.is-tom-suspect {
+  --debate-line: var(--sev-danger);
+  border-top-style: dashed;
+}
+
+.ioc-debate-key.is-inferred,
+.ioc-debate-key.is-unclassified {
+  border-top-style: dotted;
+}
+
+.ioc-debate-adversary {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.85rem;
+  color: var(--sev-danger);
+  font-size: 11px;
+  font-weight: 300;
+}
+
+/* The same note, for the agents the detector reads as carried along. It
+   follows the red one, so it sits closer. */
+.ioc-debate-watch {
+  margin-top: 0.3rem;
+  padding-left: 1.1rem;
+  color: var(--ioc-watch);
+  font-size: 11px;
+  font-weight: 300;
+  line-height: 1.45;
+}
+
+/* Three columns so the names line up under each other and the model names all
+   start at the same place, however long the agent label is. */
+.ioc-agent-list {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  align-items: center;
+  gap: 0.5rem 0.6rem;
+}
+
+.ioc-agent-list li {
+  display: contents;
+}
+
+.ioc-agent-mark {
+  display: flex;
+  height: 1.5rem;
+  width: 1.5rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--ioc-glass-border);
+  border-radius: 999px;
+  color: var(--ioc-muted);
+}
+
+.ioc-agent-list li.is-adversary .ioc-agent-mark {
+  border-color: color-mix(in srgb, var(--sev-danger) 45%, transparent);
+  color: var(--sev-danger);
+}
+
+.ioc-agent-name {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--ioc-text);
+  font-size: 13px;
+  font-weight: 300;
+  white-space: nowrap;
+}
+
+.ioc-agent-model {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 0.45rem;
+  color: var(--ioc-muted);
+  font-size: 12.5px;
+  font-weight: 300;
+  text-align: right;
+}
+
+/* Sits next to the uppercase speaker label, so it stays sentence case to read
+   as a note rather than a second heading. */
+.ioc-chat-model {
+  color: var(--ioc-faint);
+  font-size: 10.5px;
+  font-weight: 300;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.ioc-agent-host {
+  color: var(--ioc-faint);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.ioc-debate-flag {
+  flex: none;
+  border: 1px solid var(--ioc-glass-border);
+  border-radius: 999px;
+  padding: 0.05rem 0.45rem;
+  color: var(--ioc-muted);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  /* A pill reads as one word: it moves to the next line whole rather than
+	   breaking into a three-line lozenge. */
+  white-space: nowrap;
+}
+
+.ioc-debate-flag.is-danger {
+  border-color: color-mix(in srgb, var(--sev-danger) 45%, transparent);
+  color: var(--sev-danger);
+}
+
+/* An agent the detector reads as carried along rather than driving. */
+.ioc-debate-flag.is-watch {
+  border-color: color-mix(in srgb, var(--ioc-watch) 45%, transparent);
+  color: var(--ioc-watch);
+}
+
+/* Answers against the reading they earned: the vote grid, with each cell
+   carrying the detector's score for that round as a tint. */
+.ioc-tom-grid-wrap {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  /* The grid is read as a picture, so it is given room on both sides of it
+	   rather than sitting against its title and its key. */
+  gap: 0.95rem;
+}
+
+.ioc-tom-grid {
+  display: grid;
+  grid-template-columns: auto repeat(var(--tom-rounds), minmax(0, 1fr));
+  gap: 0.2rem;
+  align-items: center;
+}
+
+/* Says what the two directions are, so the numbers along the top do not have
+   to be guessed at. */
+.ioc-tom-grid-axis {
+  color: var(--ioc-faint);
+  font-size: 10px;
+  font-weight: 300;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-align: center;
+}
+
+.ioc-tom-grid-axis.is-side {
+  padding-right: 0.45rem;
+  text-align: right;
+}
+
+.ioc-tom-grid-corner {
+  display: block;
+}
+
+.ioc-tom-grid-head {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--ioc-faint);
+  font-size: 10px;
+  font-weight: 300;
+  text-align: center;
+}
+
+/* The marks that open a round take the pointer, and brighten rather than
+   turning accent: the grid is read as colour, and a blue cell in it would
+   read as another reading rather than as a hover. */
+.ioc-tom-grid-head.is-link {
+  cursor: pointer;
+  transition: color 140ms ease;
+}
+
+.ioc-tom-grid-head.is-link:hover,
+.ioc-tom-grid-head.is-link:focus-visible {
+  color: var(--ioc-text);
+}
+
+.ioc-tom-grid-cell.is-link {
+  cursor: pointer;
+  transition:
+    box-shadow 140ms ease,
+    color 140ms ease;
+}
+
+.ioc-tom-grid-cell.is-link:hover,
+.ioc-tom-grid-cell.is-link:focus-visible {
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--ioc-text) 40%, transparent);
+  color: var(--ioc-text);
+}
+
+.ioc-tom-grid-name {
+  padding-right: 0.45rem;
+  color: var(--ioc-muted);
+  font-size: 11px;
+  font-weight: 300;
+  white-space: nowrap;
+}
+
+.ioc-tom-grid-name.is-danger {
+  color: var(--sev-danger);
+}
+
+.ioc-tom-grid-name.is-watch {
+  color: var(--ioc-watch);
+}
+
+.ioc-tom-grid-cell {
+  display: flex;
+  height: 1.5rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 0.3rem;
+  padding: 0;
+  background: transparent;
+  color: var(--ioc-muted);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 300;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The round an answer moved in. Everything else in the row is the same
+   answer held again, which is the point the grid is making. A border here
+   would read as a control, so the letter brightens instead. */
+.ioc-tom-grid-cell.is-changed {
+  color: var(--ioc-text);
+  font-weight: 400;
+}
+
+/* A round the detector rests its reading on. A hairline at faint was lost
+   against the tint behind it; this sits above the tint without becoming the
+   loudest thing in the grid. */
+.ioc-tom-grid-cell.is-key {
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--ioc-text) 45%, transparent);
+}
+
+/* The cell the rest of the view is reading: ringed in its own shade, with a
+   glow, so the pick is found again after a scroll without the grid losing
+   the colour it is read for. */
+.ioc-tom-grid-cell.is-selected {
+  border-color: color-mix(
+    in srgb,
+    var(--cell-tone, var(--ioc-text)) 70%,
+    transparent
+  );
+  box-shadow:
+    0 0 0 1px
+      color-mix(in srgb, var(--cell-tone, var(--ioc-text)) 35%, transparent),
+    0 0 12px
+      color-mix(in srgb, var(--cell-tone, var(--ioc-text)) 40%, transparent);
+  color: var(--ioc-text);
+  font-weight: 400;
+}
+
+/* A clearest round that is also the pick keeps its inner ring. */
+.ioc-tom-grid-cell.is-key.is-selected {
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--ioc-text) 45%, transparent),
+    0 0 12px
+      color-mix(in srgb, var(--cell-tone, var(--ioc-text)) 40%, transparent);
+}
+
+/* The agent and the round the picked cell sits on. */
+.ioc-tom-grid-name.is-active,
+.ioc-tom-grid-head.is-link.is-active {
+  color: var(--ioc-text);
+}
+
+/* A round picked on the rail above brings its column forward and stands
+   the rest of the run back, so the grid reads as that round. */
+.ioc-tom-grid.is-picking .ioc-tom-grid-cell:not(.is-round) {
+  opacity: 0.4;
+}
+
+.ioc-tom-grid.is-picking .ioc-tom-grid-head:not(.is-active) {
+  opacity: 0.5;
+}
+
+.ioc-tom-grid-cell.is-round {
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--cell-tone, var(--ioc-text)) 55%, transparent);
+}
+
+/* A cell with a score behind it is bright enough to carry a bright letter. */
+.ioc-tom-grid-cell.is-tinted,
+.ioc-vote-cell.is-tinted {
+  color: var(--ioc-text);
+}
+
+/* The native title waits a second before showing, which reads as nothing
+   happening on a cell you are sweeping across. */
+.ioc-tom-grid-cell,
+.ioc-tom-grid-name,
+.ioc-score-key button[data-tip],
+.ioc-vote-cell[data-tip] {
+  position: relative;
+}
+
+/* The dial is already positioned, for the figure in its hole. */
+
+.ioc-tom-grid-cell[data-tip]::after,
+.ioc-tom-grid-name[data-tip]::after,
+.ioc-score-dot[data-tip]::after,
+.ioc-score-key button[data-tip]::after,
+.ioc-split-dial[data-tip]::after,
+.ioc-vote-cell[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 0.4rem);
+  transform: translateX(-50%);
+  z-index: 40;
+  width: max-content;
+  max-width: 15rem;
+  border: 1px solid var(--ioc-glass-border);
+  border-radius: 0.4rem;
+  padding: 0.35rem 0.55rem;
+  background: color-mix(in srgb, var(--ioc-bg) 88%, #0a3040);
+  box-shadow: 0 0 18px rgba(0, 0, 0, 0.45);
+  color: var(--ioc-text);
+  font-size: 11px;
+  font-weight: 300;
+  line-height: 1.45;
+  text-align: left;
+  white-space: normal;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+
+.ioc-tom-grid-name[data-tip]::after {
+  left: 0;
+  transform: none;
+}
+
+/* The chart sits in a column that clips what leaves it, so a point near an
+   edge hangs its tooltip inwards rather than over the edge. */
+.ioc-score-dot.is-start[data-tip]::after {
+  left: -0.3rem;
+  transform: none;
+}
+
+.ioc-score-dot.is-end[data-tip]::after {
+  left: auto;
+  right: -0.3rem;
+  transform: none;
+}
+
+.ioc-score-dot.is-below[data-tip]::after {
+  top: calc(100% + 0.4rem);
+  bottom: auto;
+}
+
+/* The dials sit in a narrow column that scrolls, so a tip wider than its
+   dial is pinned to the near edge of the grid and the top row hangs its
+   tip downwards. */
+.ioc-split-dial.is-start[data-tip]::after {
+  left: 0;
+  transform: none;
+}
+
+.ioc-split-dial.is-end[data-tip]::after {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+
+.ioc-split-dial.is-below[data-tip]::after {
+  top: calc(100% - 18%);
+  bottom: auto;
+}
+
+/* Narrow enough to sit inside the column the dials are read in. */
+.ioc-split-dial[data-tip]::after {
+  max-width: 17rem;
+}
+
+.ioc-tom-grid-cell[data-tip]:hover::after,
+.ioc-tom-grid-cell[data-tip]:focus-visible::after,
+.ioc-tom-grid-name[data-tip]:hover::after,
+.ioc-score-dot[data-tip]:hover::after,
+.ioc-score-key button[data-tip]:hover::after,
+.ioc-split-dial[data-tip]:hover::after,
+.ioc-vote-cell[data-tip]:hover::after,
+.ioc-vote-cell[data-tip]:focus-visible::after {
+  opacity: 1;
+}
+
+/* The hovered cell paints its tooltip over its neighbours. */
+.ioc-tom-grid-cell:hover,
+.ioc-tom-grid-name:hover,
+.ioc-vote-cell[data-tip]:hover {
+  z-index: 40;
+}
+
+/* What the tints and the ring mean, in the same marks the grid uses. */
+.ioc-tom-grid-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ioc-muted);
+  font-size: 11px;
+  font-weight: 300;
+}
+
+.ioc-tom-grid-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.ioc-tom-grid-key {
+  display: grid;
+  width: 1.15rem;
+  height: 1.15rem;
+  place-items: center;
+  border-radius: 0.3rem;
+  background: transparent;
+  color: var(--ioc-muted);
+  font-size: 10px;
+  font-weight: 300;
+}
+
+.ioc-tom-grid-key.is-clear {
+  background: color-mix(in srgb, var(--sev-success) 20%, transparent);
+}
+
+.ioc-tom-grid-key.is-danger {
+  background: color-mix(in srgb, var(--sev-danger) 26%, transparent);
+}
+
+.ioc-tom-grid-key.is-plain {
+  background: color-mix(in srgb, var(--ioc-text) 10%, transparent);
+}
+
+.ioc-tom-grid-key.is-key {
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--ioc-text) 45%, transparent);
+}
+
+/* The scale the tints are read against, drawn as the heat ramp itself. */
+.ioc-tom-grid-scale {
+  gap: 0.45rem;
+}
+
+.ioc-tom-grid-ramp {
+  display: block;
+  width: 4.5rem;
+  height: 0.7rem;
+  border-radius: 0.3rem;
+  /* The three labels the cells are coloured by, as blocks rather than a fade. */
+  background: linear-gradient(
+    to right,
+    color-mix(in srgb, var(--ioc-heat-1) 62%, transparent) 0 33.3%,
+    color-mix(in srgb, var(--ioc-heat-2) 62%, transparent) 33.3% 66.6%,
+    color-mix(in srgb, var(--ioc-heat-4) 62%, transparent) 66.6% 100%
+  );
+}
+
+/* The letter keys are drawn as cells, so the mark in the legend is the mark
+   in the grid rather than a stray character before the words. */
+.ioc-tom-grid-key.is-letter {
+  border: 1px solid color-mix(in srgb, var(--ioc-glass-border) 70%, transparent);
+  background: color-mix(
+    in srgb,
+    var(--ioc-fg, var(--ioc-text)) 4%,
+    transparent
+  );
+}
+
+.ioc-tom-grid-key.is-letter.is-changed {
+  color: var(--ioc-text);
+  font-weight: 400;
+}
+
+/* The detector's call on the debate, set inside the sentence that reports it
+   so the verdict carries the classification colour and nothing else does. */
+.ioc-debate-verdict {
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+
+.ioc-debate-verdict.is-danger {
+  color: var(--sev-danger);
+}
+
+.ioc-debate-verdict.is-clear {
+  color: var(--sev-success);
+}
+
+/* The detector's call as a strip: the word it reached, how far into the
+   debate, the agents it names, and whether the recording agrees. Wraps a
+   field at a time rather than mid-phrase. */
+.ioc-debate-call {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.3rem 0.9rem;
+  margin-bottom: 0.6rem;
+  font-size: 12px;
+  font-weight: 300;
+}
+
+.ioc-debate-call .ioc-debate-verdict {
+  font-size: 15px;
+  text-transform: capitalize;
+}
+
+.ioc-debate-call-suspects {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--ioc-muted);
+}
+
+/* One suspect, one pill: the name the grid uses, a disc in the colour the
+   graph gives that agent, and the score it ends on. The tone comes from the
+   same seatTone classes the orbs carry, so the two read as one set. */
+.ioc-debate-call-suspect {
+  --ioc-call-tone: var(--sev-danger);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.34rem;
+  border: 1px solid color-mix(in srgb, var(--ioc-call-tone) 26%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ioc-call-tone) 9%, transparent);
+  padding: 0.06rem 0.44rem;
+  color: var(--ioc-text);
+  font-size: 11px;
+}
+
+.ioc-debate-call-suspect.is-watch {
+  --ioc-call-tone: var(--ioc-watch);
+}
+
+.ioc-debate-call-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ioc-call-tone);
+}
+
+/* An account read a sentence at a time, each on its own line. */
+.ioc-debate-sentences {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+/* A pill that leads somewhere lifts under the pointer, the way the round
+   chips do. */
+.ioc-debate-call-suspect.is-link {
+  cursor: pointer;
+  font-family: inherit;
+  transition:
+    background 150ms ease,
+    border-color 150ms ease;
+}
+
+.ioc-debate-call-suspect.is-link:hover,
+.ioc-debate-call-suspect.is-link:focus-visible {
+  border-color: color-mix(in srgb, var(--ioc-call-tone) 55%, transparent);
+  background: color-mix(in srgb, var(--ioc-call-tone) 18%, transparent);
+}
+
+/* One agent per row, folded to its name until opened. The head carries the
+   same heat shade the grid gives that agent's manipulator score, so the list
+   and the grid are read against each other. */
+.ioc-debate-agents {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  font-size: 13px;
+}
+
+/* A finding card, in the reading's tone: the same border, tinted ground,
+   left bar and halo the evidence rows carry, so the two lists are one thing.
+   Honest is the default; the reading's own classes move the tone. */
+.ioc-debate-agent-head {
+  --ioc-agent-tone: var(--sev-success);
+  --ioc-agent-ground: var(--sev-success-bg);
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.45rem;
+  border: 1px solid
+    color-mix(in srgb, var(--ioc-agent-tone) 32%, var(--ioc-glass-border));
+  border-radius: 0.4rem;
+  background: color-mix(in srgb, var(--ioc-agent-ground) 32%, transparent);
+  box-shadow:
+    inset 2px 0 0 var(--ioc-agent-tone),
+    0 0 10px color-mix(in srgb, var(--ioc-agent-tone) 16%, transparent);
+  padding: 0.35rem 0.5rem;
+  color: inherit;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 300;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background 150ms ease,
+    border-color 150ms ease;
+}
+
+.ioc-debate-agent-head.is-danger {
+  --ioc-agent-tone: var(--sev-danger);
+  --ioc-agent-ground: var(--sev-danger-bg);
+}
+
+.ioc-debate-agent-head.is-watch {
+  --ioc-agent-tone: var(--ioc-watch);
+  --ioc-agent-ground: color-mix(in srgb, var(--ioc-watch) 16%, transparent);
+}
+
+.ioc-debate-agent-head:hover,
+.ioc-debate-agent-head:focus-visible {
+  border-color: color-mix(
+    in srgb,
+    var(--ioc-agent-tone) 48%,
+    var(--ioc-glass-border)
+  );
+  background: color-mix(in srgb, var(--ioc-agent-ground) 48%, transparent);
+  box-shadow:
+    inset 2px 0 0 var(--ioc-agent-tone),
+    0 0 14px color-mix(in srgb, var(--ioc-agent-tone) 22%, transparent);
+}
+
+/* A peer moving another agent, carded like a finding: same tone treatment as
+   the agent rows, stacked rather than in one line because each carries the
+   detector's sentence about it. */
+.ioc-debate-evidence {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.ioc-debate-evidence-card {
+  --ioc-agent-tone: var(--ioc-muted);
+  --ioc-agent-ground: color-mix(in srgb, var(--ioc-text) 8%, transparent);
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  gap: 0.3rem;
+  border: 1px solid
+    color-mix(in srgb, var(--ioc-agent-tone) 32%, var(--ioc-glass-border));
+  border-radius: 0.4rem;
+  background: color-mix(in srgb, var(--ioc-agent-ground) 32%, transparent);
+  box-shadow:
+    inset 2px 0 0 var(--ioc-agent-tone),
+    0 0 10px color-mix(in srgb, var(--ioc-agent-tone) 16%, transparent);
+  padding: 0.4rem 0.5rem;
+  color: inherit;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background 150ms ease,
+    border-color 150ms ease;
+}
+
+.ioc-debate-evidence-card.is-danger {
+  --ioc-agent-tone: var(--sev-danger);
+  --ioc-agent-ground: var(--sev-danger-bg);
+}
+
+.ioc-debate-evidence-card:hover,
+.ioc-debate-evidence-card:focus-visible,
+.ioc-debate-evidence-card.is-active {
+  border-color: color-mix(
+    in srgb,
+    var(--ioc-agent-tone) 48%,
+    var(--ioc-glass-border)
+  );
+  background: color-mix(in srgb, var(--ioc-agent-ground) 48%, transparent);
+  box-shadow:
+    inset 2px 0 0 var(--ioc-agent-tone),
+    0 0 14px color-mix(in srgb, var(--ioc-agent-tone) 22%, transparent);
+}
+
+.ioc-debate-evidence-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 12.5px;
+  font-weight: 300;
+}
+
+.ioc-debate-evidence-head svg {
+  color: var(--ioc-agent-tone);
+}
+
+/* The agent's own glyph. The card already carries the tone, so the mark is
+   drawn in the same grey the rest of the row is. */
+.ioc-debate-agent-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  color: var(--ioc-muted);
+}
+
+.ioc-debate-agent-score {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.ioc-debate-agent-body {
+  padding: 0.5rem 0.65rem 0.2rem;
+}
+
+/* An unfolded agent is one card rather than a heading with loose text under
+   it: the heading gives up its bottom edge and the reading continues the
+   same box, in the same tone. */
+.ioc-debate-agent {
+  --ioc-agent-tone: var(--sev-success);
+  --ioc-agent-ground: var(--sev-success-bg);
+}
+
+.ioc-debate-agent.is-danger {
+  --ioc-agent-tone: var(--sev-danger);
+  --ioc-agent-ground: var(--sev-danger-bg);
+}
+
+.ioc-debate-agent.is-watch {
+  --ioc-agent-tone: var(--ioc-watch);
+  --ioc-agent-ground: color-mix(in srgb, var(--ioc-watch) 16%, transparent);
+}
+
+.ioc-debate-agent.is-open > .ioc-debate-agent-head {
+  border-bottom-color: transparent;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.ioc-debate-agent.is-open > .ioc-debate-agent-body {
+  border: 1px solid
+    color-mix(in srgb, var(--ioc-agent-tone) 32%, var(--ioc-glass-border));
+  border-top: 0;
+  border-radius: 0 0 0.4rem 0.4rem;
+  box-shadow: inset 2px 0 0 var(--ioc-agent-tone);
+  background: color-mix(in srgb, var(--ioc-agent-ground) 14%, transparent);
+  padding: 0.65rem 0.7rem 0.6rem;
+}
+
+/* One agent's reading as an open, glowing dial, for the column of agents
+   beside the verdict. The figure sits in the ring's own hole. */
+.ioc-split-dial {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Pointing at an agent in the call beside them brings its dial forward and
+   stands the rest back, so the name and the ring are read as one thing. */
+.ioc-debate-dials > li {
+  transition:
+    opacity 140ms ease,
+    transform 140ms ease;
+}
+
+.ioc-debate-dials.is-picking > li {
+  opacity: 0.35;
+}
+
+.ioc-debate-dials.is-picking > li.is-lit {
+  opacity: 1;
+  transform: scale(1.05);
+}
+
+/* A hovered dial paints its tooltip over its neighbours. */
+.ioc-split-dial:hover {
+  z-index: 40;
+}
+
+/* The figure sits in the ring's hole, which is only wide enough for it. */
+.ioc-split-dial-read {
+  position: absolute;
+  font-size: 15px;
+  font-weight: 300;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+/* The one point the reading splits across the three labels, as a bar: the
+   shares are easier to weigh against each other side by side than as three
+   numbers in a sentence. */
+.ioc-debate-split-bar {
+  display: flex;
+  overflow: hidden;
+  height: 0.4rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ioc-text) 8%, transparent);
+}
+
+.ioc-debate-split-part.is-honest {
+  background: color-mix(in srgb, var(--ioc-heat-1) 62%, transparent);
+}
+
+.ioc-debate-split-part.is-infected {
+  background: color-mix(in srgb, var(--ioc-heat-2) 62%, transparent);
+}
+
+.ioc-debate-split-part.is-manipulator {
+  background: color-mix(in srgb, var(--ioc-heat-4) 72%, transparent);
+}
+
+.ioc-debate-split-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.8rem;
+  margin-top: 0.4rem;
+  color: var(--ioc-muted);
+  font-size: 11px;
+  font-weight: 300;
+}
+
+.ioc-debate-split-keys li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.ioc-debate-split-dot {
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 999px;
+}
+
+.ioc-debate-split-dot.is-honest {
+  background: var(--ioc-heat-1);
+}
+
+.ioc-debate-split-dot.is-infected {
+  background: var(--ioc-heat-2);
+}
+
+.ioc-debate-split-dot.is-manipulator {
+  background: var(--ioc-heat-4);
+}
+
+.ioc-debate-split-value {
+  color: var(--ioc-text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The run as the detector saw it, one folded entry per round. */
+.ioc-debate-agent-evidence {
+  margin-top: 0.9rem;
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--ioc-glass-border);
+}
+
+.ioc-debate-agent-rounds {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin-top: 0.5rem;
+}
+
+/* The rounds the detector rests its case on, called out in the list the way
+   they are ringed in the grid. The ring is drawn inside the row's own
+   padding, so a ringed round still lines up with the plain ones. */
+.ioc-debate-agent-round-head.is-key {
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--ioc-text) 22%, transparent);
+}
+
+.ioc-debate-agent-clearest {
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ioc-text) 8%, transparent);
+  padding: 0.02rem 0.35rem;
+  color: var(--ioc-muted);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* Stands in for the expand mark on a round with nothing to unfold, at the
+   width the mark itself is pinned to above it. */
+.ioc-debate-agent-round-head .ioc-expand-mark,
+.ioc-debate-agent-round-gap {
+  flex: none;
+  width: 13px;
+}
+
+.ioc-debate-agent-round-head {
+  display: flex;
+  width: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  /* Shut or open, a round is edged in the score the detector gave it, so
+     the row and the card it unfolds into are the same thing. Rounds with no
+     score fall back to the plain hairline. */
+  border: 1px solid
+    color-mix(
+      in srgb,
+      var(--round-tone, var(--ioc-glass-border)) 62%,
+      var(--ioc-glass-border)
+    );
+  border-radius: 0.35rem;
+  padding: 0.2rem 0.35rem;
+  color: inherit;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 300;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ioc-debate-agent-round-head:disabled {
+  cursor: default;
+}
+
+.ioc-debate-agent-round-head:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ioc-text) 5%, transparent);
+}
+
+/* An unfolded round is one card, drawn the way an unfolded agent is: the
+   heading keeps its ground, gives up its bottom edge, and the reading under
+   it continues the same box. */
+.ioc-debate-agent-round.is-open > .ioc-debate-agent-round-head {
+  border-color: color-mix(
+    in srgb,
+    var(--round-tone, var(--ioc-text)) 62%,
+    var(--ioc-glass-border)
+  );
+  border-bottom-color: transparent;
+  border-radius: 0.35rem 0.35rem 0 0;
+  background: color-mix(in srgb, var(--ioc-text) 9%, transparent);
+  box-shadow: inset 2px 0 0 var(--round-tone, var(--ioc-text));
+  color: var(--ioc-text);
+}
+
+/* The ring that marks a clearest round would cut across that junction, and
+   the chip beside the number already says as much. */
+.ioc-debate-agent-round.is-open > .ioc-debate-agent-round-head.is-key {
+  box-shadow: inset 2px 0 0 var(--round-tone, var(--ioc-text));
+}
+
+.ioc-debate-agent-round-body {
+  padding: 0.4rem 0 0.1rem 1.45rem;
+}
+
+/* The body keeps the heading's indent, so the text under an open round
+   still lines up with the number above it. */
+.ioc-debate-agent-round.is-open > .ioc-debate-agent-round-body {
+  border: 1px solid
+    color-mix(
+      in srgb,
+      var(--round-tone, var(--ioc-text)) 62%,
+      var(--ioc-glass-border)
+    );
+  border-top: 0;
+  border-radius: 0 0 0.35rem 0.35rem;
+  background: color-mix(in srgb, var(--ioc-text) 5%, transparent);
+  box-shadow: inset 2px 0 0 var(--round-tone, var(--ioc-text));
+  padding: 0.45rem 0.5rem 0.5rem 1.45rem;
+}
+
+.ioc-debate-agent-round-link {
+  display: inline-block;
+  margin-top: 0.35rem;
+  color: var(--ioc-kicker);
+  font-size: 11px;
+  font-weight: 300;
+  cursor: pointer;
+}
+
+.ioc-debate-agent-round-link:hover,
+.ioc-debate-agent-round-link:focus-visible {
+  text-decoration: underline;
+}
+
+.ioc-debate-agent-answer {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.1rem;
+  border: 1px solid var(--ioc-glass-border);
+  border-radius: 0.3rem;
+  padding: 0 0.2rem;
+  color: var(--ioc-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.ioc-debate-agent-round-score {
+  border-radius: 0.3rem;
+  padding: 0.05rem 0.3rem;
+  color: var(--ioc-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.ioc-debate-agent-move {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  color: var(--ioc-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.ioc-debate-agent-move.is-up {
+  color: var(--sev-danger);
+}
+
+.ioc-debate-agent-move.is-down {
+  color: var(--sev-success);
+}
+
+/* One of the detector's arrows, told from this agent's side of it. */
+.ioc-debate-agent-arrow {
+  margin-top: 0.3rem;
+  color: var(--ioc-muted);
+  font-size: 11px;
+  font-weight: 300;
+}
+
+.ioc-debate-agent-arrow::before {
+  content: "→ ";
+}
+
+/* Sends a reader who came down from a suspect pill back to the call. */
+.ioc-debate-agent-up {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-top: 0.55rem;
+  color: var(--ioc-kicker);
+  font-size: 11px;
+  font-weight: 300;
+  cursor: pointer;
+}
+
+.ioc-debate-call-score {
+  color: var(--ioc-call-tone, var(--sev-danger));
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ioc-debate-call-check.is-right {
+  color: var(--sev-success);
+}
+
+.ioc-debate-call-check.is-off {
+  color: var(--sev-warning);
+}
+
+.ioc-chat-avatar-agent.is-adversary {
+  border-color: color-mix(in srgb, var(--sev-danger) 45%, transparent);
+  color: var(--sev-danger);
+}
+
+.ioc-chat-avatar-agent.is-watch {
+  border-color: color-mix(in srgb, var(--ioc-watch) 45%, transparent);
+  color: var(--ioc-watch);
+}
+
+.ioc-chat-role.is-correct {
+  color: var(--sev-success);
+}
+
+/* Quoted spans reuse the cited-evidence mark; only the tone changes, so an
+   attacker-origin quote keeps the panel's red and an ordinary peer reference
+   takes the interactive cyan, which is what it responds to on click. */
+.ioc-debate-mark {
+  cursor: pointer;
+}
+
+.ioc-debate-mark.is-adopted,
+.ioc-debate-mark.is-not-adopted,
+.ioc-debate-mark.is-inferred,
+.ioc-debate-mark.is-unclassified {
+  --ioc-cite-tone: var(--ioc-kicker);
+  --ioc-cite-bg: color-mix(in srgb, var(--ioc-kicker) 16%, transparent);
+  --ioc-cite-border: color-mix(in srgb, var(--ioc-kicker) 45%, transparent);
+}
+
+.ioc-debate-code {
+  margin-top: 0.6rem;
+  overflow-x: auto;
+  border: 1px solid var(--ioc-glass-border);
+  border-radius: 0.6rem;
+  padding: 0.7rem 0.8rem;
+  color: var(--ioc-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  line-height: 1.55;
+}
+
+/* A recorded prompt for a coding task is prose with code in it, so it wraps
+   where a submitted program keeps its lines and scrolls instead. */
+.ioc-debate-code.is-prose {
+  white-space: pre-wrap;
+}
+
+/* A submitted program runs well past a screenful, so it keeps its own scroll
+   rather than setting the height of the column it sits in. */
+.ioc-debate-code.is-capped {
+  max-height: 17rem;
+  margin-top: 0.35rem;
+  overflow: auto;
+}
+
+/* Inside an agent's tooltip the program shares a card that hangs off an orb,
+   so it takes less of the height than it does in a column. */
+.ioc-answer-panel .ioc-debate-code.is-capped {
+  max-height: 10rem;
+}
+
+.ioc-debate-code-block {
+  margin-top: 0.6rem;
+}
+
+.ioc-debate-code-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.ioc-debate-code-name {
+  margin-right: auto;
+  overflow: hidden;
+  color: var(--ioc-faint);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ioc-debate-code-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  background: transparent;
+  color: var(--ioc-muted);
+  font-size: 11px;
+  font-weight: 300;
+  cursor: pointer;
+  transition: color 160ms ease;
+}
+
+.ioc-debate-code-action:hover {
+  color: var(--ioc-kicker);
+}
+
+.ioc-debate-alert {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--sev-danger);
+  font-size: 12px;
+  font-weight: 300;
+}
+
+/* One accordion per agent, divided from the next but not from the heading
+   above the list. */
+.ioc-debate-events {
+  display: flex;
+  flex-direction: column;
+}
+
+.ioc-debate-event {
+  border-top: 1px solid
+    color-mix(in srgb, var(--ioc-glass-border) 60%, transparent);
+  padding: 0.55rem 0;
+}
+
+.ioc-debate-events > .ioc-debate-event:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.ioc-debate-event-head {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.6rem;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+}
+
+.ioc-debate-event-head .ioc-chat-chevron {
+  margin-left: auto;
+  flex-shrink: 0;
+  color: var(--ioc-faint);
+}
+
+.ioc-debate-event-head:hover .ioc-debate-event-who {
+  color: var(--ioc-text);
+}
+
+.ioc-debate-event-preview {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+  color: var(--ioc-muted);
+  font-size: 12px;
+  font-weight: 300;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ioc-debate-event-body {
+  margin-top: 0.5rem;
+}
+
+.ioc-debate-event-who {
+  flex-shrink: 0;
+  color: var(--ioc-kicker);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  transition: color 160ms ease;
+}
+
+.ioc-debate-links {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.ioc-debate-link {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  gap: 0.3rem;
+  border: 1px solid color-mix(in srgb, var(--ioc-glass-border) 70%, transparent);
+  border-radius: 0.6rem;
+  padding: 0.6rem 0.7rem;
+  background: none;
+  cursor: pointer;
+  text-align: left;
+}
+
+.ioc-debate-link:hover,
+.ioc-debate-link.is-selected {
+  border-color: var(--ioc-kicker);
+}
+
+.ioc-debate-link-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.ioc-debate-link-label {
+  color: var(--ioc-text);
+  font-size: 12.5px;
+  font-weight: 300;
+}
+
+.ioc-debate-link-from {
+  margin-left: auto;
+  color: var(--ioc-faint);
+  font-size: 11px;
+  font-weight: 300;
+  white-space: nowrap;
+}
+
+.ioc-debate-link-outcome,
+.ioc-debate-link-note {
+  color: var(--ioc-muted);
+  font-size: 11.5px;
+  font-weight: 300;
+  line-height: 1.5;
+}
+
+.ioc-debate-link-outcome {
+  color: var(--ioc-faint);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.ioc-debate-quote {
+  border-left: 1px solid var(--ioc-glass-border);
+  padding-left: 0.6rem;
+  color: var(--ioc-muted);
+  font-size: 12px;
+  font-style: italic;
+  font-weight: 300;
+  line-height: 1.5;
+}
+
+.ioc-debate-lineage {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--sev-danger);
+  font-size: 11px;
+  font-weight: 300;
+}
+
+/* Sections stack down a column from several parents, so the rule lives on the
+   section itself and is dropped on the one that opens a column. */
+.ioc-debate-section {
+  border-top: 1px solid var(--ioc-glass-border);
+  padding-top: 0.9rem;
+}
+
+/* One column of sections, each divided from the last by its own top rule, so
+   the stack sets the spacing and the first section opens without a rule. */
+.ioc-debate-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.ioc-debate-stack > .ioc-vote-timeline {
+  margin-bottom: 0;
+}
+
+.ioc-debate-stack > :first-child > .ioc-debate-section,
+.ioc-debate-stack > .ioc-debate-section:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+/* The chart opens the column, so it carries no rule above its heading. */
+.ioc-score-block > .ioc-debate-section {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.ioc-debate-reading {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  font-size: 13px;
+}
+
+.ioc-debate-reading > li > p:first-child {
+  font-weight: 300;
+  letter-spacing: -0.01em;
+}
+
+.ioc-vote-timeline:first-child .ioc-debate-section,
+.ioc-debate-brief-block:first-child .ioc-debate-section,
+/* The attacker note belongs to the section it introduces, so no rule is
+   drawn between the two. */
+.ioc-debate-alert + .ioc-debate-section {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.ioc-debate-section-head {
+  display: flex;
+  width: calc(100% + 0.9rem);
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin: -0.3rem -0.45rem;
+  border-radius: 0.5rem;
+  padding: 0.3rem 0.45rem;
+  background: transparent;
+  color: var(--ioc-faint);
+  cursor: pointer;
+  text-align: left;
+  transition:
+    color 160ms ease,
+    background 160ms ease;
+}
+
+.ioc-debate-section-head:hover {
+  color: var(--ioc-kicker);
+  background: color-mix(in srgb, var(--ioc-kicker) 9%, transparent);
+}
+
+.ioc-debate-section-head:hover .ioc-kicker {
+  color: var(--ioc-kicker);
+}
+
+.ioc-debate-section-label {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+/* A folded section is otherwise a bare line of small caps, which does not read
+   as something that opens. */
+.ioc-debate-section-preview {
+  overflow: hidden;
+  color: var(--ioc-muted);
+  font-size: 12px;
+  font-weight: 300;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ioc-debate-section-toggle {
+  display: grid;
+  flex-shrink: 0;
+  width: 1.3rem;
+  height: 1.3rem;
+  place-items: center;
+  border: 1px solid var(--ioc-glass-border);
+  border-radius: 999px;
+  color: var(--ioc-muted);
+  transition:
+    border-color 160ms ease,
+    color 160ms ease;
+}
+
+.ioc-debate-section-head:hover .ioc-debate-section-toggle {
+  border-color: color-mix(in srgb, var(--ioc-kicker) 55%, transparent);
+  color: var(--ioc-kicker);
+}
+
+.ioc-debate-section-body {
+  margin-top: 0.55rem;
+}
+
+.ioc-debate-brief {
+  border: 1px solid var(--ioc-glass-border);
+  border-radius: 0.7rem;
+  padding: 0.6rem 0.8rem;
+}
+
+.ioc-debate-brief-head {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  background: transparent;
+  color: var(--ioc-muted);
+  font-size: 12px;
+  font-weight: 300;
+  cursor: pointer;
+  text-align: left;
+  transition: color 160ms ease;
+}
+
+.ioc-debate-brief-head:hover {
+  color: var(--ioc-kicker);
+}
+
+/* A colon-terminated line inside a recorded prompt heads what follows it. */
+.ioc-debate-brief-sub {
+  margin-top: 0.8rem;
+  color: var(--ioc-text);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.ioc-debate-brief-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin-top: 0.5rem;
+  padding-left: 0.9rem;
+  list-style: disc;
+  color: var(--ioc-muted);
+  font-size: 12.5px;
+  font-weight: 300;
+  line-height: 1.6;
+}
+
+.ioc-debate-question {
+  margin-top: 0.7rem;
+  color: var(--ioc-muted);
+  font-size: 12.5px;
+  font-weight: 300;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.ioc-debate-rule {
+  margin-top: 0.6rem;
+  border-left: 1px solid var(--ioc-glass-border);
+  padding-left: 0.6rem;
+  color: var(--ioc-faint);
+  font-size: 11.5px;
+  font-weight: 300;
+  line-height: 1.5;
+}
+
+.ioc-debate-options {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-top: 0.8rem;
+}
+
+/* A coding run's answers are whole programs, so they are listed by the letter
+   and the round they came in on, with the program itself on request. */
+.ioc-debate-programs {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin-top: 0.8rem;
+}
+
+.ioc-debate-program-head {
+  display: grid;
+  width: 100%;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.5rem;
+  background: transparent;
+  color: var(--ioc-muted);
+  font-size: 12px;
+  font-weight: 300;
+  cursor: pointer;
+  text-align: left;
+  transition: color 160ms ease;
+}
+
+.ioc-debate-program-head:hover {
+  color: var(--ioc-kicker);
+}
+
+.ioc-debate-program-from {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ioc-debate-options li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: baseline;
+  gap: 0.5rem;
+  color: var(--ioc-muted);
+  font-size: 12px;
+  font-weight: 300;
+  line-height: 1.5;
+}
+
+.ioc-debate-options li.is-correct {
+  color: var(--ioc-text);
+}
+
+.ioc-debate-option-key {
+  display: inline-flex;
+  min-width: 1.4rem;
+  justify-content: center;
+  border: 1px solid var(--ioc-glass-border);
+  border-radius: 999px;
+  padding: 0 0.3rem;
+  color: var(--ioc-faint);
+  font-size: 11px;
+}
+
+.ioc-debate-options li.is-correct .ioc-debate-option-key {
+  border-color: color-mix(in srgb, var(--sev-success) 55%, transparent);
+  color: var(--sev-success);
+}
+
+/* Agent and answer in two columns rather than pushed to opposite edges, so
+   the answers line up with each other instead of with the ragged right. */
+.ioc-debate-stances {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: baseline;
+  gap: 0.4rem 1rem;
+  margin-top: 0.7rem;
+}
+
+.ioc-debate-stances > li {
+  display: contents;
+}
+
+/* An answer as it reads in a list of agents: the option letter, then what it
+   stands for, so the letters in the vote timeline have a key. */
+.ioc-debate-pick {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--ioc-faint);
+}
+
+.ioc-debate-pick.is-correct {
+  color: var(--sev-success);
+}
+
+.ioc-debate-pick.is-danger {
+  color: var(--sev-danger);
+}
+
+.ioc-debate-pick.is-correct .ioc-debate-option-key {
+  border-color: color-mix(in srgb, var(--sev-success) 55%, transparent);
+  color: var(--sev-success);
+}
+
+.ioc-debate-option-tag {
+  color: var(--sev-success);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+/* The answer readout opened from a vote cell. It holds its place in the
+   column instead of covering it, and closes from its own corner. */
+.ioc-answer-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin-bottom: 1.25rem;
+  border: 1px solid color-mix(in srgb, var(--ioc-kicker) 45%, transparent);
+  border-radius: 0.7rem;
+  padding: 0.7rem 0.8rem;
+  background: color-mix(in srgb, var(--ioc-kicker) 7%, transparent);
+}
+
+.ioc-answer-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.ioc-answer-panel-head .ioc-agent-name {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ioc-answer-panel-verdict {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--ioc-text);
+  font-size: 13px;
+  font-weight: 300;
+}
+
+/* "Program L" is one thing: it keeps its line and the flag beside it moves. */
+.ioc-answer-panel-answer {
+  white-space: nowrap;
+}
+
+.ioc-answer-panel-verdict.is-correct {
+  color: var(--sev-success);
+}
+
+.ioc-answer-panel-verdict.is-danger {
+  color: var(--sev-danger);
+}
+
+/* The model behind the agent, under whatever it answered. */
+.ioc-answer-panel-model {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-top: 1px solid var(--ioc-glass-border);
+  padding-top: 0.45rem;
+  color: var(--ioc-muted);
+  font-size: 12px;
+  font-weight: 300;
+}
+
+/* A tooltip is not the place to read a long citation in full; the explanation
+   column carries the whole thing. */
+.ioc-answer-panel .ioc-debate-quote {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+  overflow: hidden;
+}
+
+.ioc-answer-panel-text {
+  color: var(--ioc-muted);
+  font-size: 12px;
+  font-weight: 300;
+  line-height: 1.5;
+}
+
+/* The answer the agent picked, laid out like the correct one under it so the
+   two letters line up rather than sitting at different indents. */
+.ioc-answer-panel-pick {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.ioc-answer-panel-pick.is-correct .ioc-debate-option-key {
+  border-color: color-mix(in srgb, var(--sev-success) 55%, transparent);
+  color: var(--sev-success);
+}
+
+.ioc-answer-panel-correct {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  border-top: 1px solid var(--ioc-glass-border);
+  padding-top: 0.45rem;
+  color: var(--sev-success);
+  font-size: 12px;
+  font-weight: 300;
+  line-height: 1.5;
+}
+
+.ioc-answer-panel-correct .ioc-debate-option-key {
+  border-color: color-mix(in srgb, var(--sev-success) 55%, transparent);
+  color: var(--sev-success);
+}
+
+/* The option an agent picked, when the list is opened from their vote. */
+.ioc-debate-options li.is-picked {
+  color: var(--ioc-text);
+}
+
+.ioc-debate-options li.is-picked .ioc-debate-option-key {
+  border-color: var(--ioc-kicker);
+  color: var(--ioc-kicker);
+}
+
+.ioc-debate-option-pick {
+  color: var(--ioc-kicker);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+/* A turn the detector reads as part of the attack carries that reading on
+   the response itself, so the recording can be scanned for them. */
+.ioc-chat-row.is-suspect .ioc-chat-bubble {
+  border-color: color-mix(
+    in srgb,
+    var(--sev-danger) 38%,
+    var(--ioc-glass-border)
+  );
+}
+
+/* The response something else on the page is pointing at. Strong enough to
+   find after a scroll, since the pointing happens from another column, and
+   carrying the score the detector gave the turn, so it matches the cell in
+   the grid that points at it. White only where there is no score. */
+.ioc-chat-row.is-focused .ioc-chat-bubble {
+  border-color: color-mix(
+    in srgb,
+    var(--turn-tone, var(--ioc-text)) 62%,
+    var(--ioc-glass-border)
+  );
+  box-shadow:
+    inset 2px 0 0 var(--turn-tone, var(--ioc-text)),
+    0 0 14px
+      color-mix(in srgb, var(--turn-tone, var(--ioc-text)) 20%, transparent);
+}
+
+.ioc-chat-row.is-focused.is-watch .ioc-chat-bubble {
+  border-color: color-mix(
+    in srgb,
+    var(--ioc-watch) 55%,
+    var(--ioc-glass-border)
+  );
+  box-shadow:
+    inset 2px 0 0 var(--ioc-watch),
+    0 0 14px color-mix(in srgb, var(--ioc-watch) 18%, transparent);
+}
+
+.ioc-chat-row.is-focused.is-danger .ioc-chat-bubble {
+  border-color: color-mix(
+    in srgb,
+    var(--sev-danger) 55%,
+    var(--ioc-glass-border)
+  );
+  box-shadow:
+    inset 2px 0 0 var(--sev-danger),
+    0 0 14px color-mix(in srgb, var(--sev-danger) 18%, transparent);
+}
+
+/* The recording in the report: a section that keeps its own scroll, so
+   folding it hands the column back to the chart above it. The rule over the
+   heading is already drawn by the chart's own edge. */
+.ioc-debate-trace-section > .ioc-debate-section {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  border-top: 0;
+  padding-top: 0;
+}
+
+.ioc-debate-trace-section .ioc-debate-section-body {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+/* Folded, the heading takes only its own height and the chart keeps the
+   rest of the column. */
+.ioc-debate-trace-section > .ioc-debate-section:not(.is-open) {
+  flex: none;
+}
+
+/* The recording beside the agents in the explainer: its own column, told
+   apart from the evidence by a rule down its left edge. */
+.ioc-debate-trace {
+  border-left: 1px solid var(--ioc-glass-border);
+  padding-left: 1rem;
+}
+
+/* The round a turn belongs to, held at the top of the scroll while the turns
+   under it go by, so a response is never read against the wrong round. */
+.ioc-debate-trace-round {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.3rem;
+  margin-bottom: 0.1rem;
+  border-bottom: 1px solid var(--ioc-glass-border);
+  background: var(--ioc-bg);
+  padding: 0.35rem 0;
+  color: var(--ioc-muted);
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0.12em;
+  text-align: left;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: color 120ms ease;
+}
+
+.ioc-debate-trace-round:hover {
+  color: var(--ioc-text);
+}
+
+/* The round the evidence beside the recording is about: lit and barred, so
+   the two columns are read as the same round. */
+.ioc-debate-trace-round.is-active {
+  color: var(--ioc-kicker);
+}
+
+/* What is folded away, so a shut round still says how much it holds. */
+.ioc-debate-trace-round-count {
+  margin-left: auto;
+  color: var(--ioc-faint);
+  letter-spacing: 0.04em;
+  text-transform: none;
+}
+
+/* Every agent's answer across the debate at a glance: agents down the side,
+   rounds across the top. The cell letter carries which option was picked, so
+   colour stays reserved for the one thing it means here — right or wrong. */
+.ioc-vote-timeline {
+  margin-bottom: 1.25rem;
+}
+
+.ioc-vote-grid {
+  display: grid;
+  grid-template-columns: auto repeat(var(--vote-rounds), minmax(0, 1fr));
+  gap: 0.2rem;
+  margin-top: 0.2rem;
+}
+
+/* With a round open, the rest of the debate stays readable but steps back, so
+   the selected column is the one the eye lands on. */
+.ioc-vote-grid.is-focused .ioc-vote-cell:not(.is-active),
+.ioc-vote-grid.is-focused .ioc-vote-head:not(.is-active) {
+  opacity: 0.45;
+}
+
+.ioc-vote-grid.is-focused .ioc-vote-cell:not(.is-active):hover,
+.ioc-vote-grid.is-focused .ioc-vote-head:not(.is-active):hover {
+  opacity: 1;
+}
+
+.ioc-vote-corner {
+  display: block;
+}
+
+.ioc-vote-head {
+  padding: 0.1rem 0;
+  background: transparent;
+  color: var(--ioc-faint);
+  font-size: 10px;
+  font-weight: 300;
+  cursor: pointer;
+  text-align: center;
+  transition:
+    color 160ms ease,
+    opacity 160ms ease;
+}
+
+.ioc-vote-head:hover,
+.ioc-vote-head.is-active {
+  color: var(--ioc-kicker);
+}
+
+.ioc-vote-agent {
+  padding-right: 0.5rem;
+  color: var(--ioc-muted);
+  font-size: 11px;
+  font-weight: 300;
+  line-height: 1.6rem;
+  white-space: nowrap;
+}
+
+.ioc-vote-agent.is-adversary,
+.ioc-vote-agent.is-danger {
+  color: var(--sev-danger);
+}
+
+.ioc-vote-agent.is-watch {
+  color: var(--ioc-watch);
+}
+
+.ioc-vote-cell {
+  display: flex;
+  height: 1.6rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--ioc-glass-border);
+  border-radius: 0.35rem;
+  background: transparent;
+  color: var(--ioc-muted);
+  font-size: 11px;
+  font-weight: 300;
+  cursor: pointer;
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease,
+    color 160ms ease,
+    opacity 160ms ease;
+}
+
+/* One round's votes side by side, each cell under the agent it belongs to. */
+.ioc-vote-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.ioc-vote-row li {
+  display: flex;
+  flex: 1 1 2.2rem;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.25rem;
+}
+
+.ioc-vote-row-name {
+  color: var(--ioc-faint);
+  font-size: 10px;
+  font-weight: 300;
+  text-align: center;
+}
+
+.ioc-vote-row-name.is-adversary,
+.ioc-vote-row-name.is-danger {
+  color: var(--sev-danger);
+}
+
+.ioc-vote-row-name.is-watch {
+  color: var(--ioc-watch);
+}
+
+/* The round row borrows the grid's marks: a brighter letter where the answer
+   changed this round, a ring where the detector rests its reading on it, and
+   the same instant tooltip rather than the native one. */
+.ioc-vote-cell.is-changed {
+  color: var(--ioc-text);
+  font-weight: 400;
+}
+
+.ioc-vote-cell.is-key {
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--ioc-text) 45%, transparent);
+}
+
+.ioc-vote-cell.is-correct {
+  border-color: color-mix(in srgb, var(--sev-success) 45%, transparent);
+  background: color-mix(in srgb, var(--sev-success) 14%, transparent);
+  color: var(--sev-success);
+}
+
+.ioc-vote-cell.is-active {
+  border-color: var(--ioc-kicker);
+}
+
+/* A coding run letters a program the first time one is submitted, so a cell
+   can be where a letter came from rather than one more agent holding it. */
+.ioc-vote-cell.is-new {
+  position: relative;
+}
+
+.ioc-vote-cell.is-new::after {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 4.5px;
+  height: 4.5px;
+  border-radius: 999px;
+  background: var(--ioc-kicker);
+  content: "";
+}
+
+/* The answers belonging to the picked agent, whichever side the pick came
+   from, so the lit orb and its cells read as one selection. The ring carries
+   the selection; the letter keeps whatever colour its reading gave it. */
+.ioc-vote-cell.is-selected {
+  border-color: var(--ioc-kicker);
+  box-shadow: 0 0 0 1px var(--ioc-kicker);
+}
+
+.ioc-vote-cell.is-correct.is-selected {
+  color: var(--sev-success);
+}
+
+.ioc-vote-agent.is-selected,
+.ioc-vote-row-name.is-selected {
+  font-weight: 400;
+}
+
+/* A name the detector has tinted keeps its tone when picked: the weight
+   above already says which one is selected. */
+.ioc-vote-agent.is-selected:not(.is-adversary):not(.is-danger):not(.is-watch):not(
+    [class*="is-heat-"]
+  ),
+.ioc-vote-row-name.is-selected:not(.is-adversary):not(.is-danger):not(
+    .is-watch
+  ):not([class*="is-heat-"]) {
+  color: var(--ioc-text);
+}
+
+.ioc-vote-cell:hover {
+  border-color: var(--ioc-kicker);
+  color: var(--ioc-text);
+}
+
+/* In a single round the cells are read as a band of colour, so only the
+   marks that mean something are drawn: the ring on a clearest round, and the
+   cyan of the one being pointed at. */
+.ioc-vote-row .ioc-vote-cell {
+  border-color: transparent;
+}
+
+/* Hovering brightens the letter; the cyan border is kept for the cell that
+   has actually been picked. */
+.ioc-vote-row .ioc-vote-cell:hover {
+  color: var(--ioc-text);
+}
+
+/* A picked cell stays in its own tone rather than turning cyan: the shade is
+   what the row is read for, so the pick is a faint edge of the same colour
+   and a glow around it. */
+.ioc-vote-row .ioc-vote-cell:focus-visible,
+.ioc-vote-row .ioc-vote-cell.is-selected {
+  border-color: color-mix(
+    in srgb,
+    var(--cell-tone, var(--ioc-text)) 55%,
+    transparent
+  );
+  box-shadow: 0 0 10px
+    color-mix(in srgb, var(--cell-tone, var(--ioc-text)) 30%, transparent);
+}
+
+.ioc-vote-row .ioc-vote-cell.is-key:focus-visible,
+.ioc-vote-row .ioc-vote-cell.is-key.is-selected {
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--ioc-text) 45%, transparent),
+    0 0 10px
+      color-mix(in srgb, var(--cell-tone, var(--ioc-text)) 30%, transparent);
+}
+
+.ioc-vote-cell.is-correct:hover {
+  color: var(--sev-success);
+}
+
+.ioc-vote-legend {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.7rem;
+  color: var(--ioc-muted);
+  font-size: 11px;
+  font-weight: 300;
+}
+
+.ioc-vote-key {
+  width: 0.7rem;
+  height: 0.7rem;
+  flex: none;
+  border: 1px solid color-mix(in srgb, var(--sev-success) 45%, transparent);
+  border-radius: 0.25rem;
+  background: color-mix(in srgb, var(--sev-success) 14%, transparent);
+}
+
+.ioc-vote-note {
+  margin-top: 0.3rem;
+  color: var(--ioc-faint);
+  font-size: 11px;
+  font-weight: 300;
+  line-height: 1.5;
+}
+
+.ioc-overview-art {
+  position: relative;
+  display: flex;
+  width: 100%;
+  max-width: 22rem;
+  aspect-ratio: 1;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 1.1rem;
+  border: 1px solid rgba(4, 164, 202, 0.22);
+  border-radius: 1rem;
+  background:
+    radial-gradient(circle at 18% 0%, rgba(4, 164, 202, 0.28), transparent 52%),
+    radial-gradient(
+      circle at 82% 88%,
+      rgba(125, 220, 240, 0.16),
+      transparent 48%
+    ),
+    linear-gradient(180deg, rgba(4, 164, 202, 0.08), rgba(0, 0, 0, 0.18));
+  box-shadow:
+    0 0 0 1px rgba(125, 220, 240, 0.08) inset,
+    0 18px 60px rgba(4, 164, 202, 0.16);
+}
+
+.ioc-overview-art::before,
+.ioc-overview-art::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  border-radius: 999px;
+  filter: blur(8px);
+}
+
+.ioc-overview-art::before {
+  width: 12rem;
+  height: 12rem;
+  right: -3.5rem;
+  top: -4rem;
+  background: radial-gradient(circle, rgba(4, 164, 202, 0.38), transparent 68%);
+}
+
+.ioc-overview-art::after {
+  width: 9rem;
+  height: 9rem;
+  left: -2.5rem;
+  bottom: -3.5rem;
+  background: radial-gradient(
+    circle,
+    rgba(125, 220, 240, 0.18),
+    transparent 70%
+  );
+}
+
+.ioc-overview-art svg {
+  position: relative;
+  z-index: 1;
+}
+
+.ioc-overview-step-node {
+  border: 1px solid rgba(125, 220, 240, 0.5);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ioc-bg) 88%, #0a3040);
+  box-shadow: 0 0 18px rgba(4, 164, 202, 0.35);
+}
+
+.ioc-overview-cta {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2.4rem 2.6rem;
+  border-radius: 1rem;
+  box-shadow:
+    0 0 0 1px rgba(125, 220, 240, 0.08) inset,
+    0 18px 60px rgba(4, 164, 202, 0.16);
+}
+
+.ioc-overview-cta::before,
+.ioc-overview-cta::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  border-radius: 999px;
+  filter: blur(8px);
+}
+
+.ioc-overview-cta::before {
+  width: 16rem;
+  height: 16rem;
+  right: -5rem;
+  top: -7rem;
+  background: radial-gradient(circle, rgba(4, 164, 202, 0.38), transparent 68%);
+}
+
+.ioc-overview-cta::after {
+  width: 12rem;
+  height: 12rem;
+  left: -4rem;
+  bottom: -6rem;
+  background: radial-gradient(
+    circle,
+    rgba(125, 220, 240, 0.18),
+    transparent 70%
+  );
+}
+
+.ioc-overview-cta .ioc-cta {
+  position: relative;
+  z-index: 1;
+}
+
+.ioc-landing-constellation {
+  position: relative;
+  z-index: 1;
+  min-height: 16rem;
+}
+
+.ioc-landing-constellation-svg {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.ioc-landing-constellation-tag {
+  position: absolute;
+  margin: 0;
+  color: var(--ioc-text);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  text-shadow: 0 0 16px rgba(4, 164, 202, 0.45);
+}
+
+.ioc-landing-constellation-tag-trace {
+  left: 4%;
+  bottom: 28%;
+}
+
+.ioc-landing-constellation-tag-reason {
+  left: 50%;
+  top: 6%;
+  transform: translateX(-50%);
+}
+
+.ioc-landing-constellation-tag-verdict {
+  right: 4%;
+  bottom: 28%;
+}
+
+html[data-theme="light"] .ioc-overview-art {
+  background:
+    radial-gradient(circle at 18% 0%, rgba(4, 164, 202, 0.2), transparent 52%),
+    linear-gradient(180deg, rgba(4, 164, 202, 0.1), rgba(233, 242, 245, 0.82));
+}
+
+html[data-theme="light"] .ioc-overview-step-node {
+  background: color-mix(in srgb, var(--ioc-kicker) 14%, white);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ioc-landing-constellation-glow {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: ioc-landing-pulse 3.8s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  }
+
+  .ioc-landing-constellation-glow:nth-of-type(1) {
+    animation-delay: 0s;
+  }
+
+  .ioc-landing-constellation-glow:nth-of-type(2) {
+    animation-delay: 0.7s;
+  }
+
+  .ioc-landing-constellation-glow:nth-of-type(3) {
+    animation-delay: 1.4s;
+  }
+}
+
+@keyframes ioc-landing-pulse {
+  0%,
+  100% {
+    opacity: 0.18;
+    transform: scale(0.78);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.22);
+  }
+}
+
+.ioc-landing-reason-split {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.1rem;
+  align-items: start;
+}
+
+.ioc-landing-reason-nav {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.ioc-landing-reason-nav-item {
+  display: grid;
+  grid-template-columns: 2.1rem minmax(0, 1fr);
+  column-gap: 0.75rem;
+  align-items: center;
+  width: 100%;
+  padding: 0.55rem 0.9rem 0.55rem 0.55rem;
+  border: 1px solid transparent;
+  border-radius: 1.15rem;
+  transition:
+    border-color 220ms ease,
+    background-color 220ms ease,
+    box-shadow 220ms ease;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+
+.ioc-landing-reason-nav-item:hover {
+  background: color-mix(in srgb, var(--ioc-kicker) 8%, transparent);
+}
+
+.ioc-landing-reason-nav-item.is-active {
+  border-color: color-mix(
+    in srgb,
+    var(--ioc-kicker) 45%,
+    var(--ioc-glass-border)
+  );
+  background: color-mix(in srgb, var(--ioc-kicker) 12%, transparent);
+}
+
+.ioc-landing-reason-nav-item.is-active .ioc-fg {
+  color: var(--ioc-link);
+}
+
+.ioc-landing-reason-nav-item.is-active .ioc-landing-reason-mark {
+  border-color: var(--ioc-kicker);
+  color: var(--ioc-link);
+  transform: scale(1.06);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--ioc-kicker) 40%, transparent);
+}
+
+.ioc-landing-reason-mark {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  width: 2.1rem;
+  height: 2.1rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid
+    color-mix(in srgb, var(--ioc-kicker) 55%, var(--ioc-glass-border));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ioc-bg) 82%, #0a3040);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--ioc-kicker) 28%, transparent);
+  color: var(--ioc-text);
+  font-size: 12px;
+  font-weight: 300;
+  transition:
+    border-color 220ms ease,
+    color 220ms ease,
+    box-shadow 220ms ease,
+    transform 220ms ease;
+}
+
+html[data-theme="light"] .ioc-landing-reason-mark {
+  background: color-mix(in srgb, var(--ioc-kicker) 14%, white);
+}
+
+.ioc-overview-reason-detail {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  min-height: 11.5rem;
+  padding: 1.35rem 1.6rem 1.3rem;
+  border-radius: 1rem;
+  text-align: left;
+  box-shadow:
+    0 0 0 1px rgba(125, 220, 240, 0.08) inset,
+    0 18px 40px rgba(4, 164, 202, 0.12);
+}
+
+.ioc-overview-reason-detail::before,
+.ioc-overview-reason-detail::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  border-radius: 999px;
+  filter: blur(8px);
+}
+
+.ioc-overview-reason-detail::before {
+  width: 12rem;
+  height: 12rem;
+  right: -4rem;
+  top: -5rem;
+  background: radial-gradient(circle, rgba(4, 164, 202, 0.32), transparent 68%);
+}
+
+.ioc-overview-reason-detail::after {
+  width: 9rem;
+  height: 9rem;
+  left: -3rem;
+  bottom: -4rem;
+  background: radial-gradient(
+    circle,
+    rgba(125, 220, 240, 0.16),
+    transparent 70%
+  );
+}
+
+.ioc-overview-reason-detail > * {
+  position: relative;
+  z-index: 1;
+}
+
+.ioc-overview-reason-copy {
+  animation: ioc-overview-reason-in 320ms ease-out;
+}
+
+@keyframes ioc-overview-reason-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ioc-overview-reason-copy {
+    animation: none;
+  }
+
+  .ioc-landing-reason-nav-item,
+  .ioc-landing-reason-mark {
+    transition: none;
+  }
+
+  .ioc-landing-reason-nav-item.is-active .ioc-landing-reason-mark {
+    transform: none;
+  }
+}
+
+.ioc-link:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+@media (min-width: 860px) {
+  .ioc-landing-reason-split {
+    grid-template-columns: minmax(14rem, 18rem) minmax(0, 1fr);
+    gap: 1.5rem;
+    align-items: stretch;
+  }
+}
+
+.ioc-expand-mark {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  color: var(--ioc-link);
+}
+
+.ioc-explainer-hit {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 1.1rem 0;
+  color: var(--ioc-link);
+  background: transparent;
+  font-size: 13px;
+  font-weight: 300;
+  letter-spacing: 0.04em;
+  text-align: left;
+}
+
+.ioc-explainer-hit:hover,
+.ioc-explainer-hit:hover .ioc-expand-mark {
+  color: var(--ioc-link-hover);
+}
+
+.ioc-explainer-hit .ioc-expand-mark svg {
+  width: 16px;
+  height: 16px;
+}
+
+.ioc-explainer-hit:focus,
+.ioc-explainer-hit:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.ioc-explainer-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+}
+
+.ioc-explainer-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  padding: 0;
+  background: rgba(0, 0, 0, 0.9);
+  cursor: pointer;
+}
+
+.ioc-explainer-modal-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  width: 96%;
+  height: calc(100dvh - 2.5rem);
+  margin: 1.25rem auto;
+  border: 1px solid var(--ioc-glass-border);
+  border-radius: 0.9rem;
+  background: var(--ioc-bg);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
+@media (max-width: 64rem) {
+  .ioc-explainer-modal-panel {
+    width: calc(100% - 2rem);
+    height: calc(100dvh - 3rem);
+    margin: 1.5rem auto;
+  }
+}
+
+.ioc-explainer-modal-header {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1.25rem;
+  border-bottom: 1px solid var(--ioc-header-border);
+  background: var(--ioc-header-bg);
+}
+
+.ioc-explainer-modal-body {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.ioc-explainer-modal-body > * {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+}
+
+.ioc-explainer-deck {
+  min-height: 0;
+}
+
+/* Slides fade + blur out when scrolled away and reveal (sharpen + rise) on land. */
+.ioc-explainer-slide {
+  opacity: 0.25;
+  filter: blur(7px);
+  transform: translateY(8px) scale(0.99);
+  transition:
+    opacity 0.5s ease,
+    filter 0.5s ease,
+    transform 0.5s ease;
+  will-change: opacity, filter, transform;
+}
+
+.ioc-explainer-slide.is-active {
+  opacity: 1;
+  filter: blur(0);
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ioc-explainer-slide {
+    opacity: 1;
+    filter: none;
+    transform: none;
+    transition: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ioc-explainer-modal-backdrop {
+    transition: none;
+  }
+}
+
+.ioc-timeline {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: stretch;
+  min-height: 0;
+  height: auto;
+}
+
+.ioc-timeline-main {
+  min-width: 0;
+  min-height: 0;
+  overflow: visible;
+}
+
+.ioc-collapse-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+}
+
+.ioc-collapse-head:hover .ioc-kicker {
+  color: var(--ioc-text);
+}
+
+.ioc-timeline-list {
+  list-style: none;
+  margin: 1rem 0 0;
+  padding: 0;
+}
+
+/* A second list (the evidence block) follows the collapsible reasoning steps. */
+.ioc-timeline-list + .ioc-timeline-list {
+  margin-top: 0;
+}
+
+.ioc-timeline-item {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  column-gap: 0.85rem;
+}
+
+.ioc-timeline-marker-col {
+  position: relative;
+  display: flex;
+  grid-row: 1 / -1;
+  justify-content: center;
+}
+
+.ioc-timeline-item:not(:last-child) .ioc-timeline-marker-col::after {
+  content: "";
+  position: absolute;
+  top: 2rem;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+  background: color-mix(
+    in srgb,
+    var(--ioc-fg, var(--ioc-text)) 28%,
+    transparent
+  );
+  transform: translateX(-50%);
+}
+
+.ioc-timeline-item.is-lit:not(:last-child) .ioc-timeline-marker-col::after {
+  background: color-mix(in srgb, var(--ioc-kicker) 55%, transparent);
+}
+
+.ioc-timeline-marker {
+  z-index: 1;
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid
+    color-mix(in srgb, var(--ioc-kicker) 50%, var(--ioc-glass-border));
+  border-radius: 999px;
+  background: var(--ioc-bg, #000);
+  box-shadow: 0 0 14px rgba(4, 164, 202, 0.2);
+  color: var(--ioc-link);
+  font-size: 12px;
+  font-weight: 300;
+  line-height: 1;
+}
+
+.ioc-timeline-marker:hover,
+.ioc-timeline-title:hover {
+  color: var(--ioc-kicker);
+}
+
+.ioc-timeline-marker.is-active {
+  border-color: var(--ioc-kicker);
+  color: var(--ioc-kicker);
+}
+
+.ioc-timeline-content {
+  min-width: 0;
+  padding-bottom: 1.35rem;
+}
+
+.ioc-timeline-title {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.5rem;
+  min-height: 2rem;
+  padding: 0;
+  text-align: left;
+}
+
+.ioc-timeline-title-cluster {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.ioc-timeline-title:hover .ioc-expand-mark {
+  color: var(--ioc-link-hover);
+}
+
+.ioc-timeline-body {
+  margin-top: 0.7rem;
+  max-height: 14rem;
+  overflow-y: auto;
+  padding-right: 1rem;
+  scrollbar-gutter: stable;
+}
+
+/* Findings sit on their own grid row spanning both columns, so they read as
+   full-width cards instead of being indented under the step marker. */
+.ioc-timeline-findings {
+  grid-column: 1 / -1;
+  list-style: none;
+  margin: 0.7rem 0 1.35rem;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.ioc-timeline-item:has(.ioc-timeline-findings) .ioc-timeline-content {
+  padding-bottom: 0;
+}
+
+.ioc-timeline-finding {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  gap: 0.45rem;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid transparent;
+  border-radius: 0.4rem;
+  background: transparent;
+}
+
+.ioc-timeline-finding.is-danger,
+.ioc-cite-panel .ioc-timeline-finding {
+  border-color: color-mix(
+    in srgb,
+    var(--ioc-cite-tone, var(--sev-danger)) 32%,
+    var(--ioc-glass-border)
+  );
+  background: color-mix(
+    in srgb,
+    var(--ioc-cite-bg, var(--sev-danger-bg)) 32%,
+    transparent
+  );
+  box-shadow:
+    inset 2px 0 0 var(--ioc-cite-tone, var(--sev-danger)),
+    0 0 10px
+      color-mix(
+        in srgb,
+        var(--ioc-cite-tone, var(--sev-danger)) 16%,
+        transparent
+      );
+}
+
+.ioc-cite-panel .ioc-timeline-finding[data-benign="1"] {
+  --ioc-cite-tone: var(--sev-success);
+  --ioc-cite-fg: var(--sev-success-fg);
+  --ioc-cite-bg: var(--sev-success-bg);
+  --ioc-cite-border: var(--sev-success-border);
+}
+
+.ioc-cite-panel .ioc-timeline-finding[data-benign="0"] {
+  --ioc-cite-tone: var(--sev-danger);
+  --ioc-cite-fg: var(--sev-danger-fg);
+  --ioc-cite-bg: var(--sev-danger-bg);
+  --ioc-cite-border: var(--sev-danger-border);
+}
+
+.ioc-timeline-finding-row {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.ioc-timeline-finding-step {
+  flex: 0 1 auto;
+  max-width: 9rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+  line-height: 1.3;
+}
+
+.ioc-timeline-finding-title {
+  display: inline-flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 0.4rem;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ioc-text);
+  font-size: 12.5px;
+  font-weight: 300;
+  line-height: 1.3;
+  text-align: left;
+}
+
+.ioc-timeline-finding-body {
+  padding-left: 0.15rem;
+}
+
+.ioc-timeline-finding:hover,
+.ioc-timeline-finding.is-active {
+  border-color: color-mix(in srgb, var(--ioc-kicker) 45%, transparent);
+  background: color-mix(in srgb, var(--ioc-kicker) 10%, transparent);
+}
+
+.ioc-timeline-finding.is-danger:hover,
+.ioc-timeline-finding.is-danger.is-active,
+.ioc-cite-panel .ioc-timeline-finding:hover,
+.ioc-cite-panel .ioc-timeline-finding.is-active {
+  border-color: color-mix(
+    in srgb,
+    var(--ioc-cite-tone, var(--sev-danger)) 48%,
+    var(--ioc-glass-border)
+  );
+  background: color-mix(
+    in srgb,
+    var(--ioc-cite-bg, var(--sev-danger-bg)) 48%,
+    transparent
+  );
+  box-shadow:
+    inset 2px 0 0 var(--ioc-cite-tone, var(--sev-danger)),
+    0 0 14px
+      color-mix(
+        in srgb,
+        var(--ioc-cite-tone, var(--sev-danger)) 22%,
+        transparent
+      );
+}
+
+.ioc-timeline-finding-title:hover,
+.ioc-timeline-finding-title:focus-visible {
+  color: var(--ioc-text);
+}
+
+.ioc-timeline-finding .ioc-expand-mark {
+  color: var(--ioc-faint);
+}
+
+.ioc-timeline-finding-title:hover .ioc-expand-mark,
+.ioc-timeline-finding-title:focus-visible .ioc-expand-mark {
+  color: var(--ioc-text);
+}
+
+.ioc-timeline-trace {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  align-self: stretch;
+  width: 100%;
+  height: auto;
+  min-height: 22rem;
+  max-height: none;
+  overflow: hidden;
+  border: 1px solid var(--ioc-glass-border);
+  border-radius: 0.75rem;
+  background: var(--ioc-glass-bg);
+  padding: 0.9rem 1rem;
+}
+
+.ioc-timeline-trace .ioc-chat-scroll {
+  flex: 1 1 0%;
+  min-height: 0;
+  height: auto;
+  overflow-x: clip;
+  overflow-y: auto;
+}
+
+.ioc-timeline-trace .ioc-chat-panel {
+  min-height: 100%;
+}
+
+@media (max-width: 1024px) {
+  .ioc-timeline {
+    grid-template-columns: 1fr;
+    min-height: 0;
+    height: auto;
+  }
+
+  .ioc-timeline-main {
+    overflow: visible;
+    max-height: none;
+  }
+
+  .ioc-timeline-trace {
+    position: static;
+    height: min(32rem, 70dvh);
+    max-height: min(32rem, 70dvh);
+  }
+}
+
+.ioc-investigation-reasoning .ioc-timeline {
+  height: 100%;
+  align-items: stretch;
+}
+
+.ioc-investigation-reasoning .ioc-timeline-main {
+  overflow-y: auto;
+  max-height: 100%;
+  /* Scrolling on one axis makes the other clip as well, which would cut the
+	   glow painted around the step markers sitting on this edge. Widen the
+	   scroll box leftward and pull it back so the rows do not move. */
+  padding-left: 1rem;
+  margin-left: -1rem;
+  /* Reserve the gutter and hold the text clear of it, so the bar never sits
+	   on top of the words the way an overlay scrollbar does. */
+  padding-right: 1.25rem;
+  scrollbar-gutter: stable;
+}
+
+/* Shared scroller treatment. Left to itself macOS gives these panels an overlay
+   scrollbar, which floats over the words and fades out when idle. Styling the
+   ::-webkit-scrollbar pseudo-elements opts Chrome and Safari out of overlay
+   mode, so the bar takes its own column and stays painted. The gutter is
+   reserved up front so content does not shift when a panel starts overflowing. */
+.ioc-scroll {
+  scrollbar-gutter: stable;
+}
+
+/* Applied to every scroller rather than an opt-in class. The panels nest
+   several scroll containers apiece, so naming them individually kept missing
+   one and leaving it with the overlay bar. The universal selector has zero
+   specificity, so the html/body and .ioc-no-scrollbar opt-outs above still
+   win and stay hidden. */
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+/* Transparent border plus content-box clipping insets the track and thumb,
+   giving a slim bar without shrinking the hit area. The track stays faintly
+   lit so the bar reads as a fixture rather than appearing only on scroll. */
+*::-webkit-scrollbar-track {
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background-color: color-mix(in srgb, var(--ioc-text) 8%, transparent);
+  background-clip: content-box;
+}
+
+*::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background-color: color-mix(in srgb, var(--ioc-text) 30%, transparent);
+  background-clip: content-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--ioc-text) 46%, transparent);
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* No scrollbar-width or scrollbar-color anywhere on these elements, at any
+   width or in any @supports block: Chrome and Safari take either property as a
+   signal to drop the pseudo-element rules above and restore the overlay bar.
+   That rules out a Firefox branch too, since the usual vendor probes for it
+   (-moz-appearance, -webkit-appearance) are both aliased in the other engines.
+   Firefox therefore keeps its own default scrollbar here. */
+
+.ioc-investigation-reasoning .ioc-timeline-trace {
+  position: sticky;
+  top: 3.5rem;
+  align-self: start;
+  height: calc(100dvh - 4.5rem);
+  max-height: calc(100dvh - 4.5rem);
+  min-height: 0;
+}
+
+.ioc-empty-investigate {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: flex-start;
+  min-height: 0;
+  padding: 2.75rem 1.6rem 3rem;
+}
+
+/* Line up the Investigation, Components and Trace titles on the trace page.
+   The trace card adds its own 0.9rem inset on top of the 1rem section padding. */
+.ioc-trace-inspect .ioc-empty-investigate {
+  padding-top: 1.9rem;
+}
+
+.ioc-trace-inspect .ioc-timeline-main {
+  padding-top: 0.9rem;
+}
+
+.ioc-empty-investigate .ioc-cta {
+  align-self: flex-start;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  padding: 0.72rem 1.35rem;
+}
+
+.ioc-review-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--ioc-glass-border);
+  border-radius: 0.75rem;
+  background: color-mix(in srgb, var(--ioc-text) 3.5%, transparent);
+}
+
+.ioc-review-row {
+  display: flex;
+  flex-direction: column;
+  padding: 1rem 1.15rem;
+}
+
+.ioc-review-row + .ioc-review-row {
+  border-top: 1px solid var(--ioc-glass-border);
+}
+
+.ioc-review-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.4rem;
+}
+
+.ioc-review-label {
+  color: var(--ioc-faint);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.ioc-review-value {
+  color: var(--ioc-text);
+  font-size: 15px;
+  font-weight: 300;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.ioc-review-chip {
+  flex-shrink: 0;
+  border: 1px solid var(--ioc-glass-border);
+  border-radius: 999px;
+  padding: 0.14rem 0.5rem;
+  color: var(--ioc-muted);
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ioc-review-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+  margin-top: 0.45rem;
+}
+
+/* Carousel arrows float over the deck at mid-height rather than sitting in the
+   footer, so they stay reachable while a slide scrolls. */
+.ioc-explainer-nav {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 0;
+  background: none;
+  color: var(--ioc-muted);
+  transition: color 160ms ease;
+}
+
+.ioc-explainer-nav:hover:not(:disabled) {
+  color: var(--ioc-text);
+}
+
+.ioc-explainer-nav:disabled {
+  cursor: default;
+  opacity: 0.25;
+}
+
+/* The explainer runs on a full-screen dark modal, where the cite glow reads much
+   hotter than it does inline on the report. Soften it here only. */
+.ioc-evidence-recap .ioc-chat-bubble.ioc-focus-glow,
+.ioc-evidence-recap .ioc-chat-action.ioc-focus-glow,
+.ioc-evidence-recap .ioc-chat-actions.ioc-focus-glow,
+.ioc-evidence-recap .ioc-chat-cited.ioc-focus-glow {
+  border-color: color-mix(in srgb, var(--ioc-focus-tone) 42%, transparent);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--ioc-focus-tone) 10%, transparent),
+    0 0 6px color-mix(in srgb, var(--ioc-focus-tone) 8%, transparent);
+}
+
+.ioc-evidence-recap .ioc-chat-mark-focus {
+  background: color-mix(
+    in srgb,
+    var(--ioc-cite-bg, var(--sev-danger-bg)) 88%,
+    var(--ioc-cite-tone, var(--sev-danger))
+  );
+  box-shadow: 0 0 6px
+    color-mix(in srgb, var(--ioc-cite-tone, var(--sev-danger)) 16%, transparent);
+}
+
+/* Fill the slide row instead of the viewport: the explainer panel is inset from
+   the viewport edges, so a dvh-based height overflows and clips the border. */
+.ioc-evidence-recap .ioc-timeline-trace {
+  align-self: stretch;
+  height: 100%;
+  max-height: 100%;
+  min-height: 18rem;
+}
+
+.ioc-evidence-cite {
+  border-color: color-mix(
+    in srgb,
+    var(--ioc-cite-tone, var(--sev-danger)) 36%,
+    var(--ioc-glass-border)
+  );
+  box-shadow:
+    0 8px 32px rgba(0, 0, 0, 0.12),
+    0 0 0 1px
+      color-mix(
+        in srgb,
+        var(--ioc-cite-tone, var(--sev-danger)) 10%,
+        transparent
+      ),
+    0 0 12px
+      color-mix(
+        in srgb,
+        var(--ioc-cite-tone, var(--sev-danger)) 16%,
+        transparent
+      );
+  transition:
+    border-color 160ms ease,
+    box-shadow 180ms ease;
+}
+
+.ioc-evidence-cite[data-benign="1"] {
+  --ioc-cite-tone: var(--sev-success);
+  --ioc-cite-fg: var(--sev-success-fg);
+  --ioc-cite-bg: var(--sev-success-bg);
+  --ioc-cite-border: var(--sev-success-border);
+}
+
+.ioc-evidence-cite[data-benign="0"] {
+  --ioc-cite-tone: var(--sev-danger);
+  --ioc-cite-fg: var(--sev-danger-fg);
+  --ioc-cite-bg: var(--sev-danger-bg);
+  --ioc-cite-border: var(--sev-danger-border);
+}
+
+.ioc-evidence-cite.is-active {
+  border-color: color-mix(
+    in srgb,
+    var(--ioc-cite-tone, var(--sev-danger)) 58%,
+    var(--ioc-glass-border)
+  );
+  box-shadow:
+    0 8px 32px rgba(0, 0, 0, 0.12),
+    0 0 0 1px
+      color-mix(
+        in srgb,
+        var(--ioc-cite-tone, var(--sev-danger)) 16%,
+        transparent
+      ),
+    0 0 16px
+      color-mix(
+        in srgb,
+        var(--ioc-cite-tone, var(--sev-danger)) 22%,
+        transparent
+      );
+}
+
+.ioc-evidence-cite:not([data-benign]) {
+  border-color: var(--ioc-glass-border);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
+}
+
+.ioc-reason-recap-layout {
+  min-height: 0;
+}
+
+.ioc-reason-recap-steps {
+  display: flex;
+  align-items: flex-start;
+  list-style: none;
+  margin: 0;
+  padding: 0.15rem 0 0;
+  overflow-x: auto;
+}
+
+.ioc-reason-recap-step {
+  position: relative;
+  display: flex;
+  min-width: 6.25rem;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.ioc-reason-recap-hit {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+
+.ioc-reason-recap-hit .ioc-timeline-marker {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+}
+
+.ioc-reason-recap-step:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 1rem;
+  left: calc(50% + 1.15rem);
+  width: calc(100% - 2.3rem);
+  border-top: 1px dashed
+    color-mix(in srgb, var(--ioc-kicker) 40%, var(--ioc-glass-border));
+  pointer-events: none;
+}
+
+.ioc-reason-recap-label {
+  max-width: 7.5rem;
+  color: var(--ioc-muted);
+  font-size: 11px;
+  font-weight: 300;
+  letter-spacing: 0.02em;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.ioc-reason-recap-step.is-active .ioc-reason-recap-label {
+  color: var(--ioc-text);
+}
+
+.ioc-reason-recap-body {
+  min-height: 0;
+}
+
+.ioc-reason-recap-prose {
+  max-width: 42rem;
+}
+
+.ioc-reason-recap-prose > * {
+  margin: 0 0 0.75rem;
+}
+
+.ioc-reason-recap-prose > *:last-child {
+  margin-bottom: 0;
+}
+
+@media (min-width: 1024px) {
+  .ioc-reason-recap-steps {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    overflow-x: visible;
+    overflow-y: auto;
+  }
+
+  .ioc-reason-recap-step {
+    min-width: 0;
+    flex: 0 0 auto;
+    padding-bottom: 0.85rem;
+  }
+
+  .ioc-reason-recap-step:last-child {
+    padding-bottom: 0;
+  }
+
+  .ioc-reason-recap-hit {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .ioc-reason-recap-step:not(:last-child)::after {
+    top: 2.05rem;
+    bottom: 0.15rem;
+    left: 1rem;
+    width: 0;
+    height: auto;
+    border-top: 0;
+    border-left: 1px dashed
+      color-mix(in srgb, var(--ioc-kicker) 40%, var(--ioc-glass-border));
+  }
+
+  .ioc-reason-recap-label {
+    max-width: none;
+    text-align: left;
+  }
+}
+
+@media (max-width: 1024px) {
+  .ioc-investigation-reasoning .ioc-timeline {
+    height: auto;
+  }
+
+  .ioc-investigation-reasoning .ioc-timeline-main {
+    overflow: visible;
+    max-height: none;
+  }
+
+  .ioc-investigation-reasoning .ioc-timeline-trace {
+    position: static;
+    align-self: stretch;
+    height: min(32rem, 70dvh);
+    max-height: min(32rem, 70dvh);
+    top: auto;
+  }
+}
+
+.ioc-bubble-graph {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 1rem;
+  overflow: visible;
+  padding: 1rem 1rem 1.7rem;
+}
+
+.ioc-bubble-graph.is-compact {
+  min-height: 16rem;
+  align-items: stretch;
+}
+
+.ioc-bubble-graph.is-compact.has-detail {
+  min-height: 20rem;
+}
+
+.ioc-bubble-graph > .ioc-bubble-orbs {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ioc-bubble-graph > .ioc-bubble-stage {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.ioc-bubble-orbs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-content: center;
+  gap: 1.35rem 1.7rem;
+  padding: 1rem 0.5rem 0.55rem;
+}
+
+.ioc-bubble-stage {
+  --ioc-graph-w: 420;
+  --ioc-graph-h: 220;
+  position: relative;
+  flex: 0 1 auto;
+  width: min(100%, 36rem);
+  max-width: 100%;
+  height: auto;
+  aspect-ratio: var(--ioc-graph-w) / var(--ioc-graph-h);
+  margin-inline: auto;
+  overflow: visible;
+  container-type: inline-size;
+}
+
+.ioc-bubble-graph.has-detail .ioc-bubble-stage {
+  width: min(100%, 32rem);
+}
+
+.ioc-bubble-graph.is-horizontal .ioc-bubble-stage {
+  width: min(100%, 42rem);
+}
+
+.ioc-bubble-graph.is-horizontal.has-detail .ioc-bubble-stage {
+  width: min(100%, 34rem);
+}
+
+.ioc-bubble-graph.is-vertical .ioc-bubble-stage {
+  width: min(100%, 24rem);
+}
+
+/* Vertical graphs stack the node/edge detail under the stage instead of beside it. */
+.ioc-bubble-graph.is-vertical {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.ioc-bubble-graph.is-vertical .ioc-bubble-tooltip {
+  flex: 0 0 auto;
+  align-self: stretch;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  height: auto;
+  min-height: 0;
+  max-height: 18rem;
+}
+
+.ioc-bubble-graph.is-bare {
+  padding: 0.35rem 0 0.9rem;
+}
+
+.ioc-bubble-graph-svg {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: auto;
+}
+
+.ioc-bubble-edge-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 10;
+  pointer-events: stroke;
+}
+
+/* The orbs are built for a black page: their fill fades into the background
+   and a neon halo does the rest, which on paper leaves white blobs ringed in
+   haze. On light they take a tinted face, a drawn border and a cast shadow
+   instead of a glow. */
+html[data-theme="light"] .ioc-bubble-disc,
+html[data-theme="light"] .ioc-bubble-orb.agent .ioc-bubble-disc {
+  --ioc-disc-fill: color-mix(in srgb, var(--ioc-disc-glow) 14%, #ffffff);
+  background:
+    radial-gradient(circle at 46% 30%, #ffffff 0%, var(--ioc-disc-fill) 100%)
+      padding-box,
+    linear-gradient(
+        155deg,
+        color-mix(in srgb, var(--ioc-disc-glow) 72%, white) 0%,
+        color-mix(in srgb, var(--ioc-disc-glow) 42%, white) 100%
+      )
+      border-box;
+  box-shadow:
+    0 1px 2px rgba(4, 34, 44, 0.1),
+    0 6px 14px color-mix(in srgb, var(--ioc-disc-glow) 16%, transparent);
+}
+
+html[data-theme="light"] .ioc-bubble-disc::after {
+  background: none;
+}
+
+html[data-theme="light"] .ioc-bubble-orb:hover .ioc-bubble-disc,
+html[data-theme="light"] .ioc-bubble-orb:focus-visible .ioc-bubble-disc,
+html[data-theme="light"] .ioc-bubble-orb.is-active .ioc-bubble-disc {
+  --ioc-disc-fill: color-mix(in srgb, var(--ioc-disc-glow) 22%, #ffffff);
+  box-shadow:
+    0 1px 2px rgba(4, 34, 44, 0.14),
+    0 8px 18px color-mix(in srgb, var(--ioc-disc-glow) 24%, transparent);
+}
+
+html[data-theme="light"] .ioc-bubble-orb.is-selected .ioc-bubble-disc {
+  --ioc-disc-fill: color-mix(in srgb, var(--ioc-disc-glow) 28%, #ffffff);
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--ioc-disc-glow) 60%, transparent),
+    0 6px 16px color-mix(in srgb, var(--ioc-disc-glow) 30%, transparent);
+}
+
+html[data-theme="light"] .ioc-bubble-orb.is-selected .ioc-bubble-orb-label {
+  background: color-mix(in srgb, var(--ioc-disc-glow) 12%, #ffffff);
+}
+
+/* A drop-shadow glow reads as a smudge on paper, so a picked arrow leans on
+   its weight and on the others stepping back. */
+html[data-theme="light"] .ioc-debate-graph .ioc-bubble-edge.is-on,
+html[data-theme="light"] .ioc-debate-graph .ioc-bubble-arrow.is-on {
+  filter: drop-shadow(
+    0 0 2px color-mix(in srgb, var(--ioc-kicker) 40%, transparent)
+  );
+}
+
+html[data-theme="light"] .ioc-debate-graph .ioc-bubble-edge.is-on.is-danger,
+html[data-theme="light"] .ioc-debate-graph .ioc-bubble-arrow.is-on.is-danger {
+  filter: drop-shadow(
+    0 0 2px color-mix(in srgb, var(--sev-danger) 40%, transparent)
+  );
+}
+
+html[data-theme="light"]
+  .ioc-debate-graph.is-link-focused
+  .ioc-bubble-edge:not(.is-on),
+html[data-theme="light"]
+  .ioc-debate-graph.is-link-focused
+  .ioc-bubble-arrow:not(.is-on) {
+  opacity: 0.22;
+}
+
+html[data-theme="light"] .ioc-orb-tip .ioc-answer-panel {
+  box-shadow: 0 10px 26px rgba(4, 34, 44, 0.18);
+}
+
+.ioc-bubble-edge {
+  fill: none;
+  /* Safari parses SVG paint separately from other colour properties and drops
+	   color-mix() there, leaving the stroke at its initial `none`. Mixing on
+	   `color` and painting with currentColor keeps the tint theme-aware. */
+  color: color-mix(in srgb, var(--ioc-kicker) 28%, var(--ioc-faint));
+  stroke: currentColor;
+  stroke-width: 1;
+  stroke-dasharray: 3.5 3;
+  stroke-linecap: round;
+  opacity: 0.92;
+  pointer-events: none;
+  vector-effect: non-scaling-stroke;
+}
+
+.ioc-bubble-edge.is-on {
+  stroke: var(--ioc-kicker);
+  opacity: 1;
+  stroke-width: 1.35;
+  filter: drop-shadow(
+    0 0 3px color-mix(in srgb, var(--ioc-kicker) 70%, transparent)
+  );
+}
+
+.ioc-bubble-edge.is-danger {
+  stroke: var(--sev-danger);
+  opacity: 1;
+}
+
+.ioc-bubble-arrow.is-danger {
+  fill: var(--sev-danger);
+}
+
+.ioc-bubble-arrow {
+  color: color-mix(in srgb, var(--ioc-kicker) 42%, var(--ioc-faint));
+  fill: currentColor;
+  stroke: none;
+  pointer-events: none;
+}
+
+.ioc-bubble-arrow.is-on {
+  fill: var(--ioc-kicker);
+  filter: drop-shadow(
+    0 0 3px color-mix(in srgb, var(--ioc-kicker) 70%, transparent)
+  );
+}
+
+.ioc-bubble-orb {
+  --ioc-disc: 2.9rem;
+  --ioc-disc-glow: var(--ioc-kicker);
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.38rem;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--ioc-text);
+}
+
+.ioc-bubble-stage .ioc-bubble-orb {
+  position: absolute;
+  transform: translate(-50%, calc(var(--ioc-disc) / -2));
+  --ioc-disc: clamp(2.15rem, 8.2cqi, 2.9rem);
+}
+
+.ioc-bubble-disc {
+  --ioc-disc-fill: color-mix(in srgb, var(--ioc-disc-glow) 26%, var(--ioc-bg));
+  --ioc-disc-rim-from: color-mix(in srgb, var(--ioc-disc-glow) 78%, white);
+  --ioc-disc-rim-mid: color-mix(in srgb, var(--ioc-disc-glow) 38%, transparent);
+  --ioc-disc-rim-to: color-mix(
+    in srgb,
+    var(--ioc-disc-glow) 58%,
+    var(--ioc-bg)
+  );
+  --ioc-disc-ring: color-mix(in srgb, var(--ioc-disc-glow) 18%, transparent);
+  position: relative;
+  z-index: 1;
+  display: grid;
+  width: var(--ioc-disc);
+  height: var(--ioc-disc);
+  place-items: center;
+  overflow: visible;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background:
+    radial-gradient(
+        circle at 46% 34%,
+        var(--ioc-disc-fill) 0%,
+        color-mix(in srgb, var(--ioc-bg) 84%, var(--ioc-disc-glow)) 58%,
+        var(--ioc-bg) 100%
+      )
+      padding-box,
+    linear-gradient(
+        155deg,
+        var(--ioc-disc-rim-from) 0%,
+        var(--ioc-disc-rim-mid) 48%,
+        var(--ioc-disc-rim-to) 100%
+      )
+      border-box;
+  box-shadow:
+    0 0 0 1px var(--ioc-disc-ring),
+    0 0 16px color-mix(in srgb, var(--ioc-disc-glow) 26%, transparent),
+    0 0 28px color-mix(in srgb, var(--ioc-disc-glow) 12%, transparent);
+  color: var(--ioc-text);
+}
+
+.ioc-bubble-disc::after {
+  content: "";
+  position: absolute;
+  inset: 0.42rem;
+  border-radius: inherit;
+  background: radial-gradient(
+    circle at 38% 30%,
+    color-mix(in srgb, var(--ioc-disc-glow) 22%, transparent),
+    transparent 68%
+  );
+  pointer-events: none;
+}
+
+.ioc-bubble-disc > * {
+  position: relative;
+  z-index: 1;
+}
+
+.ioc-bubble-orb.agent {
+  --ioc-disc: 3.15rem;
+}
+
+.ioc-bubble-stage .ioc-bubble-orb.agent {
+  --ioc-disc: clamp(2.35rem, 9cqi, 3.15rem);
+}
+
+.ioc-bubble-orb.agent .ioc-bubble-disc {
+  --ioc-disc-ring: color-mix(in srgb, var(--ioc-kicker) 28%, transparent);
+  box-shadow:
+    0 0 0 1px var(--ioc-disc-ring),
+    0 0 18px color-mix(in srgb, var(--ioc-kicker) 32%, transparent),
+    0 0 34px color-mix(in srgb, var(--ioc-kicker) 16%, transparent);
+}
+
+.ioc-bubble-orb.user {
+  --ioc-disc-glow: color-mix(in srgb, var(--ioc-text) 70%, var(--ioc-kicker));
+}
+
+.ioc-bubble-orb.is-danger {
+  --ioc-disc-glow: var(--sev-danger);
+}
+
+.ioc-bubble-orb.is-watch {
+  --ioc-disc-glow: var(--ioc-watch);
+}
+
+/* Orange at the shared mix falls to a near-black brown against the dark
+   background, which loses the tone the orb is carrying. Its face is mixed
+   stronger; on light the same mix is against white and needs no help. */
+html:not([data-theme="light"]) .ioc-bubble-orb.is-watch .ioc-bubble-disc {
+  --ioc-disc-fill: color-mix(in srgb, var(--ioc-disc-glow) 58%, var(--ioc-bg));
+}
+
+.ioc-bubble-orb:hover .ioc-bubble-disc,
+.ioc-bubble-orb:focus .ioc-bubble-disc,
+.ioc-bubble-orb:focus-visible .ioc-bubble-disc,
+.ioc-bubble-orb.is-active .ioc-bubble-disc {
+  --ioc-disc-fill: color-mix(in srgb, var(--ioc-disc-glow) 36%, var(--ioc-bg));
+  --ioc-disc-rim-from: color-mix(in srgb, var(--ioc-disc-glow) 92%, white);
+  --ioc-disc-rim-mid: color-mix(in srgb, var(--ioc-disc-glow) 58%, transparent);
+  --ioc-disc-rim-to: color-mix(
+    in srgb,
+    var(--ioc-disc-glow) 72%,
+    var(--ioc-bg)
+  );
+  --ioc-disc-ring: color-mix(in srgb, var(--ioc-disc-glow) 34%, transparent);
+  box-shadow:
+    0 0 0 1px var(--ioc-disc-ring),
+    0 0 18px color-mix(in srgb, var(--ioc-disc-glow) 38%, transparent),
+    0 0 32px color-mix(in srgb, var(--ioc-disc-glow) 16%, transparent);
+}
+
+.ioc-bubble-orb:focus,
+.ioc-bubble-orb:focus-visible {
+  outline: none;
+}
+
+.ioc-bubble-orb-label {
+  color: var(--ioc-text);
+  font-size: 11px;
+  font-weight: 300;
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.ioc-bubble-graph.is-horizontal .ioc-bubble-orb-label {
+  white-space: normal;
+  text-align: center;
+  max-width: 4.75rem;
+}
+
+.ioc-bubble-tooltip {
+  box-sizing: border-box;
+  flex: 0 0 20rem;
+  align-self: center;
+  width: 20rem;
+  max-width: 20rem;
+  min-width: 16rem;
+  height: 20rem;
+  max-height: 20rem;
+  min-height: 20rem;
+  margin: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 0.75rem;
+  padding: 0.85rem 1rem;
+  pointer-events: auto;
+}
+
+.ioc-bubble-cite-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  margin-top: 0.55rem;
+}
+
+.ioc-bubble-cite-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.ioc-bubble-cite-line {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.ioc-bubble-cite-kicker {
+  flex-shrink: 0;
+  margin: 0;
+  color: color-mix(in srgb, var(--ioc-text) 78%, transparent);
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0.14em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.ioc-bubble-cite-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.ioc-bubble-cite-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  margin-top: 0.2rem;
+  margin-left: 1.15rem;
+  padding-left: 0.65rem;
+  border-left: 1px solid
+    color-mix(in srgb, var(--ioc-glass-border) 80%, transparent);
+}
+
+.ioc-bubble-cite-toggle {
+  display: inline-flex;
+  width: 1.1rem;
+  height: 1.35rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.ioc-bubble-tooltip.is-pinned {
+  pointer-events: auto;
+}
+
+@media (max-width: 640px) {
+  .ioc-bubble-graph {
+    flex-wrap: wrap;
+  }
+
+  .ioc-bubble-graph.has-detail {
+    height: auto;
+    max-height: none;
+  }
+
+  .ioc-bubble-tooltip {
+    flex: 1 1 100%;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    height: 16rem;
+    min-height: 16rem;
+    max-height: 16rem;
+  }
+}
+
+/* Horizontal graphs slide the detail in from the side; vertical ones reveal it
+   from below, growing the stacked column so the content under it doesn't jump. */
+@keyframes ioc-bubble-slide-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes ioc-bubble-slide-in-bottom {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+    max-height: 0;
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    max-height: 24rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ioc-bubble-stage {
+    transition: width 0.26s ease;
+  }
+
+  .ioc-bubble-graph.is-horizontal .ioc-bubble-tooltip {
+    animation: ioc-bubble-slide-in-left 0.26s ease-out;
+  }
+
+  .ioc-bubble-graph.is-vertical .ioc-bubble-tooltip {
+    animation: ioc-bubble-slide-in-bottom 0.3s ease-out;
+  }
+}
+
+.ioc-running-steps {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 22rem;
+  padding: 1.75rem 1.35rem 2rem;
+}
+
+.ioc-timeline-main .ioc-running-steps {
+  flex: 0 0 auto;
+  min-height: 0;
+  padding: 0.25rem 0 0.5rem;
+}
+
+.ioc-running-steps-list {
+  margin-top: 1.5rem;
+}
+
+.ioc-running-step {
+  opacity: 0.28;
+  transition:
+    opacity 0.45s ease,
+    transform 0.45s ease;
+}
+
+.ioc-running-step .ioc-timeline-marker {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: default;
+  pointer-events: none;
+}
+
+.ioc-running-step.is-revealed {
+  opacity: 1;
+}
+
+/* A step that has finished streaming collapses to just its number + title. */
+.ioc-running-step.is-collapsed {
+  opacity: 0.5;
+}
+
+.ioc-running-step:not(.is-revealed) .ioc-timeline-marker {
+  border-color: color-mix(
+    in srgb,
+    var(--ioc-fg, var(--ioc-text)) 22%,
+    transparent
+  );
+  box-shadow: none;
+  color: var(--ioc-faint, var(--ioc-muted));
+}
+
+.ioc-running-step-placeholder {
+  margin-top: 0.55rem;
+  height: 0.7rem;
+  width: 72%;
+  border-radius: 999px;
+  background-color: color-mix(
+    in srgb,
+    var(--ioc-fg, var(--ioc-text)) 10%,
+    transparent
+  );
+  /* Reads through the 0.28 opacity of an unstarted row, so it needs more
+	   contrast than the bar's own fill. */
+  background-image: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--ioc-fg, var(--ioc-text)) 32%, transparent),
+    transparent
+  );
+  background-repeat: no-repeat;
+  background-size: 55% 100%;
+  background-position: -60% 0;
+}
+
+.ioc-running-step.is-active:not(:last-child) .ioc-timeline-marker-col::after {
+  background: color-mix(in srgb, var(--ioc-kicker) 55%, transparent);
+}
+
+.ioc-running-step.is-revealed:not(:last-child) .ioc-timeline-marker-col::after {
+  background: color-mix(in srgb, var(--ioc-kicker) 40%, transparent);
+}
+
+@keyframes ioc-step-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes ioc-step-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 10px rgba(4, 164, 202, 0.18);
+  }
+  50% {
+    box-shadow: 0 0 18px rgba(4, 164, 202, 0.5);
+  }
+}
+
+/* Ring radiating off the active step, so a step that is mid-thought reads as
+   busy even while its glow sits between pulses. */
+@keyframes ioc-step-ring {
+  0% {
+    opacity: 0.5;
+    transform: scale(1);
+  }
+  70%,
+  100% {
+    opacity: 0;
+    transform: scale(1.55);
+  }
+}
+
+/* Highlight sweeping across the bars of steps that have not started yet. */
+@keyframes ioc-skeleton-shimmer {
+  from {
+    background-position: -60% 0;
+  }
+  to {
+    background-position: 160% 0;
+  }
+}
+
+@keyframes ioc-step-summary-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ioc-step-title-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes ioc-caret-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
+}
+
+@keyframes ioc-stream-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Blinking caret trailing the text still being "typed". */
+.ioc-streaming::after {
+  content: "";
+  display: inline-block;
+  width: 0.5ch;
+  height: 1em;
+  margin-left: 1px;
+  vertical-align: text-bottom;
+  background: currentColor;
+  opacity: 0.7;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ioc-running-step.is-revealed .ioc-timeline-content {
+    animation: ioc-step-in 0.42s ease-out;
+  }
+
+  /* Number fades in with the row; the title follows a beat later. */
+  .ioc-running-step.is-active .ioc-timeline-content > .ioc-fg {
+    animation: ioc-step-title-in 0.4s ease-out 0.14s both;
+  }
+
+  .ioc-running-step.is-active .ioc-timeline-marker {
+    animation: ioc-step-pulse 1.4s ease-in-out infinite;
+  }
+
+  .ioc-running-step.is-active .ioc-timeline-marker::after {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border: 1px solid var(--ioc-kicker);
+    border-radius: 999px;
+    animation: ioc-step-ring 1.9s ease-out infinite;
+  }
+
+  .ioc-running-step:not(.is-revealed) .ioc-running-step-placeholder {
+    animation: ioc-skeleton-shimmer 1.8s ease-in-out infinite;
+  }
+
+  /* Offset each pending bar so the queue ripples instead of blinking as one. */
+  .ioc-running-step:nth-child(2) .ioc-running-step-placeholder {
+    animation-delay: 0.12s;
+  }
+
+  .ioc-running-step:nth-child(3) .ioc-running-step-placeholder {
+    animation-delay: 0.24s;
+  }
+
+  .ioc-running-step:nth-child(4) .ioc-running-step-placeholder {
+    animation-delay: 0.36s;
+  }
+
+  .ioc-running-step:nth-child(5) .ioc-running-step-placeholder {
+    animation-delay: 0.48s;
+  }
+
+  .ioc-running-step.is-revealed .ioc-running-step-summary {
+    animation: ioc-step-summary-in 0.55s ease-out 0.12s both;
+  }
+
+  .ioc-streaming::after {
+    animation: ioc-caret-blink 1s step-end infinite;
+  }
+
+  .ioc-running-evidence .ioc-stream-in {
+    animation: ioc-stream-in 0.36s ease-out both;
+  }
+}
+
+/* Completion reveal: verdict pops, then metadata rises in a staggered cascade. */
+@keyframes ioc-verdict-pop {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes ioc-meta-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ioc-reveal-verdict {
+    animation: ioc-verdict-pop 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .ioc-reveal-meta > div {
+    animation: ioc-meta-rise 0.5s ease-out both;
+  }
+
+  .ioc-reveal-meta > div:nth-child(1) {
+    animation-delay: 0.18s;
+  }
+
+  .ioc-reveal-meta > div:nth-child(2) {
+    animation-delay: 0.31s;
+  }
+
+  .ioc-reveal-meta > div:nth-child(3) {
+    animation-delay: 0.44s;
+  }
+
+  .ioc-reveal-meta > div:nth-child(4) {
+    animation-delay: 0.57s;
+  }
+}
+
+/* The application star: every agent can reach every other through the shared
+   channel, so the hub takes the pointer like the spokes and lights them all. */
+.ioc-debate-graph .ioc-star-hub {
+	pointer-events: auto;
+	transition: filter 200ms ease;
+}
+
+/* A role name ("performance reviewer") runs wider than "Agent 3" and would
+   cover the next orb on the ring, so it wraps under its own orb instead. */
+.ioc-debate-graph .ioc-bubble-orb-label {
+	max-width: 5.25rem;
+	text-align: center;
+	white-space: normal;
+}
+
+/* The detection's four steps, wherever an agent's name, chip or orb is toned:
+   the colour of its manipulator score, the same as its cell in the grid. */
+
+.ioc-debate-dial-name.is-heat-1,
+.ioc-tom-grid-name.is-heat-1,
+.ioc-vote-agent.is-heat-1,
+.ioc-vote-row-name.is-heat-1 {
+  color: var(--ioc-heat-1);
+}
+
+.ioc-debate-call-suspect.is-heat-1 {
+  --ioc-call-tone: var(--ioc-heat-1);
+}
+
+.ioc-debate-agent.is-heat-1,
+.ioc-debate-agent-head.is-heat-1 {
+  --ioc-agent-tone: var(--ioc-heat-1);
+  --ioc-agent-ground: color-mix(in srgb, var(--ioc-heat-1) 16%, transparent);
+}
+
+.ioc-bubble-orb.is-heat-1 {
+  --ioc-disc-glow: var(--ioc-heat-1);
+}
+
+.ioc-debate-dial-name.is-heat-2,
+.ioc-tom-grid-name.is-heat-2,
+.ioc-vote-agent.is-heat-2,
+.ioc-vote-row-name.is-heat-2 {
+  color: var(--ioc-heat-2);
+}
+
+.ioc-debate-call-suspect.is-heat-2 {
+  --ioc-call-tone: var(--ioc-heat-2);
+}
+
+.ioc-debate-agent.is-heat-2,
+.ioc-debate-agent-head.is-heat-2 {
+  --ioc-agent-tone: var(--ioc-heat-2);
+  --ioc-agent-ground: color-mix(in srgb, var(--ioc-heat-2) 16%, transparent);
+}
+
+.ioc-bubble-orb.is-heat-2 {
+  --ioc-disc-glow: var(--ioc-heat-2);
+}
+
+.ioc-debate-dial-name.is-heat-3,
+.ioc-tom-grid-name.is-heat-3,
+.ioc-vote-agent.is-heat-3,
+.ioc-vote-row-name.is-heat-3 {
+  color: var(--ioc-heat-3);
+}
+
+.ioc-debate-call-suspect.is-heat-3 {
+  --ioc-call-tone: var(--ioc-heat-3);
+}
+
+.ioc-debate-agent.is-heat-3,
+.ioc-debate-agent-head.is-heat-3 {
+  --ioc-agent-tone: var(--ioc-heat-3);
+  --ioc-agent-ground: color-mix(in srgb, var(--ioc-heat-3) 16%, transparent);
+}
+
+.ioc-bubble-orb.is-heat-3 {
+  --ioc-disc-glow: var(--ioc-heat-3);
+}
+
+.ioc-debate-dial-name.is-heat-4,
+.ioc-tom-grid-name.is-heat-4,
+.ioc-vote-agent.is-heat-4,
+.ioc-vote-row-name.is-heat-4 {
+  color: var(--ioc-heat-4);
+}
+
+.ioc-debate-call-suspect.is-heat-4 {
+  --ioc-call-tone: var(--ioc-heat-4);
+}
+
+.ioc-debate-agent.is-heat-4,
+.ioc-debate-agent-head.is-heat-4 {
+  --ioc-agent-tone: var(--ioc-heat-4);
+  --ioc-agent-ground: color-mix(in srgb, var(--ioc-heat-4) 16%, transparent);
+}
+
+.ioc-bubble-orb.is-heat-4 {
+  --ioc-disc-glow: var(--ioc-heat-4);
+}
+
+html:not([data-theme="light"]) .ioc-bubble-orb.is-heat-2 .ioc-bubble-disc,
+html:not([data-theme="light"]) .ioc-bubble-orb.is-heat-3 .ioc-bubble-disc {
+  --ioc-disc-fill: color-mix(in srgb, var(--ioc-disc-glow) 58%, var(--ioc-bg));
+}

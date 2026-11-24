@@ -7,6 +7,7 @@ Workspace for the Cognition Engine (CE) side of IoC governance security detectio
 | Path | What it is |
 |------|------------|
 | [`ioc-ce-security-detections/`](ioc-ce-security-detections/README.md) | The application in this repo: a FastAPI service (Python 3.13, uv). Dockerfile and docker-compose included. |
+| [`interactive-demo/`](interactive-demo/README.md) | Interactive demo: the offline Rogue Agent Detection demo on recorded debates and pre-computed detector predictions. React, Vite. |
 | `ioc-scaling-oxp/` | Submodule: OXP (Observability & Explainability Platform). Supplies the event schema this service validates against, the Dockerfile it is modeled on, and the event exporter the full stack builds. Read only; not modified here. |
 | `ioc-governance-security-detections-techniques/` | Submodule: research workspace for multi-agent debates, adversarial-participant detection and detector evaluation. |
 | `ioc-scale-cf-deployment/` | Submodule: the Cognition Fabric deployment. Its `docker-compose.yml` is the basis of the full-stack environment (CFN, management plane, OXP API and workers, Postgres, RabbitMQ, Neo4j, ClickHouse, OTel collector). Read only; not modified here. |
@@ -15,6 +16,10 @@ Workspace for the Cognition Engine (CE) side of IoC governance security detectio
 | [`docs/plans/`](docs/plans/) | Living docs: [constitution](docs/plans/CONSTITUTION.md), [architecture](docs/plans/ARCHITECTURE.md), [testing](docs/plans/TESTING.md), [specs conventions](docs/plans/SPECS.md). |
 | `.specify/`, `.claude/`, `.agents/`, `.cursor/` | Spec-kit templates and generated agent skills. |
 | `.github/workflows/` | CI (see below). |
+
+> **Interactive demo.** `interactive-demo/` is a static app that runs on its own, without the service, the stack or a
+> backend (`cd interactive-demo/frontend && npm install && npm start`). It is not connected to the CE: it replays
+> recorded debates and pre-computed detector predictions. Nothing in this repository deploys it.
 
 Clone with submodules, or initialise them afterwards:
 

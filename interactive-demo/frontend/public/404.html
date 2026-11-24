@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Detective Agent</title>
+    <script>
+      (function () {
+        var base = "";
+        var path = window.location.pathname;
+        var route = path || "/";
+        var query = window.location.search;
+        var hash = window.location.hash;
+        sessionStorage.setItem("detective-pages-route", route + query + hash);
+        window.location.replace("/");
+      })();
+    </script>
+  </head>
+  <body>
+    <p>Loading Detective Agent...</p>
+  </body>
+</html>

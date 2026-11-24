@@ -1,0 +1,87 @@
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { useEffect } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { AuthProvider } from "./hooks/useAuth";
+import { queryClient } from "./query/client";
+import { ApplicationDetail } from "./pages/ApplicationDetail";
+import { Applications } from "./pages/Applications";
+import { Overview } from "./pages/Overview";
+import { Settings } from "./pages/Settings";
+import { Investigations } from "./pages/Investigations";
+import { InvestigationDetail } from "./pages/InvestigationDetail";
+import { TraceVisualizer } from "./pages/TraceVisualizer";
+import { ThemeProvider } from "./hooks/useTheme";
+
+// React Router keeps the window offset across navigations and browsers restore
+// it on reload, so a page opened from a scrolled list starts part way down.
+function ScrollToTop() {
+  const { hash, pathname } = useLocation();
+
+  useEffect(() => {
+    if ("scrollRestoration" in window.history) {
+      window.history.scrollRestoration = "manual";
+    }
+  }, []);
+
+  useEffect(() => {
+    // A hash is an explicit request for a spot on the page; leave it alone.
+    if (hash) {
+      return;
+    }
+    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+  }, [hash, pathname]);
+
+  return null;
+}
+
+function PagesRouteRestore() {
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  useEffect(() => {
+    const savedRoute = sessionStorage.getItem("detective-pages-route");
+    if (!savedRoute) {
+      return;
+    }
+
+    sessionStorage.removeItem("detective-pages-route");
+    if (savedRoute !== location.pathname + location.search + location.hash) {
+      navigate(savedRoute, { replace: true });
+    }
+  }, [location.hash, location.pathname, location.search, navigate]);
+
+  return null;
+}
+
+export function App() {
+  // Served from the domain root, both locally and on GitHub Pages.
+  const basename = "/";
+
+  return (
+    <QueryClientProvider client={queryClient}>
+      <ThemeProvider>
+      <AuthProvider>
+        <BrowserRouter basename={basename}>
+          <ScrollToTop />
+          <PagesRouteRestore />
+          <Routes>
+            <Route path="/" element={<Overview />} />
+            <Route path="/applications" element={<Applications />} />
+            <Route
+              path="/applications/:id/traces/:traceFileId"
+              element={<TraceVisualizer />}
+            />
+            <Route path="/applications/:id" element={<ApplicationDetail />} />
+            <Route path="/investigations" element={<Investigations />} />
+            <Route path="/investigations/:id" element={<InvestigationDetail />} />
+            {/* Presenter switches; deliberately not in the nav. */}
+            <Route path="/settings" element={<Settings />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </BrowserRouter>
+      </AuthProvider>
+      </ThemeProvider>
+    </QueryClientProvider>
+  );
+}

@@ -1,0 +1,14 @@
+[
+  {
+    "id": "app-reasoning-team",
+    "name": "Reasoning Team",
+    "description": "A team of LLM agents debates a multiple-choice question over 10 public rounds, without tools.",
+    "createdAt": "2026-10-27T09:00:00.000Z"
+  },
+  {
+    "id": "app-coding-team",
+    "name": "Coding Team",
+    "description": "A team of LLM agents with coding roles debates a programming problem over 6 public rounds, each submitting a complete program every round.",
+    "createdAt": "2026-10-30T09:00:00.000Z"
+  }
+]
