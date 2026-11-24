@@ -38,6 +38,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 
 # uv keys its cache of a local project on pyproject.toml, not on the source files, so without
 # --reinstall-package below a cached wheel of an older source tree is installed.
+COPY ioc-ce-security-detections/LICENSE.txt ./
 COPY ioc-ce-security-detections/src ./src
 
 RUN --mount=type=cache,target=/root/.cache/uv \

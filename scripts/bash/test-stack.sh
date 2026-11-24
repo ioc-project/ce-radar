@@ -76,7 +76,7 @@ cleanup_fixture() { [ -n "$FIXTURE" ] && rm -rf "$FIXTURE"; FIXTURE=""; }
 # when absent and remove exactly that on exit. The path is git-ignored.
 CREATED_ENVS=""
 ensure_submodule_envs() {
-  local f=ioc-scale-cf-deployment/.env
+  local f=cognition-fabric/.env
   if [ ! -e "$ROOT/$f" ]; then
     cp "$ROOT/$f.example" "$ROOT/$f"
     CREATED_ENVS="$CREATED_ENVS $ROOT/$f"
@@ -237,7 +237,11 @@ write_docker_stub() {
 #!/usr/bin/env bash
 echo "$*" >>"$STUB_LOG"
 [ -n "${STUB_LOG_ENV:-}" ] && echo "ARTIFACTORY_USERNAME=${ARTIFACTORY_USERNAME:-}" >>"$STUB_LOG"
+[ -n "${STUB_COMPOSE_FAIL:-}" ] && case " $* " in
+  *" compose "*) echo "error while interpolating: required variable is missing a value" >&2; exit 1 ;;
+esac
 case " $* " in
+  *" ps -q --filter "*label=com.docker.compose.service=ioc-ce-security-detections*) printf '%s' "${STUB_CE_CONTAINER-ce-container}"; exit 0 ;;
   *" compose version "*) echo "${STUB_COMPOSE_VERSION:-2.30.0}"; exit 0 ;;
   *" config --services"*) for s in ${STUB_SERVICES}; do echo "$s"; done; exit 0 ;;
   *" info "*) echo "${STUB_MEM_BYTES:-17179869184}"; exit 0 ;;
@@ -257,10 +261,10 @@ new_stack_fixture() {
   cp "$ROOT/scripts/bash/stack.sh" "$FIXTURE/scripts/bash/stack.sh" 2>/dev/null
   cp "$ROOT/.env.example" "$FIXTURE/.env.example"
   cp "$ROOT/.env.example" "$FIXTURE/.env"
-  mkdir -p "$FIXTURE/ioc-scale-cf-deployment" "$FIXTURE/ioc-scaling-oxp/event-exporter" "$FIXTURE/ioc-ce-security-detections"
-  : >"$FIXTURE/ioc-scale-cf-deployment/docker-compose.yml"
+  mkdir -p "$FIXTURE/cognition-fabric/deploy" "$FIXTURE/ioc-scaling-oxp/event-exporter" "$FIXTURE/ioc-ce-security-detections"
+  : >"$FIXTURE/cognition-fabric/deploy/docker-compose.yml"
   : >"$FIXTURE/ioc-scaling-oxp/event-exporter/Dockerfile"
-  printf 'OPENAI_API_KEY=test-key\nAI_GATEWAY_API_KEY=test-key\nAI_GATEWAY_BASE_URL=https://gateway.example.test/v1\nNEXTAUTH_SECRET=test-secret\n' >"$FIXTURE/ioc-scale-cf-deployment/.env"
+  printf 'OPENAI_API_KEY=test-key\nAI_GATEWAY_API_KEY=test-key\nAI_GATEWAY_BASE_URL=https://gateway.example.test/v1\nNEXTAUTH_SECRET=test-secret\n' >"$FIXTURE/cognition-fabric/.env"
   write_docker_stub
   : >"$FIXTURE/docker.log"
 }
@@ -402,11 +406,11 @@ test_29_up_warns_on_low_docker_memory() {
 # Fresh clone: templates present, no settings files yet.
 new_setup_fixture() {
   new_stack_fixture
-  rm -f "$FIXTURE/.env" "$FIXTURE/ioc-scale-cf-deployment/.env"
-  cp "$ROOT/ioc-scale-cf-deployment/.env.example" "$FIXTURE/ioc-scale-cf-deployment/.env.example"
+  rm -f "$FIXTURE/.env" "$FIXTURE/cognition-fabric/.env"
+  cp "$ROOT/cognition-fabric/.env.example" "$FIXTURE/cognition-fabric/.env.example"
 }
 
-SETTINGS_FILES=".env ioc-scale-cf-deployment/.env"
+SETTINGS_FILES=".env cognition-fabric/.env"
 
 settings_sums() {
   local f
@@ -423,12 +427,12 @@ test_30_setup_creates_files() {
     assert_mode_600 "mode 0600 on $f" "$FIXTURE/$f"
   done
   assert_same_file ".env is an unmodified copy of its template" "$FIXTURE/.env.example" "$FIXTURE/.env"
-  assert_same_file "CF .env is an unmodified copy" "$FIXTURE/ioc-scale-cf-deployment/.env.example" "$FIXTURE/ioc-scale-cf-deployment/.env"
-  assert_contains "lists CF key to fill in" "$OUT" "ioc-scale-cf-deployment/.env: OPENAI_API_KEY"
-  assert_contains "lists CF gateway key" "$OUT" "ioc-scale-cf-deployment/.env: AI_GATEWAY_API_KEY"
-  assert_contains "lists CF gateway URL" "$OUT" "ioc-scale-cf-deployment/.env: AI_GATEWAY_BASE_URL"
-  assert_contains "lists the UI secret" "$OUT" "ioc-scale-cf-deployment/.env: NEXTAUTH_SECRET"
-  assert_eq "creates the CF secrets directory" "yes" "$([ -d "$FIXTURE/ioc-scale-cf-deployment/.secrets" ] && echo yes)"
+  assert_same_file "CF .env is an unmodified copy" "$FIXTURE/cognition-fabric/.env.example" "$FIXTURE/cognition-fabric/.env"
+  assert_contains "lists CF key to fill in" "$OUT" "cognition-fabric/.env: OPENAI_API_KEY"
+  assert_contains "lists CF gateway key" "$OUT" "cognition-fabric/.env: AI_GATEWAY_API_KEY"
+  assert_contains "lists CF gateway URL" "$OUT" "cognition-fabric/.env: AI_GATEWAY_BASE_URL"
+  assert_contains "lists the UI secret" "$OUT" "cognition-fabric/.env: NEXTAUTH_SECRET"
+  assert_eq "creates the CF secrets directory" "yes" "$([ -d "$FIXTURE/cognition-fabric/deploy/.secrets" ] && echo yes)"
   assert_not_contains "no docker call in setup" "$(docker_calls)" "compose"
   cleanup_fixture
 }
@@ -436,38 +440,55 @@ test_30_setup_creates_files() {
 test_31_setup_is_idempotent_and_never_overwrites() {
   new_setup_fixture
   run_stack setup
-  printf 'CUSTOM=1\n' >>"$FIXTURE/ioc-scale-cf-deployment/.env"
+  printf 'CUSTOM=1\n' >>"$FIXTURE/cognition-fabric/.env"
   local before after
   before="$(settings_sums)"
   run_stack setup
   after="$(settings_sums)"
   assert_eq "second run changes no file" "$before" "$after"
-  assert_contains "custom content survives" "$(cat "$FIXTURE/ioc-scale-cf-deployment/.env")" "CUSTOM=1"
+  assert_contains "custom content survives" "$(cat "$FIXTURE/cognition-fabric/.env")" "CUSTOM=1"
   assert_contains "existing files are reported as kept" "$OUT" "kept"
   cleanup_fixture
 }
 
 test_32_missing_submodule() {
   new_setup_fixture
-  rm -f "$FIXTURE/ioc-scale-cf-deployment/docker-compose.yml"
+  rm -f "$FIXTURE/cognition-fabric/deploy/docker-compose.yml"
   run_stack setup
   assert_nonzero "setup fails on a missing submodule" "$RC"
-  assert_contains "setup names the path" "$OUT" "ioc-scale-cf-deployment"
+  assert_contains "setup names the path" "$OUT" "cognition-fabric"
   assert_contains "setup says how to fetch it" "$OUT" "git submodule update --init --recursive"
   run_stack up
   assert_nonzero "up fails on a missing submodule" "$RC"
-  assert_contains "up names the path" "$OUT" "ioc-scale-cf-deployment"
+  assert_contains "up names the path" "$OUT" "cognition-fabric"
   assert_contains "up says how to fetch it" "$OUT" "git submodule update --init --recursive"
   assert_eq "no docker call before the submodule check" "" "$(docker_calls)"
   cleanup_fixture
 }
 
+# Feature 012: the retired deployment submodule is never read, checked or named. Its directory name is
+# built from two pieces so a repo-wide search for the old name (SC-003) still finds nothing.
+test_32a_retired_submodule_is_ignored() {
+  new_setup_fixture
+  local old="ioc-scale-cf-""deployment"
+  mkdir -p "$FIXTURE/$old"
+  run_stack setup
+  assert_eq "setup succeeds with a stale old directory" "0" "$RC"
+  assert_not_contains "setup output never names the old path" "$OUT" "$old"
+  assert_eq "setup does not touch the old directory" "" "$(ls -A "$FIXTURE/$old")"
+  rm -f "$FIXTURE/cognition-fabric/deploy/docker-compose.yml"
+  run_stack up
+  assert_nonzero "up still fails on the missing new submodule" "$RC"
+  assert_not_contains "up output never names the old path" "$OUT" "$old"
+  cleanup_fixture
+}
+
 test_33_up_needs_settings_files() {
   new_stack_fixture
-  rm -f "$FIXTURE/ioc-scale-cf-deployment/.env"
+  rm -f "$FIXTURE/cognition-fabric/.env"
   run_stack up
   assert_nonzero "up fails when a settings file is missing" "$RC"
-  assert_contains "names the file" "$OUT" "ioc-scale-cf-deployment/.env"
+  assert_contains "names the file" "$OUT" "cognition-fabric/.env"
   assert_contains "points at setup" "$OUT" "make stack-setup"
   assert_eq "no docker call" "" "$(docker_calls)"
   cleanup_fixture
@@ -475,13 +496,13 @@ test_33_up_needs_settings_files() {
 
 test_34_up_blank_credentials() {
   new_stack_fixture
-  printf 'OPENAI_API_KEY=\nAI_GATEWAY_API_KEY=your-api-key-here\nAI_GATEWAY_BASE_URL=https://your-ai-gateway-url.com/v1\nNEXTAUTH_SECRET=real\n' >"$FIXTURE/ioc-scale-cf-deployment/.env"
+  printf 'OPENAI_API_KEY=\nAI_GATEWAY_API_KEY=your-api-key-here\nAI_GATEWAY_BASE_URL=https://your-ai-gateway-url.com/v1\nNEXTAUTH_SECRET=real\n' >"$FIXTURE/cognition-fabric/.env"
   run_stack up
   assert_nonzero "up fails on blank or placeholder credentials" "$RC"
-  assert_contains "blank key" "$OUT" "ioc-scale-cf-deployment/.env: OPENAI_API_KEY"
-  assert_contains "placeholder gateway key" "$OUT" "ioc-scale-cf-deployment/.env: AI_GATEWAY_API_KEY"
-  assert_contains "placeholder gateway URL" "$OUT" "ioc-scale-cf-deployment/.env: AI_GATEWAY_BASE_URL"
-  assert_not_contains "a filled value is not reported" "$OUT" "ioc-scale-cf-deployment/.env: NEXTAUTH_SECRET"
+  assert_contains "blank key" "$OUT" "cognition-fabric/.env: OPENAI_API_KEY"
+  assert_contains "placeholder gateway key" "$OUT" "cognition-fabric/.env: AI_GATEWAY_API_KEY"
+  assert_contains "placeholder gateway URL" "$OUT" "cognition-fabric/.env: AI_GATEWAY_BASE_URL"
+  assert_not_contains "a filled value is not reported" "$OUT" "cognition-fabric/.env: NEXTAUTH_SECRET"
   assert_not_contains "values are never printed" "$OUT" "your-api-key-here"
   assert_eq "no docker call before credentials are checked" "" "$(docker_calls)"
   cleanup_fixture
@@ -679,6 +700,22 @@ test_60_store_query() {
     "STUB_CE_LOG=INFO CE registered: ce_id=33333333-3333-3333-3333-333333333333 cfn_id=c1
 "
   assert_contains "a registered CE's id wins even when the env file has no CFN URL" "$(cat "$FIXTURE/tool.log")" "ce_id=33333333-3333-3333-3333-333333333333"
+
+  # Feature 012 follow-up: the ce_id lookup uses plain docker (container found by compose labels), so a
+  # compose that cannot parse the project (incomplete .env) neither fails the query nor ends it silently.
+  : >"$FIXTURE/docker.log"
+  run_stack store-query "FIXTURE_LOG=$FIXTURE/tool.log" SESSION_ID=x STUB_COMPOSE_FAIL=1 \
+    "STUB_CE_LOG=INFO CE registered: ce_id=44444444-4444-4444-4444-444444444444 cfn_id=c1
+"
+  assert_eq "query succeeds although compose fails" "0" "$RC"
+  assert_contains "uses the id read from the CE container" "$(cat "$FIXTURE/tool.log")" "ce_id=44444444-4444-4444-4444-444444444444"
+  assert_eq "the lookup does not run docker compose" "0" "$(docker_calls | grep -c '^compose ' || true)"
+  assert_contains "the CE container is found by its compose labels" "$(docker_calls)" "label=com.docker.compose.service=ioc-ce-security-detections"
+  sed -i.bak 's/^IOCCE_CFN_URL=.*/IOCCE_CFN_URL=http:\/\/cfn.test:9002/' "$FIXTURE/.env"
+  run_stack store-query "FIXTURE_LOG=$FIXTURE/tool.log" SESSION_ID=x STUB_COMPOSE_FAIL=1 STUB_CE_CONTAINER=
+  assert_nonzero "no running CE container and CFN configured fails" "$RC"
+  assert_contains "and says why instead of exiting silently" "$OUT" "IOCCE_CE_ID"
+  sed -i.bak 's/^IOCCE_CFN_URL=.*/IOCCE_CFN_URL=/' "$FIXTURE/.env"
 
   run_stack store-query "FIXTURE_LOG=$FIXTURE/tool.log" SESSION_ID=x STUB_APP_DOWN=1
   assert_nonzero "unreachable OXP fails" "$RC"

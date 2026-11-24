@@ -5,6 +5,7 @@
 *
 !ioc-ce-security-detections/pyproject.toml
 !ioc-ce-security-detections/uv.lock
+!ioc-ce-security-detections/LICENSE.txt
 !ioc-ce-security-detections/src
 !ioc-governance-security-detections-techniques/library/pyproject.toml
 !ioc-governance-security-detections-techniques/library/README.md

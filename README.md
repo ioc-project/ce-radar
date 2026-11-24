@@ -9,7 +9,7 @@ Workspace for the Cognition Engine (CE) side of IoC governance security detectio
 | [`ioc-ce-security-detections/`](ioc-ce-security-detections/README.md) | The application in this repo: a FastAPI service (Python 3.13, uv). Dockerfile and docker-compose included. |
 | `ioc-scaling-oxp/` | Submodule: OXP (Observability & Explainability Platform). Supplies the event schema this service validates against, the Dockerfile it is modeled on, and the event exporter the full stack builds. Read only; not modified here. |
 | `ioc-governance-security-detections-techniques/` | Submodule: research workspace for multi-agent debates, adversarial-participant detection and detector evaluation. |
-| `ioc-scale-cf-deployment/` | Submodule: the Cognition Fabric deployment. Its `docker-compose.yml` is the basis of the full-stack environment (CFN, management plane, OXP API and workers, Postgres, RabbitMQ, Neo4j, ClickHouse, OTel collector). Read only; not modified here. |
+| `cognition-fabric/` | Submodule: Cognition Fabric. Its `deploy/docker-compose.yml` is the basis of the full-stack environment (CFN, management plane, OXP API and workers, Postgres, RabbitMQ, Neo4j, ClickHouse, OTel collector). Read only; not modified here. |
 | `docker-compose.yml`, `deploy/`, `.env.example`, `scripts/bash/stack.sh` | The [full-stack local environment](#full-stack-local-environment): root compose file, collector config and compose overrides, exporter rules, and the script behind `make stack-*`. |
 | [`specs/`](specs/) | Feature specs (spec, plan, research, contracts, tasks) for each feature. |
 | [`docs/plans/`](docs/plans/) | Living docs: [constitution](docs/plans/CONSTITUTION.md), [architecture](docs/plans/ARCHITECTURE.md), [testing](docs/plans/TESTING.md), [specs conventions](docs/plans/SPECS.md). |
@@ -73,15 +73,15 @@ uv run mypy              # strict
 
 ## Full-stack local environment
 
-One command starts the whole pipeline on your machine: the platform from `ioc-scale-cf-deployment/docker-compose.yml` (CFN, management plane and UI, OXP API and workers, Postgres, RabbitMQ, Neo4j, ClickHouse, OTel collector), the OXP event exporter built from `ioc-scaling-oxp`, and the CE service, which registers with CFN. Traffic comes from `mad_attack_env` (`make stack-experiment`), run from the host. Events flow experiment → collector → event exporter → `POST /callback` on the CE. The CF compose's `noa-trip-planner` (profile `full-mas`) and demo CE (profile `demo-ce`, set in `deploy/docker-compose.cf-overrides.yml`) are not started. Service definitions come from their own compose files (see [the architecture notes](docs/plans/ARCHITECTURE.md)); the submodules are not modified.
+One command starts the whole pipeline on your machine: the platform from `cognition-fabric/deploy/docker-compose.yml` (CFN, management plane and UI, OXP API and workers, Postgres, RabbitMQ, Neo4j, ClickHouse, OTel collector), the OXP event exporter built from `ioc-scaling-oxp`, and the CE service, which registers with CFN. Traffic comes from `mad_attack_env` (`make stack-experiment`), run from the host. Events flow experiment → collector → event exporter → `POST /callback` on the CE. The CF compose's `noa-trip-planner` (profile `full-mas`) and demo CE (profile `demo-ce`, set in `deploy/docker-compose.cf-overrides.yml`) are not started. Service definitions come from their own compose files (see [the architecture notes](docs/plans/ARCHITECTURE.md)); the submodules are not modified.
 
 **Prerequisites**
 
 - Docker Desktop (or Colima) on macOS with Docker Compose 2.24 or newer. Linux is not supported: the CF workers reach the OXP API through `host.docker.internal`.
 - **About 8 GiB of memory for Docker** (Docker Desktop > Settings > Resources; with Colima, `colima stop && colima start --cpu 4 --memory 8`, because its default VM is 2 GiB). On a 2 GiB VM, ClickHouse and RabbitMQ were OOM-killed shortly after a start that reported success. `make stack-up` prints a warning below 8 GiB; the threshold is a recommendation, not a measured minimum.
 - Signed in to the image registry once: `docker login ghcr.io`.
-- The CF images are prebuilt on GHCR; only the CE and the event exporter are built locally. Tags and platforms (`DOCKER_DEFAULT_PLATFORM`, `OXP_INFRA_PLATFORM`) are set in `ioc-scale-cf-deployment/.env`.
-- A model gateway key and base URL, and a value for `NEXTAUTH_SECRET`, in `ioc-scale-cf-deployment/.env`.
+- The CF images are prebuilt on GHCR; only the CE and the event exporter are built locally. Tags and platforms (`DOCKER_DEFAULT_PLATFORM`, `OXP_INFRA_PLATFORM`) are set in `cognition-fabric/.env`.
+- A model gateway key and base URL, and a value for `NEXTAUTH_SECRET`, in `cognition-fabric/.env`.
 - `uv` and `make` for the experiments.
 
 **Steps**
@@ -89,7 +89,7 @@ One command starts the whole pipeline on your machine: the platform from `ioc-sc
 ```bash
 git clone --recurse-submodules <repo-url> && cd ioc-governance-security-detections-ce   # 1
 make stack-setup                                                                        # 2 creates the settings files, lists what is blank
-$EDITOR ioc-scale-cf-deployment/.env                                                    # 3 gateway keys and URL, NEXTAUTH_SECRET
+$EDITOR cognition-fabric/.env                                                            # 3 gateway keys and URL, NEXTAUTH_SECRET
 make stack-up                                                                           # 4 waits until services are ready
 curl -s localhost:9100/health                                                           # 5 CE health; "oxp": "reachable" once the OXP API is up
 ```
@@ -98,7 +98,7 @@ curl -s localhost:9100/health                                                   
 
 | Target | What it does |
 |--------|--------------|
-| `make stack-setup` | Creates `.env` and `ioc-scale-cf-deployment/.env` from their templates if absent (and `ioc-scale-cf-deployment/.secrets/`), never overwrites, never writes credentials. |
+| `make stack-setup` | Creates `.env` and `cognition-fabric/.env` from their templates if absent (and `cognition-fabric/deploy/.secrets/`), never overwrites, never writes credentials. |
 | `make stack-up` | Starts everything and waits until ready; prints the endpoints. |
 | `make stack-down` | Removes containers and networks; **keeps** stored data (the CF named volumes). |
 | `make stack-clean` | Same as `stack-down`, and **deletes** the stored data. |
@@ -120,11 +120,18 @@ curl -s localhost:9100/metrics | grep '^callback_events_total'       # counts pe
 **Troubleshooting**
 
 - *CE stopped or unreachable*: everything else keeps running. The exporter logs `callback to http://ioc-ce-security-detections:9100/callback failed: ... connection refused` (`docker compose logs event-exporter`) for each missed delivery.
-- *Wrong or missing gateway credentials*: the platform, collector and CE still start; the OXP workers that call the model fail or restart. Fix the key and URL in `ioc-scale-cf-deployment/.env` and run `make stack-up` again.
+- *Wrong or missing gateway credentials*: the platform, collector and CE still start; the OXP workers that call the model fail or restart. Fix the key and URL in `cognition-fabric/.env` and run `make stack-up` again.
 - *Image pull denied*: run `docker login ghcr.io`.
 - *`oxp-api` unreachable for a minute or two after start*: it waits for Neo4j, Postgres and ClickHouse; the CE health check turns `reachable` on its next 30 s cycle.
 - *CE not listed in CFN*: registration retries in the background (`docker compose logs ioc-ce-security-detections`); check that `ioc-scale-cfn-svc` is healthy.
 - Containers disappearing after a start: check Docker's memory limit (see prerequisites).
+
+**Migrating from the old layout** (the platform used to come from a standalone deployment submodule at the repo root, now removed; `cognition-fabric` replaces it)
+
+1. Before updating, note the four values in the `.env` file of the old deployment submodule (`OPENAI_API_KEY`, `AI_GATEWAY_API_KEY`, `AI_GATEWAY_BASE_URL`, `NEXTAUTH_SECRET`). That untracked file goes away with the old directory, and no script copies it.
+2. Update the submodules: `git submodule update --init --recursive`. If a stale directory of the old submodule is left at the repo root, delete it; the stack ignores it.
+3. Run `make stack-setup`: it creates `cognition-fabric/.env` and `cognition-fabric/deploy/.secrets/`.
+4. Put the four values in `cognition-fabric/.env`, then run `make stack-up`.
 
 ## Features
 
