@@ -56,7 +56,6 @@ Specifications live in `specs/<###-feature-name>/` and are the source of truth. 
 
 Agent configurations are provided for all major AI tools from a **single source of truth**: `.specify/templates/commands/*.md`.
 
-
 ### 3. Institutional Memory in `docs/plans/`
 
 The `docs/plans/` directory is the persistent memory of the project. It is maintained by both humans and AI agents. Key properties:
