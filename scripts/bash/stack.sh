@@ -31,10 +31,10 @@ RECOMMENDED_DOCKER_GIB=8
 
 # Settings files: "<file>|<template>|<keys the developer must fill in>".
 SETTINGS_FILES=".env|.env.example|
-ioc-scale-cf-deployment/.env|ioc-scale-cf-deployment/.env.example|OPENAI_API_KEY AI_GATEWAY_API_KEY AI_GATEWAY_BASE_URL NEXTAUTH_SECRET"
+cognition-fabric/.env|cognition-fabric/.env.example|OPENAI_API_KEY AI_GATEWAY_API_KEY AI_GATEWAY_BASE_URL NEXTAUTH_SECRET"
 
 # Submodule files that must exist (FR-012): "<submodule path>|<file inside it>".
-SUBMODULE_FILES="ioc-scale-cf-deployment|ioc-scale-cf-deployment/docker-compose.yml
+SUBMODULE_FILES="cognition-fabric|cognition-fabric/deploy/docker-compose.yml
 ioc-scaling-oxp|ioc-scaling-oxp/event-exporter/Dockerfile"
 
 # Services this repo depends on in the merged config; a submodule update could remove one.
@@ -49,7 +49,8 @@ die() {
   exit 1
 }
 
-# Compose resolves relative paths in an included file against that file's directory, so the
+# Compose resolves relative paths in an included file against that file's directory
+# (cognition-fabric/deploy/ for the platform), so the
 # rules and collector config paths must be absolute. Exported here so an .env value cannot make it relative.
 export EVENT_EXPORTER_CONFIG_FILE="$ROOT/deploy/event-exporter-rules.yaml"
 # Same for the collector config mounted into the CF collector (override file path).
@@ -280,7 +281,7 @@ cmd_setup() {
 $SETTINGS_FILES
 EOF
   # The CF management service mounts this directory read-only; compose would otherwise create it as root.
-  mkdir -p ioc-scale-cf-deployment/.secrets
+  mkdir -p cognition-fabric/deploy/.secrets
   unfilled="$(unfilled_settings)"
   echo
   if [ -n "$unfilled" ]; then
@@ -360,8 +361,18 @@ cmd_experiment() {
 # IOCCE_CE_ID overrides both.
 DEFAULT_CE_ID="bbb8abd7-982b-4d07-908d-bc0204930d30"
 
+# The container is found by its compose labels and read with plain docker, not through `compose`: compose
+# needs every ${VAR:?} of the project in the env file, and an incomplete .env would make this lookup
+# fail (and, under pipefail, end the script) although the CE is running. Prints nothing when there is
+# no running CE or no registration line.
+STACK_PROJECT="ioc-governance-security-detections-ce"
+
 registered_ce_id() {
-  compose logs --no-color ioc-ce-security-detections 2>/dev/null |
+  local cid
+  cid="$(docker ps -q --filter "label=com.docker.compose.project=$STACK_PROJECT" \
+    --filter "label=com.docker.compose.service=ioc-ce-security-detections" 2>/dev/null | head -n 1)" || true
+  [ -n "$cid" ] || return 0
+  { docker logs "$cid" 2>&1 || true; } |
     sed -n 's/.*CE registered: ce_id=\([^ ]*\).*/\1/p' | tail -n 1
 }
 

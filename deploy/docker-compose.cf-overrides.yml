@@ -1,7 +1,7 @@
 #  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
 #  SPDX-License-Identifier: Apache-2.0
-# Overrides merged into ioc-scale-cf-deployment/docker-compose.yml (see the root docker-compose.yml).
-# Paths here resolve against ioc-scale-cf-deployment/, so host files of this repo are passed as
+# Overrides merged into cognition-fabric/deploy/docker-compose.yml (see the root docker-compose.yml).
+# Paths here resolve against cognition-fabric/deploy/, so host files of this repo are passed as
 # absolute paths through variables exported by scripts/bash/stack.sh.
 services:
   # This repo's CE replaces the demo CE; it only starts with `--profile demo-ce`.
