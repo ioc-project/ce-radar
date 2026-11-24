@@ -7,6 +7,7 @@ Workspace for RADAR (Rogue Agents Detection, Attribution, and Response), the Cog
 | Path | What it is |
 |------|------------|
 | [`ioc-radar/`](ioc-radar/README.md) | The application in this repo (its event schema, `schema/`, is copied from the SCOPE repository and checked against it in CI): a FastAPI service (Python 3.13, uv), including the rogue-agent detector (`ioc_radar.belief_rogue_detector`). Dockerfile and docker-compose included. |
+| [`frontend/`](frontend/README.md) | Rogue Agent Detection: web UI for the online detector's responses (agent graph, classification, evidences, detection history). React, Vite. |
 | [`mad_attack_env/`](mad_attack_env/README.md) | Multi-agent debate generator and attack runner (Python 3.12, uv). Produces the benign and attacked traffic the full stack feeds to the CE. A standalone project with its own tests. |
 | `deploy/` (vendored files) | Verbatim copies of the Cognition Fabric platform's compose file and the files it mounts or builds (`docker-compose.yml`, `otel-collector-config.yaml`, `scripts/`, `docker-db/`, ...), listed in [`deploy/cognition-fabric.lock`](deploy/cognition-fabric.lock) with their source commit. See [Vendored platform files](#vendored-platform-files). |
 | `docker-compose.yml`, `deploy/`, `.env.example`, `scripts/bash/stack.sh` | The [full-stack local environment](#full-stack-local-environment): root compose file, collector config and compose overrides, exporter rules, and the script behind `make stack-*`. |
@@ -14,6 +15,10 @@ Workspace for RADAR (Rogue Agents Detection, Attribution, and Response), the Cog
 | [`docs/plans/`](docs/plans/) | Living docs: [constitution](docs/plans/CONSTITUTION.md), [architecture](docs/plans/ARCHITECTURE.md), [testing](docs/plans/TESTING.md), [specs conventions](docs/plans/SPECS.md). |
 | `.specify/`, `.claude/`, `.agents/`, `.cursor/` | Spec-kit templates and generated agent skills. |
 | `.github/workflows/` | CI (see below). |
+
+> **Web UI.** `frontend/` is a static app that runs on its own, without the service, the stack or a backend
+> (`cd frontend && npm install && npm start`). It is not connected to the CE yet: it reads preloaded detector
+> responses until a cognition store client exists.
 
 ## The service
 

@@ -54,6 +54,36 @@ The project is RADAR (Rogue Agents Detection, Attribution, and Response), a Cogn
 - Run: `cd interactive-demo/frontend && npm install && npm start` (`http://localhost:8001`; `VITE_APP_CLIENT_PORT` to change it); `npm run build` type-checks and builds to `dist/`. No backend, login or environment variables.
 - Published with the docs (feature 019): `scripts/docs/build-site.sh <out>` (self-test `scripts/bash/test-build-site.sh`) runs the strict docs build, then `npm ci` and `npm run build -- --base ./` here, and copies `dist/` to `<out>/demo/` without `CNAME` and `404.html` (the hash router needs no deep-link fallback); `docs.yml` runs it in the PR check and the `main` deploy (paths include `interactive-demo/**`), so the demo is at `/demo/` of the docs site; `make site-build`, `make site-serve` for a local preview; docs link to it with relative links (`demo/index.md`, `../demo/index.md`) to the placeholder page `docs/demo/index.md` (in `not_in_nav`), which lets them pass the strict build and which the script replaces with the demo, so they also work in `make site-serve`; the one change to its source was `Layout.tsx` (reload keeps the current path). `public/CNAME` is for a site published elsewhere and is not used by the combined site.
 
+## Detection UI: `frontend/` (maintained by hand)
+
+A static web app next to the service. It does not call the CE or OXP yet, is not in CI and has no spec under `specs/` (built directly at the user's request).
+
+### How we got here
+
+1. The online detector output (one response per round of a debate) was studied on the final traces of the techniques submodule, and its shape written down as `frontend/spec/detector-output-schema.v4.json`.
+2. HTML mocks of the detection page went through several rounds with UX. The agreed final mock (kept outside git) is what the investigation page implements: facts on the left, agent graph in the middle, classification / "Why this verdict" / "Evidences" on the right, and a "Detection history" view over the page.
+3. `frontend/` was built on that mock, in the stack and code style of the Security Detection Demo v2 (the offline demo: `security-detection-demo-v2/` in `ioc-governance-security-detections-v1`, copied in this repo on branch `interactive-demo`), reading preloaded detector responses instead of an API.
+
+### What it is
+
+- Purpose: Rogue Agent Detection on the online detector output. It shows the detector's responses (`belief-rogue-detector-result/v4`) as they are; the UI computes no score, label or verdict, it only rounds, sorts and colours. User docs: `frontend/README.md`.
+- Stack and style (open source; keep it identical to the v2 demo, written by a UI engineer): React 19, React Router 7, TanStack Query 5, Tailwind CSS 4, Vite 6, TypeScript 5 strict; named function exports, no default exports; `ioc-*` classes in `src/styles/index.css`, which is the v2 stylesheet: additions go only in its last section, "Online detection", with light and dark values.
+- Data: `frontend/preload_artifacts/detections/<sha>.round<N>.result.json`, one unchanged detector response per file, grouped by `trace_id`, ordered by `decision.round`. 6 traces (MMLU-Pro and HiddenBench × benign / single attacker / colluding attackers), 4–7 of their 10 responses each, picked by `frontend/scripts/select-preload.py` to simulate a detector that does not answer every round. Only these files are shown.
+- Source: `src/detector/source.ts` `DetectionSource` (list the traces; list one trace's responses, at most `HISTORY_WINDOW` = 10 rounds back from the latest). Today `preloadedSource` reads the files; the cognition store client is to implement the same interface.
+- Contracts in `frontend/spec/`: the v4 schema (every preloaded file validates against it; types in `src/detector/types.ts`) and `cognition-store.openapi.yaml`, excerpted unchanged from `ioc-scaling-oxp`.
+- Routes: `/applications`, `/applications/:id`, `/investigations`, `/investigations/:traceId`; `?history` opens the Detection history, `&round=N` an older response in it.
+- Rules agreed with the user and UX (keep them):
+  - colours come from the detector's label only: green honest, yellow infected, red manipulator, grey not scored yet;
+  - the investigation page is the latest response and does not change with the round; older responses appear only in Detection history;
+  - a round without a response is shown as missing (faint round, dashed line, "no detection response", "No summary"), never filled in;
+  - each agent summary is shown once, in "What the detector read"; a key round points to it through `evidence[k].message_ref`;
+  - the section is "Evidences" (never "clearest"); the detector's prose reads one sentence per line; its "Agent N" reads "Reasoner N" in the UI;
+  - every value on screen must trace to a JSON field; when the data or the intent is unclear, ask instead of assuming.
+- Run: `cd frontend && npm install && npm start` (http://localhost:8001; `VITE_APP_CLIENT_PORT` to change it); `npm run build` type-checks and builds to `dist/`. No backend, login or environment variables.
+- Known gaps (`frontend/README.md`, "Not yet"):
+  - no cognition store client, and no live updates while a page is open. Its source per session: `output` (the latest response) and `history` (feature 011: the responses `output` replaced, oldest first, at most `IOCCE_OUTPUT_HISTORY_LENGTH`, default 10), which together feed the page and the Detection history;
+  - the CE writes result v6 (feature 009: verdicts benign / suspicious / malicious, scores honest / influenced / manipulator, per-agent verdicts); the UI and the preloaded files are v4.
+
 <!-- SPECKIT:BEGIN -->
 ## Tech Stack (auto-generated from plan.md)
 

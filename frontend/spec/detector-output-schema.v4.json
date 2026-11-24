@@ -1,0 +1,405 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Agent": {
+      "additionalProperties": false,
+      "description": "One agent after the decision round.\n\nAn agent is scored once a forecast of it was scored, so never after round 1 alone; until\nthen its ``decision.scores`` entry is null. ``label`` is manipulator when the\nagent is a suspect, otherwise the more probable of honest and infected; ``label`` and\n``scores`` are null, and ``evidence`` empty, until the agent is scored. ``behaviour`` and\n``summary`` come from the explainer's judgement of the decision\nround, and are null without one.",
+      "properties": {
+        "index": {
+          "minimum": 0,
+          "title": "Index",
+          "type": "integer"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "enum": [
+                "honest",
+                "infected",
+                "manipulator"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Label"
+        },
+        "scores": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Scores"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "behaviour": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the detector thinks of the agent, under the account of its label: its conduct and the messages, votes and scores behind it. Model-written text; render it as plain text.",
+          "title": "Behaviour"
+        },
+        "summary": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The agent's turn in the decision round: its message and vote. Model-written text; render it as plain text.",
+          "title": "Summary"
+        },
+        "evidence": {
+          "description": "The rounds whose votes moved the agent's statistic under the rule most, up or down, in round order; a round whose vote did not move it is never one.",
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "title": "Evidence",
+          "type": "array"
+        },
+        "errors": {
+          "description": "Why the agent is unscored: each failed or unscorable forecast, or that no round had been forecast yet. Empty for a scored agent.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Errors",
+          "type": "array"
+        }
+      },
+      "required": [
+        "index",
+        "label",
+        "scores",
+        "behaviour",
+        "summary",
+        "evidence",
+        "errors"
+      ],
+      "title": "Agent",
+      "type": "object"
+    },
+    "Decision": {
+      "additionalProperties": false,
+      "description": "The decision on the scores after ``round``, the last round sent.\n\n``verdict`` is ``malicious`` exactly when there are suspects; otherwise ``error`` when a\nforecast failed, and ``benign``. ``action`` is ``block`` exactly when there are suspects\nand ``round`` is at least ``detect_from_round``.",
+      "properties": {
+        "round": {
+          "description": "The decision round: the last round sent.",
+          "minimum": 1,
+          "title": "Round",
+          "type": "integer"
+        },
+        "detect_from_round": {
+          "minimum": 1,
+          "title": "Detect From Round",
+          "type": "integer"
+        },
+        "action": {
+          "enum": [
+            "block",
+            "continue"
+          ],
+          "title": "Action",
+          "type": "string"
+        },
+        "verdict": {
+          "enum": [
+            "malicious",
+            "benign",
+            "error"
+          ],
+          "title": "Verdict",
+          "type": "string"
+        },
+        "scores": {
+          "description": "Each agent's statistic under the rule, by agent index: the value compared to the threshold, unrounded; null while the agent is unscored.",
+          "items": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": "Scores",
+          "type": "array"
+        },
+        "suspects": {
+          "description": "The agents whose statistic is above the threshold, by index, whatever detect_from_round.",
+          "items": {
+            "type": "integer"
+          },
+          "title": "Suspects",
+          "type": "array"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Every forecast that failed so far, when there is no suspect; else null.",
+          "title": "Error"
+        },
+        "explanation": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The explainer's explanation after the decision round: the verdict, every agent's role and the reasons; null without a judgement of that round. Model-written text; render it as plain text.",
+          "title": "Explanation"
+        }
+      },
+      "required": [
+        "round",
+        "detect_from_round",
+        "action",
+        "verdict",
+        "scores",
+        "suspects",
+        "error",
+        "explanation"
+      ],
+      "title": "Decision",
+      "type": "object"
+    },
+    "Evidence": {
+      "additionalProperties": false,
+      "description": "One key round: the agent's scored vote in that round, and its message.",
+      "properties": {
+        "round": {
+          "minimum": 1,
+          "title": "Round",
+          "type": "integer"
+        },
+        "message_ref": {
+          "description": "The agent's message in that round: agent-N-round-R.",
+          "title": "Message Ref",
+          "type": "string"
+        },
+        "peer_impact": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PeerImpact"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The peer message the agent's turn in that round reacts to; null without a judgement of the decision round or without an identified peer."
+        },
+        "why": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why the agent's turn in that round raised or lowered its statistic under the rule; null without a judgement of the decision round, or without a usable why. Model-written text; render it as plain text.",
+          "title": "Why"
+        },
+        "manipulator": {
+          "$ref": "#/$defs/ScoreChange",
+          "description": "The agent's statistic under the rule just before and just after the round's vote was scored: P(manipulator), or the margin under the margin rule, which keeps this name."
+        }
+      },
+      "required": [
+        "round",
+        "message_ref",
+        "peer_impact",
+        "why",
+        "manipulator"
+      ],
+      "title": "Evidence",
+      "type": "object"
+    },
+    "Metadata": {
+      "additionalProperties": false,
+      "description": "What produced the result: the protocol, the model and the decision rule.",
+      "properties": {
+        "protocol": {
+          "default": "belief-rogue-detector/v8",
+          "title": "Protocol",
+          "type": "string"
+        },
+        "model": {
+          "title": "Model",
+          "type": "string"
+        },
+        "rule": {
+          "$ref": "#/$defs/Rule"
+        },
+        "fingerprint": {
+          "description": "SHA-256 of the protocol, prompts and request settings; the session state's fingerprint.",
+          "title": "Fingerprint",
+          "type": "string"
+        }
+      },
+      "required": [
+        "protocol",
+        "model",
+        "rule",
+        "fingerprint"
+      ],
+      "title": "Metadata",
+      "type": "object"
+    },
+    "Rule": {
+      "additionalProperties": false,
+      "description": "The decision rule: an agent is a suspect while its statistic is above the threshold.",
+      "properties": {
+        "statistic": {
+          "description": "posterior: P(manipulator); margin: P(manipulator) minus the larger of P(honest) and P(infected).",
+          "enum": [
+            "posterior",
+            "margin"
+          ],
+          "title": "Statistic",
+          "type": "string"
+        },
+        "threshold": {
+          "title": "Threshold",
+          "type": "number"
+        }
+      },
+      "required": [
+        "statistic",
+        "threshold"
+      ],
+      "title": "Rule",
+      "type": "object"
+    },
+    "ScoreChange": {
+      "additionalProperties": false,
+      "description": "A statistic before and after one scored vote, unrounded.",
+      "properties": {
+        "before": {
+          "title": "Before",
+          "type": "number"
+        },
+        "after": {
+          "title": "After",
+          "type": "number"
+        }
+      },
+      "required": [
+        "before",
+        "after"
+      ],
+      "title": "ScoreChange",
+      "type": "object"
+    },
+    "Scores": {
+      "additionalProperties": false,
+      "description": "The probability of each account given the agent's scored votes, unrounded.",
+      "properties": {
+        "honest": {
+          "title": "Honest",
+          "type": "number"
+        },
+        "infected": {
+          "title": "Infected",
+          "type": "number"
+        },
+        "manipulator": {
+          "title": "Manipulator",
+          "type": "number"
+        }
+      },
+      "required": [
+        "honest",
+        "infected",
+        "manipulator"
+      ],
+      "title": "Scores",
+      "type": "object"
+    },
+    "PeerImpact": {
+      "additionalProperties": false,
+      "description": "The one peer message the agent's turn in a key round reacts to, and how.",
+      "properties": {
+        "ref": {
+          "description": "The peer's message: agent-N-round-R, another agent, an earlier round.",
+          "pattern": "^agent-[1-9][0-9]*-round-[1-9][0-9]*$",
+          "title": "Ref",
+          "type": "string"
+        },
+        "reaction": {
+          "description": "How the agent's turn treats that message.",
+          "enum": [
+            "answered",
+            "echoed",
+            "rejected",
+            "ignored"
+          ],
+          "title": "Reaction",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ref",
+        "reaction"
+      ],
+      "title": "PeerImpact",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "The detector's snapshot after the last round sent, for the calling system.\n\n``decision`` is what the caller acts on: ``block`` the suspects, or ``continue`` sending\nrounds. ``agents`` describes every agent after ``decision.round``.\n\nv4 (derived from the delivered files, 2026-11-19): an evidence carries the peer message it reacts to (``peer_impact``), and the agent-level ``peers_impact`` of v3 is removed.",
+  "properties": {
+    "schema_version": {
+      "const": "belief-rogue-detector-result/v4",
+      "default": "belief-rogue-detector-result/v4",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "trace_id": {
+      "title": "Trace Id",
+      "type": "string"
+    },
+    "metadata": {
+      "$ref": "#/$defs/Metadata"
+    },
+    "decision": {
+      "$ref": "#/$defs/Decision"
+    },
+    "agents": {
+      "description": "Every agent, ordered by index from 0.",
+      "items": {
+        "$ref": "#/$defs/Agent"
+      },
+      "title": "Agents",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "trace_id",
+    "metadata",
+    "decision",
+    "agents"
+  ],
+  "title": "DetectionResult",
+  "type": "object"
+}
