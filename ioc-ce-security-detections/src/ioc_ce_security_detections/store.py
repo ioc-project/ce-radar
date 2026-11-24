@@ -1,6 +1,7 @@
 #  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
 #  SPDX-License-Identifier: Apache-2.0
-"""Writes and reads the CE's items (``input``, ``state``, ``output``) in the OXP cognition store.
+"""Writes and reads the CE's items (``input``, ``state``, ``output``, ``history``) in the OXP
+cognition store.
 
 The request goes through ``oxp-client`` (``create_store_item``), which owns the base URL, TLS
 settings and redirect policy. Failure reasons are status codes or class names only; payloads are
@@ -34,13 +35,15 @@ STORE_NAMESPACE = "ioc.ce.security-detections"
 STORE_KEY = "output"
 INPUT_KEY = "input"
 STATE_KEY = "state"
-ITEM_KINDS = (INPUT_KEY, STATE_KEY, STORE_KEY)
+HISTORY_KEY = "history"
+ITEM_KINDS = (INPUT_KEY, STATE_KEY, STORE_KEY, HISTORY_KEY)
 
 
 def item_namespace(kind: str) -> str:
     """The namespace of one kind of item: ``ioc.ce.security-detections.<kind>``.
 
-    Raises ``ValueError`` for a kind other than ``input``, ``state`` and ``output``, so a typo
+    Raises ``ValueError`` for a kind other than ``input``, ``state``, ``output`` and ``history``,
+    so a typo
     can never write to a namespace of its own.
     """
     if kind not in ITEM_KINDS:
@@ -61,7 +64,7 @@ def trace_id_from(events: Any) -> str | None:
 def build_item(
     ce_id: str, session_id: str, kind: str, value: Any, trace_id: str | None
 ) -> StoreItemRequest:
-    """One store item of ``kind`` (``input``, ``state`` or ``output``) for the session.
+    """One store item of ``kind`` (``input``, ``state``, ``output`` or ``history``) for the session.
 
     The namespace names the kind and the key is the session id, unchanged, so the item's
     identity in the store is per kind and session. Raises ``ValueError`` when ``ce_id`` is not a
@@ -75,6 +78,15 @@ def build_item(
         value=value,
         metadata=StoreMetadata(session_id=session_id, trace_id=trace_id or UNSET),
     )
+
+
+@dataclass(frozen=True)
+class ItemRead:
+    """``found`` is False for "nothing stored"; a non-None ``reason`` means the read failed."""
+
+    value: Any | None = None
+    found: bool = False
+    reason: str | None = None
 
 
 @dataclass(frozen=True)
@@ -94,10 +106,10 @@ def _newest(items: list[StoreItem]) -> StoreItem:
     return newest
 
 
-async def read_state_item(
-    client: Client, settings: Settings, ce_id: str, session_id: str
-) -> StateRead:
-    """The session's ``state`` item: namespace of the state kind, key = the session id.
+async def read_item(
+    client: Client, settings: Settings, ce_id: str, session_id: str, kind: str
+) -> ItemRead:
+    """The session's item of ``kind``: namespace of that kind, key = the session id.
 
     Reasons are status codes or class names only.
     """
@@ -106,20 +118,40 @@ async def read_state_item(
             response = await list_store_items.asyncio_detailed(
                 client=client,
                 ce_id=UUID(ce_id),
-                namespace=item_namespace(STATE_KEY),
+                namespace=item_namespace(kind),
                 key=session_id,
                 metadata_session_id=session_id,
             )
     except (TimeoutError, httpx.TimeoutException):
-        return StateRead(reason=f"timeout after {settings.check_timeout_seconds:g}s")
+        return ItemRead(reason=f"timeout after {settings.check_timeout_seconds:g}s")
     except httpx.HTTPError as exc:
-        return StateRead(reason=f"connection error: {type(exc).__name__}")
+        return ItemRead(reason=f"connection error: {type(exc).__name__}")
     except Exception as exc:
-        return StateRead(reason=f"unexpected error: {type(exc).__name__}")
+        return ItemRead(reason=f"unexpected error: {type(exc).__name__}")
     items = response.parsed
     if response.status_code != 200 or not isinstance(items, list):
-        return StateRead(reason=f"HTTP {response.status_code}")
-    return StateRead(value=_newest(items).value) if items else StateRead()
+        return ItemRead(reason=f"HTTP {response.status_code}")
+    if not items:
+        return ItemRead()
+    return ItemRead(value=_newest(items).value, found=True)
+
+
+async def read_state_item(
+    client: Client, settings: Settings, ce_id: str, session_id: str
+) -> StateRead:
+    """The session's ``state`` item (see ``read_item``)."""
+    read = await read_item(client, settings, ce_id, session_id, STATE_KEY)
+    return StateRead(value=read.value, reason=read.reason)
+
+
+def append_history(history: Any, superseded: Any, limit: int) -> list[Any]:
+    """``history`` plus ``superseded`` as the last entry, cut to the newest ``limit`` entries.
+
+    A ``history`` that is not a list counts as empty. The input is never changed.
+    """
+    entries = list(history) if isinstance(history, list) else []
+    entries.append(superseded)
+    return entries[-limit:] if limit > 0 else []
 
 
 async def write_item(client: Client, settings: Settings, body: StoreItemRequest) -> str | None:

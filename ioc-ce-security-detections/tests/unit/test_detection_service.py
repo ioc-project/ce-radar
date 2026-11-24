@@ -85,7 +85,7 @@ async def test_the_items_carry_session_and_trace_ids():
 async def test_state_is_written_before_output_and_cached():
     service, _, store, client, cache, _ = make()
     await run(service, client, debate(["a", "b"], 2))
-    assert store.order == ["read:state", "input", "state", "output"]
+    assert store.order == ["read:state", "input", "state", "read:output", "output"]
     assert store.by_kind("state")[0]["value"] == state_doc(2, SESSION)
     assert cache.get(SESSION) is not None
 
@@ -93,9 +93,9 @@ async def test_state_is_written_before_output_and_cached():
 async def test_a_cache_hit_passes_the_cached_state_and_does_not_read_the_store():
     service, detector, store, client, *_ = make()
     await run(service, client, debate(["a", "b"], 2))
-    reads_before = [o for o in store.order if o.startswith("read:")]
+    reads_before = [o for o in store.order if o == "read:state"]
     await run(service, client, debate(["a", "b"], 3))
-    assert [o for o in store.order if o.startswith("read:")] == reads_before
+    assert [o for o in store.order if o == "read:state"] == reads_before
     assert detector.calls[1][1].payload == state_doc(2, SESSION)
 
 

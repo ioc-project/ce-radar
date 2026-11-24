@@ -17,10 +17,10 @@ async def test_three_sessions_evict_the_least_recently_used_which_reloads_from_t
         await r.checker.run_round()
         assert r.cache.entries == 2 and r.cache.evictions == 1
         assert r.cache.get("s1") is None  # the oldest was evicted
-        reads = r.oxp.store_reads  # one empty read per first run
+        reads = r.oxp.reads_of("state")  # one empty read per first run
         r.oxp.events["s1"] = debate(["a", "b"], 3, session="s1")
         await r.checker.run_round()
-        assert r.oxp.store_reads - reads == 1  # exactly one reload, for s1
+        assert r.oxp.reads_of("state") - reads == 1  # exactly one reload, for s1
         s1_call = [c for c in r.detector.calls if c[0].session_id == "s1"][-1]
         assert s1_call[1] == state_doc(2, "s1")
         assert r.cache.bytes <= 2 * ONE_STATE + 5
@@ -36,10 +36,10 @@ async def test_a_state_larger_than_the_limit_is_stored_but_never_cached_and_evic
         await r.checker.run_round()
         assert r.cache.entries == 0 and r.cache.evictions == 0
         assert len(r.oxp.stored_by_kind("state")) == 1
-        reads = r.oxp.store_reads
+        reads = r.oxp.reads_of("state")
         r.oxp.events["s1"] = debate(["a", "b"], 3, session="s1")
         await r.checker.run_round()
-        assert r.oxp.store_reads - reads == 1  # read back from the store
+        assert r.oxp.reads_of("state") - reads == 1  # read back from the store
         assert r.detector.calls[-1][1] == state_doc(2, "s1")
         assert r.cache.evictions == 0
     finally:

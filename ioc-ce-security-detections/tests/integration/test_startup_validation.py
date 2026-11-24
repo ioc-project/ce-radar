@@ -16,6 +16,7 @@ ENV = [
     "IOCCE_EVENT_SCHEMA_PATH",
     "IOCCE_CALLBACK_PATH",
     "IOCCE_MAX_BODY_BYTES",
+    "IOCCE_OUTPUT_HISTORY_LENGTH",
 ]
 
 
@@ -114,4 +115,14 @@ def test_invalid_log_level_exits_2(monkeypatch, capsys, served):
         main.run()
     assert exc.value.code == 2
     assert "IOCCE_LOG_LEVEL" in capsys.readouterr().err
+    assert served == []
+
+
+def test_invalid_output_history_length_exits_2_and_names_the_setting(monkeypatch, capsys, served):
+    monkeypatch.setenv("IOCCE_OXP_API_BASE_URL", "http://oxp.test")
+    monkeypatch.setenv("IOCCE_OUTPUT_HISTORY_LENGTH", "-1")
+    with pytest.raises(SystemExit) as exc:
+        main.run()
+    assert exc.value.code == 2
+    assert "IOCCE_OUTPUT_HISTORY_LENGTH" in capsys.readouterr().err
     assert served == []

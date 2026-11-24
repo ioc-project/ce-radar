@@ -73,3 +73,23 @@ def test_invalid_log_level_is_rejected_without_echoing_value(monkeypatch):
     (line,) = format_errors(exc.value)
     assert line.startswith("IOCCE_LOG_LEVEL:")
     assert "verbose-s3cret" not in line
+
+
+def test_output_history_length_defaults_to_ten(monkeypatch):
+    monkeypatch.setenv("IOCCE_OXP_API_BASE_URL", "http://oxp:8000")
+    assert Settings(_env_file=None).output_history_length == 10
+
+
+@pytest.mark.parametrize(("raw", "expected"), [("0", 0), ("3", 3), ("100", 100)])
+def test_output_history_length_accepts_whole_numbers_from_zero(monkeypatch, raw, expected):
+    monkeypatch.setenv("IOCCE_OXP_API_BASE_URL", "http://oxp:8000")
+    monkeypatch.setenv("IOCCE_OUTPUT_HISTORY_LENGTH", raw)
+    assert Settings(_env_file=None).output_history_length == expected
+
+
+@pytest.mark.parametrize("raw", ["-1", "abc", "1.5", ""])
+def test_output_history_length_rejects_other_values_naming_the_setting(monkeypatch, raw):
+    monkeypatch.setenv("IOCCE_OXP_API_BASE_URL", "http://oxp:8000")
+    monkeypatch.setenv("IOCCE_OUTPUT_HISTORY_LENGTH", raw)
+    with pytest.raises(ValueError, match="output_history_length"):
+        Settings(_env_file=None)

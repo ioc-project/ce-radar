@@ -655,7 +655,7 @@ test_60_store_query() {
   assert_contains "filters on the session" "$log" "metadata.session_id=s 1"
 
   # STORE_ITEM picks the kind of item: the namespace changes, the key stays the session id.
-  for kind in input state output; do
+  for kind in input state output history; do
     run_stack store-query "FIXTURE_LOG=$FIXTURE/tool.log" SESSION_ID=x IOCCE_CE_ID=11111111-1111-1111-1111-111111111111 "STORE_ITEM=$kind"
     assert_eq "STORE_ITEM=$kind succeeds" "0" "$RC"
     assert_contains "STORE_ITEM=$kind queries its namespace" "$(tail -n 1 "$FIXTURE/tool.log")" "namespace=ioc.ce.security-detections.$kind"
@@ -663,7 +663,7 @@ test_60_store_query() {
   done
   run_stack store-query "FIXTURE_LOG=$FIXTURE/tool.log" SESSION_ID=x IOCCE_CE_ID=11111111-1111-1111-1111-111111111111 STORE_ITEM=outputs
   assert_nonzero "an unknown STORE_ITEM fails" "$RC"
-  assert_contains "names the valid kinds" "$OUT" "input, state or output"
+  assert_contains "names the valid kinds" "$OUT" "input, state, output or history"
 
   run_stack store-query "FIXTURE_LOG=$FIXTURE/tool.log" SESSION_ID=x IOCCE_CE_ID=11111111-1111-1111-1111-111111111111 OXP_URL=http://oxp.test:1
   assert_contains "honours IOCCE_CE_ID" "$(cat "$FIXTURE/tool.log")" "ce_id=11111111-1111-1111-1111-111111111111"

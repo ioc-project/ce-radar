@@ -15,8 +15,10 @@ from oxp_client import Client
 from ioc_ce_security_detections.config import Settings
 from ioc_ce_security_detections.store import (
     STORE_NAMESPACE,
+    append_history,
     build_item,
     item_namespace,
+    read_item,
     read_state_item,
     write_item,
 )
@@ -47,7 +49,7 @@ def item(value, timestamp="2026-01-01T00:00:00Z"):
     }
 
 
-@pytest.mark.parametrize("kind", ["input", "state", "output"])
+@pytest.mark.parametrize("kind", ["input", "state", "output", "history"])
 def test_items_carry_namespace_ce_id_session_and_trace_but_no_mas_id(kind):
     body = build_item(CE_ID, "s1", kind, {"a": 1}, TRACE).to_dict()
     assert body["namespace"] == f"{STORE_NAMESPACE}.{kind}"  # the kind is in the namespace
@@ -185,3 +187,94 @@ async def test_an_old_envelope_state_is_returned_unchanged_for_the_service_to_ju
         make_client(lambda request: httpx.Response(200, json=[item])), settings(), CE_ID, "s1"
     )
     assert read.reason is None and read.value == old
+
+
+# --- history (specs/011) ---
+
+
+def test_the_history_namespace_and_an_array_value():
+    assert item_namespace("history") == "ioc.ce.security-detections.history"
+    body = build_item(CE_ID, "s1", "history", [{"r": 1}, {"r": 2}], TRACE).to_dict()
+    assert body["namespace"] == "ioc.ce.security-detections.history"
+    assert body["key"] == "s1"
+    assert body["value"] == [{"r": 1}, {"r": 2}]
+    assert body["metadata"] == {"session_id": "s1", "trace_id": TRACE}
+    assert UUID(body["ce_id"]) == UUID(CE_ID)
+
+
+@pytest.mark.parametrize("kind", ["input", "state", "output", "history"])
+async def test_read_item_asks_for_the_namespace_of_the_kind_and_the_session_id(kind):
+    seen = []
+
+    def handler(request):
+        seen.append(dict(request.url.params))
+        return httpx.Response(200, json=[])
+
+    read = await read_item(make_client(handler), settings(), CE_ID, "s1", kind)
+    assert read.found is False and read.value is None and read.reason is None
+    assert seen == [
+        {
+            "ce_id": CE_ID,
+            "namespace": f"ioc.ce.security-detections.{kind}",
+            "key": "s1",
+            "metadata.session_id": "s1",
+        }
+    ]
+
+
+async def test_read_item_returns_a_found_value_even_when_it_is_falsy():
+    items = [item([], "2026-01-01T00:00:00Z")]
+    read = await read_item(
+        make_client(lambda r: httpx.Response(200, json=items)), settings(), CE_ID, "s1", "history"
+    )
+    assert read.found is True and read.value == [] and read.reason is None
+
+
+async def test_read_item_returns_the_newest_of_several():
+    items = [item({"n": 2}, "2026-01-02T00:00:00Z"), item({"n": 1}, "2026-01-01T00:00:00Z")]
+    read = await read_item(
+        make_client(lambda r: httpx.Response(200, json=items)), settings(), CE_ID, "s1", "output"
+    )
+    assert read.value == {"n": 2}
+
+
+@pytest.mark.parametrize(
+    ("response", "expected"),
+    [
+        (httpx.Response(500), "HTTP 500"),
+        (httpx.ReadTimeout("slow"), "timeout after 10s"),
+        (httpx.ConnectError("secret-host"), "connection error: ConnectError"),
+    ],
+)
+async def test_read_item_failure_is_a_reason_not_a_missing_item(response, expected):
+    def handler(request):
+        if isinstance(response, Exception):
+            raise response
+        return response
+
+    read = await read_item(make_client(handler), settings(), CE_ID, "s1", "history")
+    assert read.found is False and read.reason == expected
+
+
+@pytest.mark.parametrize(
+    ("history", "limit", "expected"),
+    [
+        (None, 3, ["new"]),
+        ([], 3, ["new"]),
+        (["a"], 3, ["a", "new"]),
+        (["a", "b"], 3, ["a", "b", "new"]),
+        (["a", "b", "c"], 3, ["b", "c", "new"]),
+        (["a", "b", "c", "d", "e"], 2, ["e", "new"]),
+        (["a", "b"], 1, ["new"]),
+        ({"not": "a list"}, 3, ["new"]),
+        ("text", 3, ["new"]),
+    ],
+)
+def test_append_history_keeps_the_newest_entries_oldest_first(history, limit, expected):
+    assert append_history(history, "new", limit) == expected
+
+
+def test_append_history_never_changes_its_input():
+    history = ["a", "b"]
+    append_history(history, "c", 5)
+    assert history == ["a", "b"]

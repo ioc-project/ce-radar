@@ -79,7 +79,7 @@ class _CacheCollector(Collector):
 ROUND_OUTCOMES = ("ok", "partial", "failed", "idle")
 DROP_KINDS = ("events", "sessions", "stale")
 EVALUATE_OUTCOMES = ("allow", "deny")
-STORE_KEYS = ("input", "state", "output")
+STORE_KEYS = ("input", "state", "output", "history")
 RUN_OUTCOMES = ("success", "failure")
 VERDICTS = ("benign", "suspicious", "malicious")
 DISCARD_REASONS = ("protocol", "config")
@@ -90,6 +90,8 @@ DETECTION_STAGES = (
     "store_input",
     "store_state",
     "store_output",
+    "history_read",
+    "store_history",
 )
 
 REJECTION_REASONS = (

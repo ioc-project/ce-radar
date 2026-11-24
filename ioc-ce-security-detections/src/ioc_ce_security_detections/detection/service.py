@@ -25,10 +25,13 @@ from ioc_ce_security_detections.detection.cache import StateCache, state_size
 from ioc_ce_security_detections.detection.mapping import MappingError, build_input
 from ioc_ce_security_detections.metrics import Metrics
 from ioc_ce_security_detections.store import (
+    HISTORY_KEY,
     INPUT_KEY,
     STATE_KEY,
     STORE_KEY,
+    append_history,
     build_item,
+    read_item,
     read_state_item,
     trace_id_from,
     write_item,
@@ -172,10 +175,42 @@ class DetectionService:
         failed |= not await self._write(
             client, ce_id, session_id, STATE_KEY, new_state.model_dump(mode="json"), trace_id
         )
+        # The history only ever affects itself: it never changes the outcome (a failed outcome
+        # re-runs the detector, and each re-run would append the same result again).
+        await self._update_history(client, ce_id, session_id, trace_id)
         failed |= not await self._write(
             client, ce_id, session_id, STORE_KEY, response.result.model_dump(mode="json"), trace_id
         )
         return "failed" if failed else "ok"
+
+    async def _update_history(
+        self, client: Client, ce_id: str, session_id: str, trace_id: str | None
+    ) -> None:
+        """Append the stored ``output`` (about to be replaced) to the session's ``history``.
+
+        Nothing is written when the history is off, when there is no stored ``output`` yet, or
+        when either read fails (a stored history is never replaced by a partial one). Failures
+        are counted and logged with the reason only, never with the stored values."""
+        length = self._settings.output_history_length
+        if length <= 0:
+            return
+        output = await read_item(client, self._settings, ce_id, session_id, STORE_KEY)
+        if output.reason is None and output.found:
+            history = await read_item(client, self._settings, ce_id, session_id, HISTORY_KEY)
+        else:
+            history = output
+        if output.reason is not None or history.reason is not None:
+            reason = output.reason if output.reason is not None else history.reason
+            self._metrics.record_store(False, key=HISTORY_KEY)
+            self._failed(session_id, "history_read", reason or "unknown")
+            return
+        if not output.found:
+            logger.debug("History skipped: session=%r reason=no stored output", session_id)
+            return
+        if history.found and not isinstance(history.value, list):
+            logger.info("History discarded: session=%r reason=not an array", session_id)
+        entries = append_history(history.value if history.found else None, output.value, length)
+        await self._write(client, ce_id, session_id, HISTORY_KEY, entries, trace_id)
 
     def _discard_reason(self, state: Any) -> str | None:
         """Why a held state cannot be continued, or None when it can (or there is none).
