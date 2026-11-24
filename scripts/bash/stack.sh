@@ -15,7 +15,7 @@
 #   stack.sh mas-onboard  send a MAS declaration to the management API (MAS_FILE, MGMT_URL, WORKSPACE_ID,
 #                        MAS_UPDATE=1 updates an existing MAS of the same name)
 #   stack.sh store-query  show the CE's stored item for SESSION_ID from the OXP cognition store
-#                        (STORE_ITEM=input|state|output, default output)
+#                        (STORE_ITEM=input|state|output|history, default output)
 #                        (OXP_URL, IOCCE_CE_ID optional: default is the id CFN issued to the running CE)
 
 set -euo pipefail
@@ -371,8 +371,8 @@ cmd_store_query() {
   # (ioc.ce.security-detections.<kind>) and the key is the session id.
   local item="${STORE_ITEM:-output}"
   case "$item" in
-    input | state | output) ;;
-    *) die "STORE_ITEM must be input, state or output (got '$item')" ;;
+    input | state | output | history) ;;
+    *) die "STORE_ITEM must be input, state, output or history (got '$item')" ;;
   esac
   local namespace="ioc.ce.security-detections.$item"
   local oxp_url="${OXP_URL:-http://localhost:8081}"

@@ -47,7 +47,7 @@ async def test_detecting_a_session_again_replaces_only_its_own_items():
     before = snapshot(store, "s1")
     await detect(service, client, "s1", rounds=3)  # more events arrived
     after = snapshot(store, "s1")
-    assert len(store.items) == 6
+    assert len(store.items) == 7  # s1 now also has a history item (feature 011)
     for kind in KINDS:
         assert after[kind]["value"] != before[kind]["value"]  # replaced
         assert after[kind]["timestamp"] > before[kind]["timestamp"]
@@ -65,7 +65,7 @@ async def test_every_item_has_the_owner_the_session_and_its_kind_namespace():
         assert item["metadata"]["session_id"] == "s1"
 
 
-async def test_metric_labels_stay_the_three_kinds_however_many_sessions_run():
+async def test_metric_labels_stay_the_fixed_kinds_however_many_sessions_run():
     service, _, store, client, _, metrics = make()
     for number in range(5):
         await detect(service, client, f"session-{number}")
@@ -75,7 +75,7 @@ async def test_metric_labels_stay_the_three_kinds_however_many_sessions_run():
         for line in text.splitlines()
         if line.startswith("cognition_store_writes_total{")
     }
-    assert labels == set(KINDS)
+    assert labels == set(KINDS) | {"history"}
     assert "session-" not in text
 
 
@@ -136,7 +136,11 @@ async def test_the_state_read_names_the_state_namespace_and_the_session_id():
     store.requests.clear()
     fresh, _, _, client2, *_ = make(store=store)
     await detect(fresh, client2, "A", rounds=3)
-    reads = [dict(r.url.params) for r in store.requests if r.method == "GET"]
+    reads = [
+        dict(r.url.params)
+        for r in store.requests
+        if r.method == "GET" and r.url.params["namespace"].endswith(".state")
+    ]
     assert reads == [
         {
             "ce_id": CE_ID,

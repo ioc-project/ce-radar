@@ -84,6 +84,9 @@ class Settings(BaseSettings):
     notification_path: str = "/notification"
     # Memory the cached session states may use, as the size of their stored (JSON) form.
     state_cache_max_mib: float = Field(default=256, gt=0)
+    # Superseded detection results kept per session in the ``history`` store item (newest last);
+    # the oldest are dropped first. 0 turns the history off (nothing is read or written).
+    output_history_length: int = Field(default=10, ge=0)
     # Rogue-participant detector. The model is required; credentials come from OPENAI_API_KEY
     # and OPENAI_BASE_URL in the environment, never from IOCCE_* settings.
     detector_model: str = Field(min_length=1)

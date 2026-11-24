@@ -18,4 +18,6 @@ Read (cache miss): `list_store_items` with `ce_id`, `namespace=ioc.ce.security-d
 
 Items in the base namespace `ioc.ce.security-detections` under the old fixed keys `input`, `state` and `output` (written by versions before feature 010) are not read, written or deleted. Consumers must read `ioc.ce.security-detections.output` with the session id as key.
 
-Helper: `make stack-store-query SESSION_ID=<id> [STORE_ITEM=input|state|output]`.
+Helper: `make stack-store-query SESSION_ID=<id> [STORE_ITEM=input|state|output|history]`.
+
+Feature 011 adds a fourth kind, `history` (namespace `ioc.ce.security-detections.history`, key `<session_id>`, a JSON array of superseded `output` values, newest last): see `specs/011-detector-output-history/contracts/cognition-store-items.md`.

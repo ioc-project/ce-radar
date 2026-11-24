@@ -3,6 +3,7 @@
 | Variable | Default | Constraint |
 |----------|---------|------------|
 | `IOCCE_STATE_CACHE_MAX_MIB` | 256 | number > 0 (MiB of serialized state) |
+| `IOCCE_OUTPUT_HISTORY_LENGTH` | 10 | integer >= 0 (superseded results kept per session; 0 = off); feature 011 |
 | `IOCCE_DETECTOR_MODEL` | none | required when detection is enabled; non-empty |
 | `IOCCE_DETECTOR_THRESHOLD` | 0.5 | 0 to 1 |
 | `IOCCE_DETECTOR_DECISION_SCORE` | `posterior` | `posterior` \| `margin` |

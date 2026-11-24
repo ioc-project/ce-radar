@@ -36,6 +36,7 @@ class FakeOxp:
         self.stored: list[dict] = []  # the store's items: one per (namespace, key)
         self.writes: list[dict] = []  # every accepted write, in order
         self.store_reads = 0
+        self.store_read_namespaces: list[str] = []
         self.store_response: httpx.Response | Exception | None = None
 
     def stored_by_kind(self, kind: str) -> list[dict]:
@@ -65,6 +66,10 @@ class FakeOxp:
             make_event(session_id, n) for n in range(first, last + 1)
         )
 
+    def reads_of(self, kind: str) -> int:
+        """How many store reads asked for the namespace of ``kind``."""
+        return self.store_read_namespaces.count(item_namespace(kind))
+
     def queries(self) -> list[dict[str, str]]:
         return [dict(r.url.params) for r in self.requests]
 
@@ -72,6 +77,7 @@ class FakeOxp:
         if request.method == "GET" and request.url.path == "/api/v1/cognition-store/store":
             self.store_reads += 1
             wanted = dict(request.url.params)
+            self.store_read_namespaces.append(wanted.get("namespace", ""))
             # Exact-match filters, ANDed; an absent filter does not restrict.
             found = [
                 item

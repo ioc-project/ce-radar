@@ -25,6 +25,8 @@ def test_stages_are_the_documented_ones():
         "store_input",
         "store_state",
         "store_output",
+        "history_read",
+        "store_history",
     )
 
 
@@ -82,3 +84,14 @@ def test_verdicts_and_discards_are_counted_and_unknown_labels_are_ignored():
     assert 'detector_verdicts_total{verdict="malicious"} 1.0' in text
     assert 'detector_state_discards_total{reason="protocol"} 1.0' in text
     assert "session-123" not in text and "anything else" not in text
+
+
+def test_history_stages_and_kind_are_counted():
+    metrics = Metrics()
+    metrics.record_detection_failure("history_read")
+    metrics.record_detection_failure("store_history")
+    metrics.record_store(False, key="history")
+    text = body(metrics)
+    assert 'detection_failures_total{stage="history_read"} 1.0' in text
+    assert 'detection_failures_total{stage="store_history"} 1.0' in text
+    assert 'key="history",outcome="failure"' in text or 'outcome="failure",key="history"' in text

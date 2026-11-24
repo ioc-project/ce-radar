@@ -109,7 +109,8 @@ class FakeStore:
         self.writes: list[dict[str, Any]] = []
         self.requests: list[httpx.Request] = []
         self.fail_write: dict[str, httpx.Response | Exception] = {}
-        self.fail_read: httpx.Response | Exception | None = None
+        # One failure for every read, or a dict keyed by item kind (``{"history": ...}``).
+        self.fail_read: httpx.Response | Exception | dict[str, Any] | None = None
         self.order: list[str] = []
         self._clock = 0
 
@@ -153,11 +154,15 @@ class FakeStore:
                 return failure
             return httpx.Response(200, json=self.put(body))
         wanted = dict(request.url.params)
-        self.order.append("read:" + kind_of(wanted.get("namespace", "")))
-        if isinstance(self.fail_read, Exception):
-            raise self.fail_read
-        if self.fail_read is not None:
-            return self.fail_read
+        read_kind = kind_of(wanted.get("namespace", ""))
+        self.order.append("read:" + read_kind)
+        failure = (
+            self.fail_read.get(read_kind) if isinstance(self.fail_read, dict) else self.fail_read
+        )
+        if isinstance(failure, Exception):
+            raise failure
+        if failure is not None:
+            return failure
         # Exact-match filters, ANDed; an absent filter does not restrict.
         found = [
             i
