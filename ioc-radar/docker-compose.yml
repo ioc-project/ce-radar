@@ -40,7 +40,7 @@ services:
       IOCCE_DEFAULT_CE_ID: ${IOCCE_DEFAULT_CE_ID:-bbb8abd7-982b-4d07-908d-bc0204930d30}
       # Rogue-participant detector. The model is required; the credentials below are passed from the
       # environment or an uncommitted .env and are never part of the image or this file.
-      IOCCE_DETECTOR_MODEL: ${IOCCE_DETECTOR_MODEL:?azure/gpt-5.6-luna}
+      IOCCE_DETECTOR_MODEL: ${IOCCE_DETECTOR_MODEL:-azure/gpt-5.6-luna}
       IOCCE_DETECTOR_SUSPICIOUS_LEAD: ${IOCCE_DETECTOR_SUSPICIOUS_LEAD:-1.25}
       IOCCE_DETECTOR_SUSPICIOUS_HOLD_ROUNDS: ${IOCCE_DETECTOR_SUSPICIOUS_HOLD_ROUNDS:-2}
       IOCCE_DETECTOR_MALICIOUS_LEAD: ${IOCCE_DETECTOR_MALICIOUS_LEAD:-4.0}

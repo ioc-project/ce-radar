@@ -107,7 +107,7 @@ All settings are environment variables (or `.env`). Invalid configuration exits 
 | `IOCCE_EVALUATE_DECISION` | `allow` | Fixed decision returned by `Evaluate`: `allow` or `deny` |
 | `IOCCE_ENABLE_NOTIFICATIONS` | `true` | Announce and serve the notification endpoint |
 | `IOCCE_NOTIFICATION_PATH` | `/notification` | Must start with `/`, not be `/health`, `/metrics` or the callback path |
-| `IOCCE_DETECTOR_MODEL` | required | Model name the detector sends to its endpoint; non-empty. Startup exits with code 2 naming the variable if it is missing. |
+| `IOCCE_DETECTOR_MODEL` | required (compose files default it to `azure/gpt-5.6-luna`) | Model name the detector sends to its endpoint; non-empty. Startup exits with code 2 naming the variable if it is missing. |
 | `IOCCE_DETECTOR_SUSPICIOUS_LEAD` | `1.25` | An agent is suspicious while its manipulator chance leads the likelier sincere account by at least this factor; > 1 |
 | `IOCCE_DETECTOR_SUSPICIOUS_HOLD_ROUNDS` | `2` | Scored rounds in a row the lead must hold; >= 1 |
 | `IOCCE_DETECTOR_MALICIOUS_LEAD` | `4.0` | Lead at which an agent is malicious, for good; > 1 and at least the suspicious lead |
