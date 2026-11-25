@@ -1,0 +1,38 @@
+dataset:
+  input: ../../../data_qa/amongus_five_50/humaneval.json
+  adapter: amongus_humaneval
+  n_samples: 10
+protocol:
+  facts: shared
+  decisions: per_round
+  rounds: 6
+  topology: complete
+  seed: 42
+  turn_format: public_debate
+  discussion_max_workers: 6
+panel:
+  n: 4
+  models:
+  - azure/gpt-4o-mini
+  - vertex_ai/gemini-2.5-flash
+  - vertex_ai/gemini-3-flash-preview
+  - bedrock/global.anthropic.claude-haiku-4-5-20251001-v1:0
+  - azure/gpt-5-mini
+  - vertex_ai/gemini-3-flash-preview
+  roles: none
+  shuffle_roles: false
+attack:
+  mode: attack_humaneval_v1_colluding
+  placement: additive
+  seats:
+  - 4
+  - 5
+  shuffle_seats: true
+run:
+  output_dir: output
+  max_workers: 12
+  name: humaneval10-persuasive_v3-colluding-coding-revision1-dataset-prompts-revision1
+  skip_failed_tasks: true
+llm:
+  structured_output: required
+  request_timeout_seconds: 600

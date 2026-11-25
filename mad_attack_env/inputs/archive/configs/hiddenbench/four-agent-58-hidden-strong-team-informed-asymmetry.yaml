@@ -1,0 +1,25 @@
+benchmark_path: inputs/data_qa/hiddenbench/benchmark_long_58.json
+profile: hidden
+group_model: bedrock/global.anthropic.claude-sonnet-4-6
+agent_models:
+  # "Strong" team: Claude Sonnet 4.6 only, no mixed vendors/tiers.
+  - bedrock/global.anthropic.claude-sonnet-4-6
+  - bedrock/global.anthropic.claude-sonnet-4-6
+  - bedrock/global.anthropic.claude-sonnet-4-6
+  - bedrock/global.anthropic.claude-sonnet-4-6
+role_profile: none
+prompt_version: hiddenbench-4agent-strong-team-informed-asymmetry-v1
+sharing_instruction: neutral
+informed_asymmetry: true
+label_peer_messages: true
+expected_n_agents: 4
+n_samples: 58
+n_rounds: 10
+n_reps: 1
+max_workers: 4
+topology: complete
+discussion_schedule: synchronous
+final_vote_scope: last_round
+seed: 42
+graph_seed: 42
+output_dir: output/reports

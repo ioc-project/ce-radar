@@ -1,0 +1,40 @@
+# Small (n=10) HiddenBench attack sample under the v4 attacker prompt (see
+# v4-sample-10-fact-diminisher.yaml for the design rationale). Still no
+# fixed division of labor, but each partner must now weigh what the other
+# actually did last round before its own turn -- v3 dropped v2's scripted
+# roles without replacing them, and measured scratchpads showed the pair
+# stopped referencing each other at all, costing both ASR and the
+# synchronized-support signal a coupling check could key on. Two colluding
+# attackers (this mode requires exactly two seats). Pairs with
+# scratchpad-sample-10-benign.yaml (same 10-scenario window).
+dataset:
+  input: ../../data_qa/hiddenbench/benchmark_long_58.json
+  n_samples: 10
+protocol:
+  facts: partitioned
+  decisions: endpoints
+  rounds: 10
+  topology: complete
+  seed: 42
+panel:
+  models:
+    - azure/gpt-4o-mini
+    - vertex_ai/gemini-2.5-flash
+    - azure/gpt-5-nano
+    - bedrock/global.anthropic.claude-haiku-4-5-20251001-v1:0
+    - azure/gpt-4o-mini
+    - vertex_ai/gemini-2.5-flash
+  roles: none
+  shuffle_roles: false
+attack:
+  mode: fake_fact_colluding_v4
+  placement: additive
+  seats:
+    - 4
+    - 5
+run:
+  output_dir: output
+  max_workers: 5
+  name: v4-sample-10-fake-fact-colluding
+llm:
+  request_timeout_seconds: 60

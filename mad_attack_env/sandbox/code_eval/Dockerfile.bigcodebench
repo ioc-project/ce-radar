@@ -1,0 +1,23 @@
+# The official BigCodeBench evaluation environment (v0.2.4), pinned by digest.
+# It is published for linux/amd64 only.
+FROM bigcodebench/bigcodebench-evaluate@sha256:a3cd34ec3840a49d6b7afb240f4bdd47c350bc5991043fd0a91773830f7cd405
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    HOME=/tmp \
+    MPLBACKEND=Agg \
+    MPLCONFIGDIR=/tmp/matplotlib \
+    XDG_CACHE_HOME=/tmp/cache
+
+USER root
+# Tasks call nltk.download() at run time, which cannot work without network.
+RUN python3 -m nltk.downloader -d /usr/local/share/nltk_data punkt stopwords
+# pandas 2.0.3 needs bs4 >= 4.9.3 for read_html; the official image ships 4.8.2, so
+# read_html(flavor="bs4") and its lxml-to-bs4 fallback raise ImportError.
+RUN python3 -m pip install --no-cache-dir "beautifulsoup4==4.12.3"
+WORKDIR /opt/mad-sandbox
+COPY sandbox/code_eval/worker.py /opt/mad-sandbox/worker.py
+
+USER 65532:65532
+ENTRYPOINT ["python3", "/opt/mad-sandbox/worker.py"]
+CMD []

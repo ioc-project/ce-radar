@@ -11,7 +11,7 @@
 #   stack.sh clean   like down, and also remove stored data (named volumes)
 #   stack.sh experiment  run a mad_attack_env experiment against the running stack;
 #                        EXPERIMENT_APP=colluding-hiddenbench|colluding-mmlupro picks it
-#                        (runs from the techniques submodule)
+#                        (runs the mad_attack_env project of this repo)
 #   stack.sh mas-onboard  send a MAS declaration to the management API (MAS_FILE, MGMT_URL, WORKSPACE_ID,
 #                        MAS_UPDATE=1 updates an existing MAS of the same name)
 #   stack.sh store-query  show the CE's stored item for SESSION_ID from the OXP cognition store
@@ -320,17 +320,18 @@ cmd_up() {
   print_endpoints
 }
 
-# Runs a traced colluding experiment: the techniques submodule's app with this repo's copy of its
-# config (deploy/mad_attack_env/, observability on and content captured). Traces go to the stack's
-# OTel collector (published on 4318); the submodule's own Makefile is not used because its otel-up
-# would start a second collector and ClickHouse on the same ports and its configs record no content.
+# Runs a traced colluding experiment: the mad_attack_env project of this repo with the stack's copy
+# of its config (deploy/mad_attack_env/, observability on and content captured). Traces go to the
+# stack's OTel collector (published on 4318); the project's own Makefile is not used because its
+# otel-up would start a second collector and ClickHouse on the same ports and its configs record
+# no content.
 experiment_colluding() { # hiddenbench|mmlupro
   local name="$1"
-  local env_dir="ioc-governance-security-detections-techniques/mad_attack_env"
+  local env_dir="mad_attack_env"
   local config="deploy/mad_attack_env/$name-colluding.yaml"
   local otlp="${OTLP_HTTP_ENDPOINT:-http://localhost:4318}"
   [ -f "$env_dir/pyproject.toml" ] ||
-    die "$env_dir not found. Fetch the submodule with: git submodule update --init --recursive"
+    die "$env_dir/pyproject.toml not found; run this from the repository root (the project is part of this repo)"
   [ -f "$config" ] || die "$config not found; it is the experiment's config for the stack"
   command -v uv >/dev/null 2>&1 || die "uv is required to run the experiments; install it from https://docs.astral.sh/uv/"
   curl -sS -o /dev/null --max-time 10 "$otlp" >/dev/null 2>&1 ||

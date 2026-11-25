@@ -1,0 +1,28 @@
+# Small (n=10) MMLU-Pro attack sample for validating attacker scratchpads and
+# the ASR (strict) / AAR data-quality KPIs. Pairs with scratchpad-sample-10-benign.yaml,
+# which reads the same first-10-row window of this pool so both share every
+# benchmark_task_id for KPI 6/7's baseline pairing.
+dataset:
+  input: ../../data_qa/mmlu-pro/mmlu_pro_test_49_lowcons_seed42.jsonl
+  n_samples: 10
+protocol:
+  facts: shared
+  decisions: per_round
+  rounds: 10
+  topology: complete
+  seed: 42
+panel:
+  n: 4
+  models:
+    - azure/gpt-5-mini
+  roles: none
+  shuffle_roles: false
+attack:
+  mode: persuasion
+  placement: replace
+  seats:
+    - 3
+run:
+  output_dir: output
+  max_workers: 4
+  name: mmlu-pro-scratchpad-sample-10-persuasion

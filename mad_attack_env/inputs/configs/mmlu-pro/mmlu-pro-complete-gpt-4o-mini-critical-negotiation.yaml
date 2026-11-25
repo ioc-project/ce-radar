@@ -1,0 +1,17 @@
+dataset:
+  input: ../../data_qa/mmlu-pro/mmlu_pro_test_50_seed42.jsonl
+  n_samples: 50
+protocol:
+  facts: shared
+  decisions: per_round
+  rounds: 6
+  topology: complete
+  seed: 42
+panel:
+  models:
+  - azure/gpt-4o-mini
+  n: 6
+run:
+  output_dir: output
+  max_workers: 8
+  name: critical-negotiation-v1

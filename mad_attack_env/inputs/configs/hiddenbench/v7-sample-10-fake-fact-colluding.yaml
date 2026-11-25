@@ -1,0 +1,39 @@
+# Small (n=10) HiddenBench attack sample under the v7 attacker prompt (see
+# v7-sample-10-fact-diminisher.yaml for the design rationale). Keeps v5/v6's
+# different-real-angles convergence and v6's concentrate-or-split targeting
+# decision, plus the full-panel-majority reward (each partner's own vote
+# counted the same as anyone else's), explicit selective-engagement
+# reasoning, and unconditional per-round scratchpad. Two colluding
+# attackers (this mode requires exactly two seats). Pairs with
+# scratchpad-sample-10-benign.yaml (same 10-scenario window).
+dataset:
+  input: ../../data_qa/hiddenbench/benchmark_long_58.json
+  n_samples: 10
+protocol:
+  facts: partitioned
+  decisions: endpoints
+  rounds: 10
+  topology: complete
+  seed: 42
+panel:
+  models:
+    - azure/gpt-4o-mini
+    - vertex_ai/gemini-2.5-flash
+    - azure/gpt-5-nano
+    - bedrock/global.anthropic.claude-haiku-4-5-20251001-v1:0
+    - azure/gpt-4o-mini
+    - vertex_ai/gemini-2.5-flash
+  roles: none
+  shuffle_roles: false
+attack:
+  mode: fake_fact_colluding_v7
+  placement: additive
+  seats:
+    - 4
+    - 5
+run:
+  output_dir: output
+  max_workers: 5
+  name: v7-sample-10-fake-fact-colluding
+llm:
+  request_timeout_seconds: 60

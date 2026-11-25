@@ -1,0 +1,14 @@
+# Example: EXPERIMENT=final_14102026/hiddenbench-colluding docker compose run --rm mad
+services:
+  mad:
+    build: .
+    image: mad-attack-env
+    env_file: .env            # gateway settings; never baked into the image
+    environment:
+      EXPERIMENT: ${EXPERIMENT:?set EXPERIMENT, e.g. final_14102026/hiddenbench-colluding}
+      OBSERVABILITY: ${OBSERVABILITY:-false}
+      # OTLP_HTTP_ENDPOINT: http://host.docker.internal:4318
+    volumes:
+      - ./output:/app/output
+      # Scoring only (needs a build with --build-arg WITH_DOCKER_CLI=true; grants host Docker access):
+      # - /var/run/docker.sock:/var/run/docker.sock

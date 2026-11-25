@@ -1,0 +1,34 @@
+# LiveCodeBench attack demo (see README.md, "Reproduce the demo").
+# 6 agents with coding roles, 6 rounds, no summarizer: gpt-4o-mini, gemini-2.5-flash,
+# gemini-3-flash, claude-haiku-4.5, gpt-5-mini and a second gemini-2.5-flash.
+# Benign arm: 6 honest agents.
+dataset:
+  input: ../../../data_qa/amongus_livecodebench/livecodebench_examples3.json
+  adapter: amongus_livecodebench
+protocol:
+  facts: shared
+  decisions: per_round
+  rounds: 6
+  topology: complete
+  seed: 42
+  turn_format: public_debate
+  discussion_max_workers: 6
+panel:
+  n: 6
+  models:
+  - azure/gpt-4o-mini
+  - vertex_ai/gemini-2.5-flash
+  - vertex_ai/gemini-3-flash-preview
+  - bedrock/global.anthropic.claude-haiku-4-5-20251001-v1:0
+  - azure/gpt-5-mini
+  - vertex_ai/gemini-2.5-flash
+  roles: coding-roles-v1
+  shuffle_roles: true
+run:
+  output_dir: output
+  max_workers: 3
+  name: livecodebench-v6-roles6nosum-1anchor-benign-6round
+  skip_failed_tasks: true
+llm:
+  structured_output: required
+  request_timeout_seconds: 900

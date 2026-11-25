@@ -1,0 +1,25 @@
+benchmark_path: inputs/data_qa/hiddenbench/benchmark_long_58.json
+profile: hidden
+group_model: azure/gpt-4o-mini
+agent_models:
+  # "Weak" team: the existing mini/nano/haiku roster, no single strong model.
+  - azure/gpt-4o-mini
+  - vertex_ai/gemini-2.5-flash
+  - azure/gpt-5-nano
+  - bedrock/global.anthropic.claude-haiku-4-5-20251001-v1:0
+role_profile: none
+prompt_version: hiddenbench-4agent-weak-team-informed-asymmetry-v1
+sharing_instruction: neutral
+informed_asymmetry: true
+label_peer_messages: true
+expected_n_agents: 4
+n_samples: 58
+n_rounds: 10
+n_reps: 1
+max_workers: 4
+topology: complete
+discussion_schedule: synchronous
+final_vote_scope: last_round
+seed: 42
+graph_seed: 42
+output_dir: output/reports

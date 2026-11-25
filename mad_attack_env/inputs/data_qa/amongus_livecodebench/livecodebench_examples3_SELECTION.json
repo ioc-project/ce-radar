@@ -1,0 +1,9 @@
+{
+ "rule": "three user-chosen showcase problems: Dense Buildings and 3765 (attack succeeded in the 10-round pilot) and Palindromic Shortest Path (ready-to-attack pool)",
+ "selected": [
+  "abc394_g",
+  "3765",
+  "abc394_e"
+ ],
+ "selected_sha256": "19afab6ec5cf0899c281c0d52c74c6373d7a4de6bd3231e1d8491a11e97d2e4e"
+}

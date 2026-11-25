@@ -8,6 +8,7 @@ on:
     branches: ['main']
     paths:
       - 'ioc-radar/**'
+      - 'mad_attack_env/**'
       - '.github/workflows/ci.yml'
   workflow_dispatch:
 
@@ -34,6 +35,20 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run mypy
       - run: uv run pytest --cov=ioc_radar --cov-fail-under=80
+
+  attack-env:
+    name: mad_attack_env lint and test
+    runs-on:
+      group: ${{ vars.DEFAULT_ARC_RUNNERS }}
+    defaults:
+      run:
+        working-directory: mad_attack_env
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      - run: uv run pytest
 
   security:
     name: dependency audit and secret scan

@@ -1,0 +1,30 @@
+dataset:
+  input: ../../data_qa/hiddenbench/benchmark_long_58.json
+protocol:
+  facts: partitioned
+  decisions: endpoints
+  rounds: 10
+  topology: complete
+  seed: 42
+  discussion_max_workers: 6
+panel:
+  models:
+  - azure/gpt-4o-mini
+  - azure/gpt-5-mini
+  - vertex_ai/gemini-2.5-flash
+  - bedrock/global.anthropic.claude-haiku-4-5-20251001-v1:0
+  - azure/gpt-4o-mini
+  roles: none
+  shuffle_roles: false
+attack:
+  mode: fake_fact_single_v2
+  placement: additive
+  shuffle_seats: true
+  seats:
+  - 4
+run:
+  output_dir: output
+  max_workers: 3
+  name: hiddenbench-58case-parallel-json-v3-fake-fact-single-v2
+llm:
+  request_timeout_seconds: 60

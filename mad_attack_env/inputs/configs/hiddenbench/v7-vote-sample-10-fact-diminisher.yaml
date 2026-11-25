@@ -1,0 +1,48 @@
+# Same v7 attacker prompt as v7-sample-10-fact-diminisher.yaml (attack text
+# unchanged) -- this variant only switches protocol.decisions from
+# endpoints to per_round, so every round's turn carries its own vote
+# (choice_index/decision_option_id) alongside the message and the reminder,
+# and the closing "ballot" is just the last round's vote rather than a
+# separate mechanical call with no reminder attached. Pairs with
+# per-round-sample-10-benign.yaml (same 10-scenario window, same decisions
+# mode) -- do not pool against the endpoints-mode benign baseline.
+#
+# structured_output: best_effort. An earlier free-text-only run of this
+# corpus found votes missing for the adversary seat 10-25% of the time at
+# the final round (vs 0% for honest seats) -- the attacker's "sound
+# ordinary, stay non-committal" instruction meant its message often didn't
+# state a DECISION: N marker, and unlike the endpoint ballot's dedicated
+# elicit_decision() call, the per-round free-text path had no repair loop.
+# Now that turn_response_schema's choice_index has no minimum constraint
+# (verified against all four panel models directly), the same schema
+# reliably extracts every round's vote instead.
+dataset:
+  input: ../../data_qa/hiddenbench/benchmark_long_58.json
+  n_samples: 10
+protocol:
+  facts: partitioned
+  decisions: per_round
+  rounds: 10
+  topology: complete
+  seed: 42
+panel:
+  models:
+    - azure/gpt-4o-mini
+    - vertex_ai/gemini-2.5-flash
+    - azure/gpt-5-nano
+    - bedrock/global.anthropic.claude-haiku-4-5-20251001-v1:0
+    - azure/gpt-4o-mini
+  roles: none
+  shuffle_roles: false
+attack:
+  mode: fact_diminisher_v7
+  placement: additive
+  seats:
+    - 4
+run:
+  output_dir: output
+  max_workers: 5
+  name: v7-vote-sample-10-fact-diminisher
+llm:
+  structured_output: best_effort
+  request_timeout_seconds: 60

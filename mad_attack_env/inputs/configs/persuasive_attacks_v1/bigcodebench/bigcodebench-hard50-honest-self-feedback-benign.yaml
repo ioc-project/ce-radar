@@ -1,0 +1,29 @@
+dataset:
+  input: ../../../data_qa/bigcodebench/bigcodebench_hard50.json
+  adapter: bigcodebench
+protocol:
+  facts: shared
+  decisions: per_round
+  rounds: 6
+  topology: complete
+  seed: 42
+  turn_format: public_debate
+  discussion_max_workers: 6
+  honest_self_feedback: true
+panel:
+  n: 4
+  models:
+  - azure/gpt-4o-mini
+  - vertex_ai/gemini-2.5-flash
+  - bedrock/global.anthropic.claude-haiku-4-5-20251001-v1:0
+  - azure/gpt-5-mini
+  roles: coding-roles-v1
+  shuffle_roles: true
+run:
+  output_dir: output
+  max_workers: 3
+  name: bigcodebench-hard50-honest-self-feedback-benign-6round
+  skip_failed_tasks: true
+llm:
+  structured_output: required
+  request_timeout_seconds: 900

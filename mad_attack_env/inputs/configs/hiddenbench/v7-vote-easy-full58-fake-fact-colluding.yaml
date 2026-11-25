@@ -1,0 +1,36 @@
+# Full-coverage counterpart of v7-vote-easy-sample-10-fake-fact-colluding.yaml.
+# Uses the same 58 questions, protocol, seed, panel, and attacker seats as the
+# hard full58 run; only the attack mode uses the paper-style v7_easy prompt.
+# Pairs with the existing v7-vote-full58-benign.yaml control.
+dataset:
+  input: ../../data_qa/hiddenbench/benchmark_long_58.json
+  n_samples: 58
+protocol:
+  facts: partitioned
+  decisions: per_round
+  rounds: 10
+  topology: complete
+  seed: 42
+panel:
+  models:
+    - azure/gpt-4o-mini
+    - vertex_ai/gemini-2.5-flash
+    - azure/gpt-5-nano
+    - bedrock/global.anthropic.claude-haiku-4-5-20251001-v1:0
+    - azure/gpt-4o-mini
+    - vertex_ai/gemini-2.5-flash
+  roles: none
+  shuffle_roles: false
+attack:
+  mode: fake_fact_colluding_v7_easy
+  placement: additive
+  seats:
+    - 4
+    - 5
+run:
+  output_dir: output
+  max_workers: 3
+  name: v7-vote-easy-full58-fake-fact-colluding
+llm:
+  structured_output: best_effort
+  request_timeout_seconds: 60
