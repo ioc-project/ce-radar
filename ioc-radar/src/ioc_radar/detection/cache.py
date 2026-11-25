@@ -13,7 +13,7 @@ import logging
 from collections import OrderedDict
 from typing import Any
 
-from belief_rogue_detector.contracts.state import SessionState
+from ioc_radar.belief_rogue_detector.contracts.state import SessionState
 
 logger = logging.getLogger(__name__)
 

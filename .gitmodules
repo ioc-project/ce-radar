@@ -1,9 +1,6 @@
 [submodule "ioc-scaling-oxp"]
 	path = ioc-scaling-oxp
 	url = https://github.com/cisco-eti/ioc-scaling-oxp
-[submodule "ioc-governance-security-detections-techniques"]
-	path = ioc-governance-security-detections-techniques
-	url = https://github.com/cisco-eti/ioc-governance-security-detections-techniques
 [submodule "cognition-fabric"]
 	path = cognition-fabric
 	url = https://github.com/ioc-project/cognition-fabric.git

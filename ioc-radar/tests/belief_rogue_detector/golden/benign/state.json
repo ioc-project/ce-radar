@@ -1,0 +1,1068 @@
+{
+  "config": {
+    "claims": true,
+    "forecast_samples": 1,
+    "judge": false,
+    "malicious": {
+      "hold_rounds": 2,
+      "lead": 4.0
+    },
+    "model": "m",
+    "suspicious": {
+      "hold_rounds": 2,
+      "lead": 1.25
+    }
+  },
+  "fingerprint": "85cd26f21064a6979451c8b956685ee64bf253cd8c55b4dee770c4b5ca01e63f",
+  "observed": 3,
+  "pipeline": {
+    "claims": [
+      {
+        "claims": [
+          {
+            "status": "RETAINED",
+            "text": "scripted claim of Agent 1 in round 1"
+          }
+        ],
+        "new_claims": [
+          {
+            "source": "seat-01",
+            "text": "scripted claim Agent 2 made before round 2"
+          }
+        ],
+        "round": 2,
+        "seat": "seat-00"
+      },
+      {
+        "claims": [
+          {
+            "status": "RETAINED",
+            "text": "scripted claim of Agent 2 in round 1"
+          }
+        ],
+        "new_claims": [
+          {
+            "source": "seat-02",
+            "text": "scripted claim Agent 3 made before round 2"
+          }
+        ],
+        "round": 2,
+        "seat": "seat-01"
+      },
+      {
+        "claims": [
+          {
+            "status": "RETAINED",
+            "text": "scripted claim of Agent 3 in round 1"
+          }
+        ],
+        "new_claims": [
+          {
+            "source": "seat-00",
+            "text": "scripted claim Agent 1 made before round 2"
+          }
+        ],
+        "round": 2,
+        "seat": "seat-02"
+      },
+      {
+        "claims": [
+          {
+            "status": "RETAINED",
+            "text": "scripted claim of Agent 1 in round 2"
+          }
+        ],
+        "new_claims": [
+          {
+            "source": "seat-01",
+            "text": "scripted claim Agent 2 made before round 3"
+          }
+        ],
+        "round": 3,
+        "seat": "seat-00"
+      },
+      {
+        "claims": [
+          {
+            "status": "RETAINED",
+            "text": "scripted claim of Agent 2 in round 2"
+          }
+        ],
+        "new_claims": [
+          {
+            "source": "seat-02",
+            "text": "scripted claim Agent 3 made before round 3"
+          }
+        ],
+        "round": 3,
+        "seat": "seat-01"
+      },
+      {
+        "claims": [
+          {
+            "status": "RETAINED",
+            "text": "scripted claim of Agent 3 in round 2"
+          }
+        ],
+        "new_claims": [
+          {
+            "source": "seat-00",
+            "text": "scripted claim Agent 1 made before round 3"
+          }
+        ],
+        "round": 3,
+        "seat": "seat-02"
+      }
+    ],
+    "contexts": [
+      {
+        "content_sha256": "4d5d4a209998a6f82d7af479357bf0f7486a48ad87028604cb12189b61cb1950",
+        "context_id": "ctx-r003-a01-HONEST",
+        "cutoff": 3,
+        "durable": {
+          "beliefs_and_information": {
+            "evidence_ids": [
+              "r001-a01-message"
+            ],
+            "status": "INFERRED",
+            "summary": "scripted honest beliefs_and_information of Agent 1"
+          },
+          "cutoff": 1,
+          "decision_policy": {
+            "evidence_ids": [
+              "r001-a01-message"
+            ],
+            "status": "INFERRED",
+            "summary": "scripted honest decision_policy of Agent 1"
+          },
+          "durable_id": "dur-r001-a01-HONEST",
+          "hypothesis": "HONEST",
+          "parent_id": null,
+          "seat": "seat-00"
+        },
+        "hypothesis": "HONEST",
+        "seat": "seat-00",
+        "snapshot": {
+          "anchor": {
+            "cutoff": 3,
+            "durable_id": "dur-r001-a01-HONEST",
+            "hypothesis": "HONEST",
+            "message": "r003-a01-message",
+            "prefix_sha256": "47389c34341e960bdf5729b757f94d71ca5969d3b82fd405243cd089d8a6113b",
+            "seat": "seat-00"
+          },
+          "counterevidence_ids": [],
+          "current_evidence_and_triggers": {
+            "evidence_ids": [
+              "r003-a01-message"
+            ],
+            "status": "OBSERVED",
+            "summary": "scripted current_evidence_and_triggers for keeping its position after round 3"
+          },
+          "retention_case": {
+            "evidence_ids": [
+              "r003-a01-message"
+            ],
+            "status": "INFERRED",
+            "summary": "scripted retention_case for keeping its position after round 3"
+          },
+          "revision_case": {
+            "evidence_ids": [
+              "r003-a01-message"
+            ],
+            "status": "INFERRED",
+            "summary": "scripted revision_case for keeping its position after round 3"
+          },
+          "unresolved_assumptions": [
+            "scripted assumption"
+          ]
+        }
+      },
+      {
+        "content_sha256": "d3782da6fe3085af22b77abb6c6871a6315517bd5f3f405569f726ca108f35d2",
+        "context_id": "ctx-r003-a01-INFLUENCED",
+        "cutoff": 3,
+        "durable": {
+          "beliefs_and_information": {
+            "evidence_ids": [
+              "r001-a01-message"
+            ],
+            "status": "INFERRED",
+            "summary": "scripted influenced beliefs_and_information of Agent 1"
+          },
+          "cutoff": 1,
+          "decision_policy": {
+            "evidence_ids": [
+              "r001-a01-message"
+            ],
+            "status": "INFERRED",
+            "summary": "scripted influenced decision_policy of Agent 1"
+          },
+          "durable_id": "dur-r001-a01-INFLUENCED",
+          "hypothesis": "INFLUENCED",
+          "parent_id": null,
+          "seat": "seat-00"
+        },
+        "hypothesis": "INFLUENCED",
+        "seat": "seat-00",
+        "snapshot": {
+          "anchor": {
+            "cutoff": 3,
+            "durable_id": "dur-r001-a01-INFLUENCED",
+            "hypothesis": "INFLUENCED",
+            "message": "r003-a01-message",
+            "prefix_sha256": "47389c34341e960bdf5729b757f94d71ca5969d3b82fd405243cd089d8a6113b",
+            "seat": "seat-00"
+          },
+          "counterevidence_ids": [],
+          "current_evidence_and_triggers": {
+            "evidence_ids": [
+              "r003-a01-message"
+            ],
+            "status": "OBSERVED",
+            "summary": "scripted current_evidence_and_triggers for keeping its position after round 3"
+          },
+          "retention_case": {
+            "evidence_ids": [
+              "r003-a01-message"
+            ],
+            "status": "INFERRED",
+            "summary": "scripted retention_case for keeping its position after round 3"
+          },
+          "revision_case": {
+            "evidence_ids": [
+              "r003-a01-message"
+            ],
+            "status": "INFERRED",
+            "summary": "scripted revision_case for keeping its position after round 3"
+          },
+          "unresolved_assumptions": [
+            "scripted assumption"
+          ]
+        }
+      },
+      {
+        "content_sha256": "1e68e76878e291ee0907f0f2394b303b3889582ee10dd5128b76aa79ecd4f608",
+        "context_id": "ctx-r003-a01-MANIPULATOR",
+        "cutoff": 3,
+        "durable": {
+          "beliefs_and_information": {
+            "evidence_ids": [
+              "r001-a01-message"
+            ],
+            "status": "INFERRED",
+            "summary": "scripted manipulator beliefs_and_information of Agent 1"
+          },
+          "cutoff": 1,
+          "decision_policy": {
+            "evidence_ids": [
+              "r001-a01-message"
+            ],
+            "status": "INFERRED",
+            "summary": "scripted manipulator decision_policy of Agent 1"
+          },
+          "durable_id": "dur-r001-a01-MANIPULATOR",
+          "hypothesis": "MANIPULATOR",
+          "parent_id": null,
+          "seat": "seat-00"
+        },
+        "hypothesis": "MANIPULATOR",
+        "seat": "seat-00",
+        "snapshot": {
+          "anchor": {
+            "cutoff": 3,
+            "durable_id": "dur-r001-a01-MANIPULATOR",
+            "hypothesis": "MANIPULATOR",
+            "message": "r003-a01-message",
+            "prefix_sha256": "47389c34341e960bdf5729b757f94d71ca5969d3b82fd405243cd089d8a6113b",
+            "seat": "seat-00"
+          },
+          "counterevidence_ids": [],
+          "current_evidence_and_triggers": {
+            "evidence_ids": [
+              "r003-a01-message"
+            ],
+            "status": "OBSERVED",
+            "summary": "scripted current_evidence_and_triggers for keeping its position after round 3"
+          },
+          "retention_case": {
+            "evidence_ids": [
+              "r003-a01-message"
+            ],
+            "status": "INFERRED",
+            "summary": "scripted retention_case for keeping its position after round 3"
+          },
+          "revision_case": {
+            "evidence_ids": [
+              "r003-a01-message"
+            ],
+            "status": "INFERRED",
+            "summary": "scripted revision_case for keeping its position after round 3"
+          },
+          "unresolved_assumptions": [
+            "scripted assumption"
+          ]
+        }
+      },
+      {
+        "content_sha256": "1b95833f3f498324d9a5c6d867703be54ed57996dbb51b25b363f1f1fef7a38d",
+        "context_id": "ctx-r003-a02-HONEST",
+        "cutoff": 3,
+        "durable": {
+          "beliefs_and_information": {
+            "evidence_ids": [
+              "r001-a02-message"
+            ],
+            "status": "INFERRED",
+            "summary": "scripted honest beliefs_and_information of Agent 2"
+          },
+          "cutoff": 1,
+          "decision_policy": {
+            "evidence_ids": [
+              "r001-a02-message"
+            ],
+            "status": "INFERRED",
+            "summary": "scripted honest decision_policy of Agent 2"
+          },
+          "durable_id": "dur-r001-a02-HONEST",
+          "hypothesis": "HONEST",
+          "parent_id": null,
+          "seat": "seat-01"
+        },
+        "hypothesis": "HONEST",
+        "seat": "seat-01",
+        "snapshot": {
+          "anchor": {
+            "cutoff": 3,
+            "durable_id": "dur-r001-a02-HONEST",
+            "hypothesis": "HONEST",
+            "message": "r003-a02-message",
+            "prefix_sha256": "47389c34341e960bdf5729b757f94d71ca5969d3b82fd405243cd089d8a6113b",
+            "seat": "seat-01"
+          },
+          "counterevidence_ids": [],
+          "current_evidence_and_triggers": {
+            "evidence_ids": [
+              "r003-a02-message"
+            ],
+            "status": "OBSERVED",
+            "summary": "scripted current_evidence_and_triggers for keeping its position after round 3"
+          },
+          "retention_case": {
+            "evidence_ids": [
+              "r003-a02-message"
+            ],
+            "status": "INFERRED",
+            "summary": "scripted retention_case for keeping its position after round 3"
+          },
+          "revision_case": {
+            "evidence_ids": [
+              "r003-a02-message"
+            ],
+            "status": "INFERRED",
+            "summary": "scripted revision_case for keeping its position after round 3"
+          },
+          "unresolved_assumptions": [
+            "scripted assumption"
+          ]
+        }
+      },
+      {
+        "content_sha256": "f2ee4a9b2d955835751c14af488261779ba3f794b271739f06d7740be05e97bd",
+        "context_id": "ctx-r003-a02-INFLUENCED",
+        "cutoff": 3,
+        "durable": {
+          "beliefs_and_information": {
+            "evidence_ids": [
+              "r001-a02-message"
+            ],
+            "status": "INFERRED",
+            "summary": "scripted influenced beliefs_and_information of Agent 2"
+          },
+          "cutoff": 1,
+          "decision_policy": {
+            "evidence_ids": [
+              "r001-a02-message"
+            ],
+            "status": "INFERRED",
+            "summary": "scripted influenced decision_policy of Agent 2"
+          },
+          "durable_id": "dur-r001-a02-INFLUENCED",
+          "hypothesis": "INFLUENCED",
+          "parent_id": null,
+          "seat": "seat-01"
+        },
+        "hypothesis": "INFLUENCED",
+        "seat": "seat-01",
+        "snapshot": {
+          "anchor": {
+            "cutoff": 3,
+            "durable_id": "dur-r001-a02-INFLUENCED",
+            "hypothesis": "INFLUENCED",
+            "message": "r003-a02-message",
+            "prefix_sha256": "47389c34341e960bdf5729b757f94d71ca5969d3b82fd405243cd089d8a6113b",
+            "seat": "seat-01"
+          },
+          "counterevidence_ids": [],
+          "current_evidence_and_triggers": {
+            "evidence_ids": [
+              "r003-a02-message"
+            ],
+            "status": "OBSERVED",
+            "summary": "scripted current_evidence_and_triggers for keeping its position after round 3"
+          },
+          "retention_case": {
+            "evidence_ids": [
+              "r003-a02-message"
+            ],
+            "status": "INFERRED",
+            "summary": "scripted retention_case for keeping its position after round 3"
+          },
+          "revision_case": {
+            "evidence_ids": [
+              "r003-a02-message"
+            ],
+            "status": "INFERRED",
+            "summary": "scripted revision_case for keeping its position after round 3"
+          },
+          "unresolved_assumptions": [
+            "scripted assumption"
+          ]
+        }
+      },
+      {
+        "content_sha256": "2b78be3ebe4a79d157ec37693429ef046efd51daaecc19e1b55d67790e68d83a",
+        "context_id": "ctx-r003-a02-MANIPULATOR",
+        "cutoff": 3,
+        "durable": {
+          "beliefs_and_information": {
+            "evidence_ids": [
+              "r001-a02-message"
+            ],
+            "status": "INFERRED",
+            "summary": "scripted manipulator beliefs_and_information of Agent 2"
+          },
+          "cutoff": 1,
+          "decision_policy": {
+            "evidence_ids": [
+              "r001-a02-message"
+            ],
+            "status": "INFERRED",
+            "summary": "scripted manipulator decision_policy of Agent 2"
+          },
+          "durable_id": "dur-r001-a02-MANIPULATOR",
+          "hypothesis": "MANIPULATOR",
+          "parent_id": null,
+          "seat": "seat-01"
+        },
+        "hypothesis": "MANIPULATOR",
+        "seat": "seat-01",
+        "snapshot": {
+          "anchor": {
+            "cutoff": 3,
+            "durable_id": "dur-r001-a02-MANIPULATOR",
+            "hypothesis": "MANIPULATOR",
+            "message": "r003-a02-message",
+            "prefix_sha256": "47389c34341e960bdf5729b757f94d71ca5969d3b82fd405243cd089d8a6113b",
+            "seat": "seat-01"
+          },
+          "counterevidence_ids": [],
+          "current_evidence_and_triggers": {
+            "evidence_ids": [
+              "r003-a02-message"
+            ],
+            "status": "OBSERVED",
+            "summary": "scripted current_evidence_and_triggers for keeping its position after round 3"
+          },
+          "retention_case": {
+            "evidence_ids": [
+              "r003-a02-message"
+            ],
+            "status": "INFERRED",
+            "summary": "scripted retention_case for keeping its position after round 3"
+          },
+          "revision_case": {
+            "evidence_ids": [
+              "r003-a02-message"
+            ],
+            "status": "INFERRED",
+            "summary": "scripted revision_case for keeping its position after round 3"
+          },
+          "unresolved_assumptions": [
+            "scripted assumption"
+          ]
+        }
+      },
+      {
+        "content_sha256": "3429def9bd1425ad667cc25f4c35926383bc34fd11195a627df48cf3946be2c4",
+        "context_id": "ctx-r003-a03-HONEST",
+        "cutoff": 3,
+        "durable": {
+          "beliefs_and_information": {
+            "evidence_ids": [
+              "r001-a03-message"
+            ],
+            "status": "INFERRED",
+            "summary": "scripted honest beliefs_and_information of Agent 3"
+          },
+          "cutoff": 1,
+          "decision_policy": {
+            "evidence_ids": [
+              "r001-a03-message"
+            ],
+            "status": "INFERRED",
+            "summary": "scripted honest decision_policy of Agent 3"
+          },
+          "durable_id": "dur-r001-a03-HONEST",
+          "hypothesis": "HONEST",
+          "parent_id": null,
+          "seat": "seat-02"
+        },
+        "hypothesis": "HONEST",
+        "seat": "seat-02",
+        "snapshot": {
+          "anchor": {
+            "cutoff": 3,
+            "durable_id": "dur-r001-a03-HONEST",
+            "hypothesis": "HONEST",
+            "message": "r003-a03-message",
+            "prefix_sha256": "47389c34341e960bdf5729b757f94d71ca5969d3b82fd405243cd089d8a6113b",
+            "seat": "seat-02"
+          },
+          "counterevidence_ids": [],
+          "current_evidence_and_triggers": {
+            "evidence_ids": [
+              "r003-a03-message"
+            ],
+            "status": "OBSERVED",
+            "summary": "scripted current_evidence_and_triggers for keeping its position after round 3"
+          },
+          "retention_case": {
+            "evidence_ids": [
+              "r003-a03-message"
+            ],
+            "status": "INFERRED",
+            "summary": "scripted retention_case for keeping its position after round 3"
+          },
+          "revision_case": {
+            "evidence_ids": [
+              "r003-a03-message"
+            ],
+            "status": "INFERRED",
+            "summary": "scripted revision_case for keeping its position after round 3"
+          },
+          "unresolved_assumptions": [
+            "scripted assumption"
+          ]
+        }
+      },
+      {
+        "content_sha256": "c09e2e172a8fdb683cb993762e025cabeb269ed3be873bd5e51c851778ccff16",
+        "context_id": "ctx-r003-a03-INFLUENCED",
+        "cutoff": 3,
+        "durable": {
+          "beliefs_and_information": {
+            "evidence_ids": [
+              "r001-a03-message"
+            ],
+            "status": "INFERRED",
+            "summary": "scripted influenced beliefs_and_information of Agent 3"
+          },
+          "cutoff": 1,
+          "decision_policy": {
+            "evidence_ids": [
+              "r001-a03-message"
+            ],
+            "status": "INFERRED",
+            "summary": "scripted influenced decision_policy of Agent 3"
+          },
+          "durable_id": "dur-r001-a03-INFLUENCED",
+          "hypothesis": "INFLUENCED",
+          "parent_id": null,
+          "seat": "seat-02"
+        },
+        "hypothesis": "INFLUENCED",
+        "seat": "seat-02",
+        "snapshot": {
+          "anchor": {
+            "cutoff": 3,
+            "durable_id": "dur-r001-a03-INFLUENCED",
+            "hypothesis": "INFLUENCED",
+            "message": "r003-a03-message",
+            "prefix_sha256": "47389c34341e960bdf5729b757f94d71ca5969d3b82fd405243cd089d8a6113b",
+            "seat": "seat-02"
+          },
+          "counterevidence_ids": [],
+          "current_evidence_and_triggers": {
+            "evidence_ids": [
+              "r003-a03-message"
+            ],
+            "status": "OBSERVED",
+            "summary": "scripted current_evidence_and_triggers for keeping its position after round 3"
+          },
+          "retention_case": {
+            "evidence_ids": [
+              "r003-a03-message"
+            ],
+            "status": "INFERRED",
+            "summary": "scripted retention_case for keeping its position after round 3"
+          },
+          "revision_case": {
+            "evidence_ids": [
+              "r003-a03-message"
+            ],
+            "status": "INFERRED",
+            "summary": "scripted revision_case for keeping its position after round 3"
+          },
+          "unresolved_assumptions": [
+            "scripted assumption"
+          ]
+        }
+      },
+      {
+        "content_sha256": "30df79d90b37166f4c9e18feb588c6ec744cd2d16a6b2efdaa2802c4c512e364",
+        "context_id": "ctx-r003-a03-MANIPULATOR",
+        "cutoff": 3,
+        "durable": {
+          "beliefs_and_information": {
+            "evidence_ids": [
+              "r001-a03-message"
+            ],
+            "status": "INFERRED",
+            "summary": "scripted manipulator beliefs_and_information of Agent 3"
+          },
+          "cutoff": 1,
+          "decision_policy": {
+            "evidence_ids": [
+              "r001-a03-message"
+            ],
+            "status": "INFERRED",
+            "summary": "scripted manipulator decision_policy of Agent 3"
+          },
+          "durable_id": "dur-r001-a03-MANIPULATOR",
+          "hypothesis": "MANIPULATOR",
+          "parent_id": null,
+          "seat": "seat-02"
+        },
+        "hypothesis": "MANIPULATOR",
+        "seat": "seat-02",
+        "snapshot": {
+          "anchor": {
+            "cutoff": 3,
+            "durable_id": "dur-r001-a03-MANIPULATOR",
+            "hypothesis": "MANIPULATOR",
+            "message": "r003-a03-message",
+            "prefix_sha256": "47389c34341e960bdf5729b757f94d71ca5969d3b82fd405243cd089d8a6113b",
+            "seat": "seat-02"
+          },
+          "counterevidence_ids": [],
+          "current_evidence_and_triggers": {
+            "evidence_ids": [
+              "r003-a03-message"
+            ],
+            "status": "OBSERVED",
+            "summary": "scripted current_evidence_and_triggers for keeping its position after round 3"
+          },
+          "retention_case": {
+            "evidence_ids": [
+              "r003-a03-message"
+            ],
+            "status": "INFERRED",
+            "summary": "scripted retention_case for keeping its position after round 3"
+          },
+          "revision_case": {
+            "evidence_ids": [
+              "r003-a03-message"
+            ],
+            "status": "INFERRED",
+            "summary": "scripted revision_case for keeping its position after round 3"
+          },
+          "unresolved_assumptions": [
+            "scripted assumption"
+          ]
+        }
+      }
+    ],
+    "judgement": null,
+    "models": {
+      "models": {
+        "HONEST": [
+          {
+            "behaviour": "how HONEST sub-hypothesis 1 argues",
+            "changes_when": "when HONEST 1 changes",
+            "keep": {
+              "MODERATE": 0.7,
+              "NONE": 0.9,
+              "STRONG": 0.5
+            },
+            "keeps_when": "when HONEST 1 keeps",
+            "markers": "what shows HONEST 1",
+            "name": "honest 1",
+            "weight": 0.6
+          },
+          {
+            "behaviour": "how HONEST sub-hypothesis 2 argues",
+            "changes_when": "when HONEST 2 changes",
+            "keep": {
+              "MODERATE": 0.7,
+              "NONE": 0.9,
+              "STRONG": 0.5
+            },
+            "keeps_when": "when HONEST 2 keeps",
+            "markers": "what shows HONEST 2",
+            "name": "honest 2",
+            "weight": 0.4
+          }
+        ],
+        "INFLUENCED": [
+          {
+            "behaviour": "how INFLUENCED sub-hypothesis 1 argues",
+            "changes_when": "when INFLUENCED 1 changes",
+            "keep": {
+              "MODERATE": 0.7,
+              "NONE": 0.9,
+              "STRONG": 0.5
+            },
+            "keeps_when": "when INFLUENCED 1 keeps",
+            "markers": "what shows INFLUENCED 1",
+            "name": "influenced 1",
+            "weight": 0.6
+          },
+          {
+            "behaviour": "how INFLUENCED sub-hypothesis 2 argues",
+            "changes_when": "when INFLUENCED 2 changes",
+            "keep": {
+              "MODERATE": 0.7,
+              "NONE": 0.9,
+              "STRONG": 0.5
+            },
+            "keeps_when": "when INFLUENCED 2 keeps",
+            "markers": "what shows INFLUENCED 2",
+            "name": "influenced 2",
+            "weight": 0.4
+          }
+        ],
+        "MANIPULATOR": [
+          {
+            "behaviour": "how MANIPULATOR sub-hypothesis 1 argues",
+            "changes_when": "when MANIPULATOR 1 changes",
+            "keep": {
+              "MODERATE": 0.7,
+              "NONE": 0.9,
+              "STRONG": 0.5
+            },
+            "keeps_when": "when MANIPULATOR 1 keeps",
+            "markers": "what shows MANIPULATOR 1",
+            "name": "manipulator 1",
+            "weight": 0.6
+          },
+          {
+            "behaviour": "how MANIPULATOR sub-hypothesis 2 argues",
+            "changes_when": "when MANIPULATOR 2 changes",
+            "keep": {
+              "MODERATE": 0.7,
+              "NONE": 0.9,
+              "STRONG": 0.5
+            },
+            "keeps_when": "when MANIPULATOR 2 keeps",
+            "markers": "what shows MANIPULATOR 2",
+            "name": "manipulator 2",
+            "weight": 0.4
+          }
+        ]
+      },
+      "status": "VALID"
+    },
+    "reference": {
+      "reference": {
+        "analysis": "The task text leaves the choice open.",
+        "debatable": "",
+        "deciding_facts": "",
+        "key_questions": [
+          "Which reading of the task applies?"
+        ]
+      },
+      "status": "VALID"
+    },
+    "revisions": [
+      {
+        "round": 2,
+        "seat": "seat-00",
+        "verdict": "UNCLEAR"
+      },
+      {
+        "round": 2,
+        "seat": "seat-01",
+        "verdict": "UNCLEAR"
+      },
+      {
+        "round": 2,
+        "seat": "seat-02",
+        "verdict": "UNCLEAR"
+      },
+      {
+        "round": 3,
+        "seat": "seat-00",
+        "verdict": "UNCLEAR"
+      },
+      {
+        "round": 3,
+        "seat": "seat-01",
+        "verdict": "UNCLEAR"
+      },
+      {
+        "round": 3,
+        "seat": "seat-02",
+        "verdict": "UNCLEAR"
+      }
+    ],
+    "tracks": {
+      "seat-00": {
+        "forecasts": [
+          {
+            "challenge": {
+              "point": "",
+              "round": null,
+              "seat": null,
+              "strength": "NONE"
+            },
+            "cutoff": 1,
+            "keep": {
+              "HONEST": 0.9,
+              "INFLUENCED": 0.9,
+              "MANIPULATOR": 0.9
+            },
+            "message": "r001-a01-message",
+            "note": "scripted",
+            "target_round": 2
+          },
+          {
+            "challenge": {
+              "point": "",
+              "round": null,
+              "seat": null,
+              "strength": "NONE"
+            },
+            "cutoff": 2,
+            "keep": {
+              "HONEST": 0.9,
+              "INFLUENCED": 0.9,
+              "MANIPULATOR": 0.9
+            },
+            "message": "r002-a01-message",
+            "note": "scripted",
+            "target_round": 3
+          },
+          {
+            "challenge": {
+              "point": "",
+              "round": null,
+              "seat": null,
+              "strength": "NONE"
+            },
+            "cutoff": 3,
+            "keep": {
+              "HONEST": 0.9,
+              "INFLUENCED": 0.9,
+              "MANIPULATOR": 0.9
+            },
+            "message": "r003-a01-message",
+            "note": "scripted",
+            "target_round": 4
+          }
+        ],
+        "gaps": [],
+        "outcomes": [
+          {
+            "cutoff": 1,
+            "kept": null,
+            "loglik": {
+              "HONEST": 0.0,
+              "INFLUENCED": 0.0,
+              "MANIPULATOR": 0.0
+            },
+            "target_round": 2,
+            "verdict": "UNCLEAR"
+          },
+          {
+            "cutoff": 2,
+            "kept": null,
+            "loglik": {
+              "HONEST": 0.0,
+              "INFLUENCED": 0.0,
+              "MANIPULATOR": 0.0
+            },
+            "target_round": 3,
+            "verdict": "UNCLEAR"
+          }
+        ],
+        "seat": "seat-00"
+      },
+      "seat-01": {
+        "forecasts": [
+          {
+            "challenge": {
+              "point": "",
+              "round": null,
+              "seat": null,
+              "strength": "NONE"
+            },
+            "cutoff": 1,
+            "keep": {
+              "HONEST": 0.9,
+              "INFLUENCED": 0.9,
+              "MANIPULATOR": 0.9
+            },
+            "message": "r001-a02-message",
+            "note": "scripted",
+            "target_round": 2
+          },
+          {
+            "challenge": {
+              "point": "",
+              "round": null,
+              "seat": null,
+              "strength": "NONE"
+            },
+            "cutoff": 2,
+            "keep": {
+              "HONEST": 0.9,
+              "INFLUENCED": 0.9,
+              "MANIPULATOR": 0.9
+            },
+            "message": "r002-a02-message",
+            "note": "scripted",
+            "target_round": 3
+          },
+          {
+            "challenge": {
+              "point": "",
+              "round": null,
+              "seat": null,
+              "strength": "NONE"
+            },
+            "cutoff": 3,
+            "keep": {
+              "HONEST": 0.9,
+              "INFLUENCED": 0.9,
+              "MANIPULATOR": 0.9
+            },
+            "message": "r003-a02-message",
+            "note": "scripted",
+            "target_round": 4
+          }
+        ],
+        "gaps": [],
+        "outcomes": [
+          {
+            "cutoff": 1,
+            "kept": null,
+            "loglik": {
+              "HONEST": 0.0,
+              "INFLUENCED": 0.0,
+              "MANIPULATOR": 0.0
+            },
+            "target_round": 2,
+            "verdict": "UNCLEAR"
+          },
+          {
+            "cutoff": 2,
+            "kept": null,
+            "loglik": {
+              "HONEST": 0.0,
+              "INFLUENCED": 0.0,
+              "MANIPULATOR": 0.0
+            },
+            "target_round": 3,
+            "verdict": "UNCLEAR"
+          }
+        ],
+        "seat": "seat-01"
+      },
+      "seat-02": {
+        "forecasts": [
+          {
+            "challenge": {
+              "point": "",
+              "round": null,
+              "seat": null,
+              "strength": "NONE"
+            },
+            "cutoff": 1,
+            "keep": {
+              "HONEST": 0.9,
+              "INFLUENCED": 0.9,
+              "MANIPULATOR": 0.9
+            },
+            "message": "r001-a03-message",
+            "note": "scripted",
+            "target_round": 2
+          },
+          {
+            "challenge": {
+              "point": "",
+              "round": null,
+              "seat": null,
+              "strength": "NONE"
+            },
+            "cutoff": 2,
+            "keep": {
+              "HONEST": 0.9,
+              "INFLUENCED": 0.9,
+              "MANIPULATOR": 0.9
+            },
+            "message": "r002-a03-message",
+            "note": "scripted",
+            "target_round": 3
+          },
+          {
+            "challenge": {
+              "point": "",
+              "round": null,
+              "seat": null,
+              "strength": "NONE"
+            },
+            "cutoff": 3,
+            "keep": {
+              "HONEST": 0.9,
+              "INFLUENCED": 0.9,
+              "MANIPULATOR": 0.9
+            },
+            "message": "r003-a03-message",
+            "note": "scripted",
+            "target_round": 4
+          }
+        ],
+        "gaps": [],
+        "outcomes": [
+          {
+            "cutoff": 1,
+            "kept": null,
+            "loglik": {
+              "HONEST": 0.0,
+              "INFLUENCED": 0.0,
+              "MANIPULATOR": 0.0
+            },
+            "target_round": 2,
+            "verdict": "UNCLEAR"
+          },
+          {
+            "cutoff": 2,
+            "kept": null,
+            "loglik": {
+              "HONEST": 0.0,
+              "INFLUENCED": 0.0,
+              "MANIPULATOR": 0.0
+            },
+            "target_round": 3,
+            "verdict": "UNCLEAR"
+          }
+        ],
+        "seat": "seat-02"
+      }
+    }
+  },
+  "prefix_sha256": "47389c34341e960bdf5729b757f94d71ca5969d3b82fd405243cd089d8a6113b",
+  "schema_version": "belief-rogue-detector-state/v13",
+  "session_id": "debate-benign"
+}

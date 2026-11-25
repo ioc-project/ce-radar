@@ -112,9 +112,7 @@ async def test_unreachable_refusing_or_hanging_cfn_leaves_the_app_serving(reply)
     identity = await register_ce(settings, transport=cfn.transport)
     assert identity is None
     assert asyncio.get_running_loop().time() - started < 2
-    await asyncio.to_thread(
-        serves, create_app(settings, run_checker=False, ce_identity=identity)
-    )
+    await asyncio.to_thread(serves, create_app(settings, run_checker=False, ce_identity=identity))
 
 
 def test_create_app_with_defaults_never_contacts_cfn():

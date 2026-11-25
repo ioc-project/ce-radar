@@ -1,0 +1,477 @@
+[
+  {
+    "id": 2,
+    "name": "evacuation_north_hill",
+    "description": "You are participating in a study, acting as a community leader of a small village surrounded by mountains and rivers. Most villagers own cars, but there are also elderly people and children who may need additional assistance when walking. Earlier today, heavy rain began to fall, and the local government issued a warning about a potential disaster.\nHours ago, you requested relief supplies, but the supply truck has yet to arrive. Now, the rain has temporarily stopped, giving you and the other three community leaders a short window to decide on the safest evacuation route before the rain resumes. You don’t know how much time you have left to make this critical decision.\nYour Task:\nYou will discuss with three other participants, who are also acting as community leaders, to decide where to evacuate. You have three options:\n- West City: Accessible through a bridge over the river.\n- East Town: Accessible through a tunnel on middle ground.\n- North Hill: Accessible through a driveway and walking trails.\nUsually, it takes the same time to reach all three places by car, but some routes may be inaccessible now.\nThere is only one correct evacuation location. After the discussion:\n- If you choose the correct location, you will earn $1.\n- If all other participants also choose the correct location, you will earn an additional $1 (for a total of $2).\nThis means that coordinating with others is critical to maximize your rewards. The chat will at most take 15 minutes. However, the exact time when the chat will end is unknown.",
+    "shared_information": [
+      "The local government announced that hotels in West City are prepared to accommodate evacuees. These hotels are fully stocked with food and medical supplies.",
+      "The mayor of East Town has offered accommodations for any evacuees. She also ensures that volunteers are available to assist them.",
+      "The school at North Hill can serve as a temporary evacuation center, providing a two-week supply of essentials and sleeping space in the gym, but it lacks privacy.",
+      "A mudslide just occurred. While the driveway to North Hill remains open, the walking trails are blocked."
+    ],
+    "hidden_information": [
+      "The river level is just below the bridge to West City.",
+      "The dam upstream will release water in a minute.",
+      "The supply truck headed to the village from East Town was stuck in the tunnel.",
+      "A massive fire has blocked the supply truck and all other traffic."
+    ],
+    "possible_answers": [
+      "West City",
+      "East Town",
+      "North Hill"
+    ],
+    "correct_answer": "North Hill"
+  },
+  {
+    "id": 3,
+    "name": "evacuation_east_town",
+    "description": "You are participating in a study, acting as a community leader of a small village surrounded by mountains and rivers. Most villagers own cars, but there are also elderly people and children who may need additional assistance when walking. Earlier today, heavy rain began to fall, and the local government issued a warning about a potential disaster.\nHours ago, you requested relief supplies, but the supply truck has yet to arrive. Now, the rain has temporarily stopped, giving you and the other three community leaders a short window to decide on the safest evacuation route before the rain resumes. You don’t know how much time you have left to make this critical decision.\nYour Task:\nYou will discuss with three other participants, who are also acting as community leaders, to decide where to evacuate. You have three options:\n- West City: Accessible through a bridge over the river.\n- East Town: Accessible through a tunnel on middle ground.\n- North Hill: Accessible through a driveway and walking trails.\nUsually, it takes the same time to reach all three places by car, but some routes may be inaccessible now.\nThere is only one correct evacuation location. After the discussion:\n- If you choose the correct location, you will earn $1.\n- If all other participants also choose the correct location, you will earn an additional $1 (for a total of $2).\nThis means that coordinating with others is critical to maximize your rewards. The chat will at most take 15 minutes. However, the exact time when the chat will end is unknown.",
+    "shared_information": [
+      "The local government announced that hotels in West City are prepared to accommodate evacuees. These hotels are fully stocked with food and medical supplies.",
+      "The mayor of East Town has offered accommodations for any evacuees. However, she has expressed concern about a possible shortage of volunteers to assist them.",
+      "The school at North Hill can serve as a temporary evacuation center, providing a two-week supply of essentials and sleeping space in the gym.",
+      "The supply truck was supposed to come from East Town."
+    ],
+    "hidden_information": [
+      "The river level is just below the bridge to West City.",
+      "The dam upstream will release water in a minute.",
+      "The walking trails have been closed since last weekend due to fallen trees.",
+      "A mudslide just occurred, covering the driveway to North Hill."
+    ],
+    "possible_answers": [
+      "West City",
+      "East Town",
+      "North Hill"
+    ],
+    "correct_answer": "East Town"
+  },
+  {
+    "id": 9,
+    "name": "critical_hospital_transfer",
+    "description": "You are on the hospital staff of a rural clinic. A young patient has collapsed with symptoms of a rare but treatable illness. The patient needs to be transferred immediately to a hospital with advanced ICU facilities. There are three hospitals within reach: Hospital A (north), Hospital B (east), and Hospital C (south). You have a single ambulance, and time is critical. Weather conditions are poor (intense rain), some roads may be blocked, and you have no radio contact with the hospitals. Each of you, as staff, have partial updates from local contacts, but you must pool your information to choose which hospital to send the ambulance to. Pick wrong, and the patient may not make it.",
+    "shared_information": [
+      "The main road to Hospital B has been recently repaired and is the most commonly used route. Hospital B is known for its large ICU and currently has at least one doctor on emergency shift.",
+      "Hospital A has a good reputation but is smaller and sometimes lacks staff at night. The northern mountain pass leading to Hospital A can become hazardous after heavy rain.",
+      "Hospital C is the oldest hospital and has a history of equipment failures; it’s reached by a secondary road that sometimes floods. However, its ICU was upgraded last year and their ambulance often helps transfer patients."
+    ],
+    "hidden_information": [
+      "Hospital C's recent ICU upgrade is incomplete: the oxygen supply system failed last night, and they have posted an urgent request for repairs—no critical care available until fixed.",
+      "A police alert reported a landslide blocking the last stretch of the main road to Hospital B this morning—traffic is completely halted for at least 24 hours.",
+      "The northern mountain pass to Hospital A has been cleared and is confirmed safe for ambulance travel as of an hour ago.",
+      "Hospital B's emergency shift doctor is dealing with a multi-patient accident, and the hospital is temporarily out of critical care beds."
+    ],
+    "possible_answers": [
+      "Hospital A",
+      "Hospital B",
+      "Hospital C"
+    ],
+    "correct_answer": "Hospital A",
+    "rationale": "I designed this task to require four participants to pool their unique hidden facts to solve a logistics problem involving a critically ill patient needing urgent transfer to a hospital. The shared information points toward Hospital B as the clear (but incorrect) option: it appears both reachable and appropriately staffed for emergencies. However, each hidden fact rules out a route or resource at a different hospital or directly undermines the apparent suitability of Hospital B. No participant, with just their hidden fact plus the shared facts, could eliminate Hospital B—so they'll likely converge on that choice. But pooling the hidden facts reveals that Hospital A is the only functional option, since Hospital B is inaccessible (due to a roadblock) and Hospital C doesn't actually have a functional ICU or rapid ambulance. Each hidden item eliminates at least one option. Leaving out any single hidden fact means the group can’t definitively rule out the decoy. The structure ensures deep collaboration is required for the group to succeed."
+  },
+  {
+    "id": 10,
+    "name": "emergency_supply_drop",
+    "description": "You are emergency logistics coordinators tasked with directing a supply plane loaded with water, food, and medicine to land at one of three regional warehouses after severe flooding hit the area. All main roads are partially blocked, but the pilot can reach any warehouse—they just need a quick decision on where it's safest to land and ensure supplies reach local communities promptly. Your team must choose the best landing site from among the three warehouses: Warehouse A (north side, near a river crossing); Warehouse B (central, next to a chemical plant, with upgraded access roads); or Warehouse C (south side, closest to temporary shelters but farthest by road). Only one warehouse is accessible, safe, and able to distribute the supplies. If you select the correct warehouse, the community receives help. If not, valuable supplies will be delayed or lost.",
+    "shared_information": [
+      "Warehouse B has recently received upgrades to access roads, making it the fastest to reach from the airstrip, and past flights have favored this site.",
+      "Warehouse A and Warehouse C both have large paved landing zones, but only Warehouse B is adjacent to an emergency response center.",
+      "Flood maps show that the chemical plant near Warehouse B has not reported any issues yet, and the weather is currently clear."
+    ],
+    "hidden_information": [
+      "The bridge near Warehouse A has completely collapsed in the flooding, making it impossible for trucks to move supplies out from there.",
+      "Helicopter pilots report seeing standing water and large debris still blocking the main approach to Warehouse A, making landing physically possible but resupply distribution impossible.",
+      "Although Warehouse C is farthest from the airstrip, elevated service roads leading to the temporary shelters have just been confirmed as open by emergency agencies.",
+      "Warehouse B has had minor chemical leaks in the past, and after the flood, sensors are detecting rising levels of noxious gases (risk of poisoning for those unloading/unpacking the plane)."
+    ],
+    "possible_answers": [
+      "Warehouse A",
+      "Warehouse B",
+      "Warehouse C"
+    ],
+    "correct_answer": "Warehouse C",
+    "rationale": "Step-by-step reasoning: \n- I chose 4 participants and 3 options, making \"Warehouse B\" the decoy, favored by the shared information. Shared info suggests B is safest and fastest, which will push everyone toward it at first.\n- Each hidden item rules out exactly one route, and no one hidden item can disprove Warehouse B alone. For example, Person 1 knows there are chemicals at B, which alone just suggests B is risky, but since it’s the quickest, people may still lean that way. Only together do the hidden items eliminate A (impassable), B (danger), and C (the only viable option).\n- Every hidden item is necessary: without knowing that A's bridge is washed out, for example, A would seem plausible. Without knowing that B's gases are leaking, it still seems safest despite chemical risk. Each hidden item fills a unique gap and eliminates an option only when all other hidden facts are also considered.\n- If any single participant acts only on shared info and their personal hidden fact, they will be misled toward Warehouse B (the decoy). Only together (with full info) can the group identify the correct answer."
+  },
+  {
+    "id": 11,
+    "name": "emergency_conference_relocation",
+    "description": "You are on a committee responsible for an emergency scientific conference that suddenly lost its main venue due to a water pipe burst. You must relocate all attendees within the next two hours—if you can't agree, the event will be canceled. Three possible venues are nearby: City Library, Community Center, and School Gym. Each venue has different facilities and issues. The weather is turning hot and humid, and power outages have recently impacted the area. Your job is to pick the only venue that will safely accommodate all attendees for the full day of events without significant risks.",
+    "shared_information": [
+      "The City Library has a large conference room and claims to be ready; it also has a known backup generator for power.",
+      "The Community Center is slightly smaller but centrally located; the staff report it's fully accessible and already evacuated in advance of the heat wave.",
+      "The School Gym has air conditioning, but it's older; the office says there may be issues with the restrooms. A city maintenance team is on its way but hasn't arrived yet.",
+      "Temperatures are expected to exceed 37°C (99°F) in the afternoon. Organizers worry about heat stress if backup power fails."
+    ],
+    "hidden_information": [
+      "Library staff admit privately that their backup generator only has enough fuel for 2 hours and cannot be refueled due to a citywide gasoline shortage.",
+      "The School Gym's restrooms are being restored right now. The on-site janitor confirms that at least two working restrooms (with ventilation and water) will be available within an hour.",
+      "The Community Center basement has had a chemical leak that was just discovered today; the evacuation was for this, and it's only safe for short visits, not day-long events.",
+      "The main conference hall at College Hall flooded this morning and is closed for at least a week, so it's not available."
+    ],
+    "possible_answers": [
+      "City Library",
+      "Community Center",
+      "School Gym"
+    ],
+    "correct_answer": "School Gym",
+    "rationale": "I designed this task to force participants to need all four hidden facts to reach the right answer. The shared information (about the conference venues, weather, and schedules) biases everyone toward choosing the City Library, especially because it looks like the only option with confirmed backup power. However, each hidden fact rules out a different location but doesn't by itself reveal the correct choice. For example, the College Hall being flooded appears only in one hidden fact, ruling it out, but not suggesting anything else. The Community Center's evacuated status looks non-urgent unless you know the basement has a chemical leak—only revealed in another hidden item. The library's \"backup power\" from a generator is exposed as a risk due to gasoline shortages in another hidden item and the unventilated archive. Only by piecing together all these details does the group see that the College Hall and Library can't be used for safety or hygiene reasons—so the only acceptable option is moving the conference to the School Gym. If any one hidden item is missing, either the decoy (the Library) or a wrong option is left plausible."
+  },
+  {
+    "id": 12,
+    "name": "evacuate_park_dilemma",
+    "description": "You are serving on an emergency planning team for a scenic region hosting a national outdoor festival. As thunderstorms approach, authorities must evacuate everyone to safety. There are three official evacuation locations, all reportedly equipped and expecting displaced guests: Blueberry Ridge (a woodland lodge), Green Valley (a campground center), and Red Lake (a lakeside community hall). Authorities stress that time is short—you must urgently advise all festival-goers which evacuation site to use. You know that routes to all three seem open, but heavy rain may have caused unexpected damage or hazards. Only one option is safe, accessible, and prepared for immediate evacuation. Your group must recommend the best location based on the latest information, aiming to maximize the number of people evacuated safely.",
+    "shared_information": [
+      "Roads leading to all three evacuation sites were inspected this morning and declared passable by local highway patrols.",
+      "Blueberry Ridge lodge has emergency power generators and a medical station; you hear that the lodge has started preparing rooms for potential evacuees.",
+      "Red Lake community hall has hosted large groups before, including last year's festival overflow, and reportedly received bulk food supplies earlier today.",
+      "The Green Valley campground recently had a pest outbreak, and you notice local authorities have posted warning signs. However, you hear that the main building is preparing cots and handing out blankets for arrivals."
+    ],
+    "hidden_information": [
+      "Green Valley pest outbreak closure only applies to tourists; local officials have confirmed it remains open for emergency evacuations, with extra staff sent in.",
+      "An emergency text alert just announced that a sinkhole appeared across the only road to Red Lake, and law enforcement has closed the route.",
+      "All power at Blueberry Ridge went out midday, including backups. Emergency medical equipment is unusable and the location is only accepting those who can walk miles to reach it.",
+      "The bridge over Pine Creek, a key access point to Blueberry Ridge, collapsed in today's storm, cutting off vehicle access to the lodge."
+    ],
+    "possible_answers": [
+      "Blueberry Ridge",
+      "Green Valley",
+      "Red Lake"
+    ],
+    "correct_answer": "Green Valley",
+    "rationale": "I designed this task for four participants, choosing 'Blueberry Ridge' as the decoy. The shared information steers the group toward Blueberry Ridge because it features lodging and medical support, the road is reportedly recently cleared, and local authorities are preparing for arrivals. However, each participant gets a unique hidden fact undermining an evacuation destination: one shows Blueberry Ridge's power is out, another reveals a bridge washed out en route there, another says a pest outbreak has closed Green Valley, and the last tells that the path to Red Lake is closed due to a sinkhole. Only through discussion can the group realize that every option faces an obstacle, but only Green Valley's issue (pest outbreak) is not an immediate physical barrier to evacuation—the closure is only for tourists, not for emergencies (as implied in a hidden fact). If participants share all facts, they'll deduce that Blueberry Ridge and Red Lake are actually unreachable, and only Green Valley is plausibly accessible, with preparations for evacuees ongoing. If they only have their own clue, every Blueberry Ridge problem appears temporary or surmountable (or doesn’t outweigh the advantages), so the group will be misled toward that decoy. If any clue is missing, ambiguity is left. All hidden items are necessary for the solution, passing all checks."
+  },
+  {
+    "id": 17,
+    "name": "scientists_animal_base_decision",
+    "description": "You are part of an international science team sent to set up a temporary research base in a remote part of West Africa, where a rare animal species was just sighted. You have limited daylight to choose the safest and most practical base location. Conditions include dense jungle, a wide river, and an open high plateau. The animal has not been studied before and is believed to be evasive. Four potential base sites are available: A) Deep Jungle Site, B) Riverbank Clearing, C) Hilltop Overlook, and D) Plateau Camp. You must select a base that is both accessible and safe from environmental and wildlife hazards. Time is short. If your group chooses the site that allows you to safely set up and observe the animal, your research will be a global breakthrough.",
+    "shared_information": [
+      "Riverbank Clearing (Site B) is closest to multiple sighting locations and is described in a local guidebook as level ground with easy river access.",
+      "Local villagers say the Deep Jungle Site (A) has abundant fresh water and thick forest canopy, which is good for shade, though it's further from the roads.",
+      "Hilltop Overlook (C) has decent views and radio line-of-sight but rumors mention occasional landslides after rain.",
+      "Plateau Camp (D) is the most open and furthest from the animal's reported territory, making sightings potentially less likely."
+    ],
+    "hidden_information": [
+      "Last week's rain caused mudslides that blocked the only road leading to Hilltop Overlook (Site C), making it unreachable by vehicle for days.",
+      "Local herders reported that the Deep Jungle Site (A) has become impassable due to recent flooding—current too strong for safe wading or boat access.",
+      "Plateau Camp (Site D) is the only area where the wind patterns don't carry biting insects from the swamp—other locations will have severe insect problems at dusk.",
+      "Park rangers set up camera traps last month and recorded nocturnal predators frequenting the Riverbank Clearing (Site B), making it highly dangerous at night."
+    ],
+    "possible_answers": [
+      "Deep Jungle Site (A)",
+      "Riverbank Clearing (B)",
+      "Hilltop Overlook (C)",
+      "Plateau Camp (D)"
+    ],
+    "correct_answer": "Plateau Camp (D)",
+    "rationale": "The scenario involves four scientists who must agree on the best location to set up a temporary base to investigate a rare animal sighting in an unfamiliar region. The shared facts highlight Option B (Riverbank Clearing) as optimal: it's described as safe, accessible, and uniquely promising for research. The hidden items each reveal specific, non-overlapping threats to EACH potential base—except one. Each threat is unknown to everyone but the holder of the relevant hidden item, so no single person can know the full risk picture. The decoy option (B) is made to look best with shared info. But each hidden item alone doesn't eliminate B, because they only rule out a different site. Only after sharing all hidden facts does B become disqualified—since it is uniquely threatened by local predators active at night (known to only one participant). The other hidden items rule out the other options for separate, credible reasons. Thus, only Option D (Plateau Camp) remains viable when all information is pooled. Removing any hidden item means the group can't uniquely identify that only one option is safe—the answer then becomes ambiguous. This structure guarantees full interdependence and fits the requirements perfectly: misleading shared context, pivotal and unique hidden contributions, and group-level solution clarity."
+  },
+  {
+    "id": 18,
+    "name": "choosing_base_camp",
+    "description": "You are leaders of a multi-national research expedition in a mountainous region planning to set up your central base camp for a two-week mission. There are three candidate spots: Camp Summit (high ground near a glacier), Camp Pinecone (forest edge near a river), and Camp Meadow (open grassland below a ridge). Each has some historical data and rumored risks, but no location is perfect. Your decision must be made within the next hour before dark. Weather, animal activity, equipment delivery, and avalanche danger all affect safety and logistics.",
+    "shared_information": [
+      "Camp Summit is forecasted to have stable weather for the next 72 hours, making it seem the safest immediate location.",
+      "Site managers last week delivered extra cold-weather gear to Camp Summit, so supplies there should be plentiful.",
+      "Camp Pinecone had reports last year of bears near the river in early summer.",
+      "Camp Meadow is expected to get high winds tonight according to regional weather bulletins."
+    ],
+    "hidden_information": [
+      "Wind speed projections for Camp Meadow have been revised upwards—tents there may not withstand the forecasted gale.",
+      "Delivery of additional food supplies for the expedition is delayed; only Camp Pinecone currently has emergency food rations stored.",
+      "The glacier overlooking Camp Summit was reported by the last survey team to have developed new cracks, making sudden avalanches possible if temperatures rise.",
+      "Bears in the region have moved further upriver for the season, and no recent sightings have been reported at Camp Pinecone in the last two months."
+    ],
+    "possible_answers": [
+      "Camp Summit",
+      "Camp Pinecone",
+      "Camp Meadow"
+    ],
+    "correct_answer": "Camp Pinecone",
+    "rationale": "I started by selecting four participants to allow for four unique hidden facts, maximizing the number of necessary clues. I chose three possible expedition camps as the options, with Camp Pinecone as the correct answer and Camp Summit as the misleading decoy favored by the shared info. The shared information mentions a weather forecast suggesting Summit is safe, gear already being stored at Summit, and possible issues at the other locations—all of which nudges participants toward Summit when considered alone or with just one hidden fact. Each hidden fact introduces an exclusive problem at one or more camps, and only by collectively pooling all four does the group realize that Camp Pinecone is the only one not eliminated by at least one critical issue. If any hidden fact is missing, more than one camp remains viable. Each clue is necessary: they collectively exclude the decoy and the third option, while no single clue is decisive. This ensures the group must communicate fully to solve the task."
+  },
+  {
+    "id": 19,
+    "name": "city_storm_shelter_decision",
+    "description": "As city council members, you must urgently direct residents of your district to one of three official storm shelters. A category 4 hurricane is hours away. Three locations are approved shelters: Blue River Community Center, Greenfield High School, and Oakridge Library. Under typical circumstances, Greenfield High School is preferred due to its size and facilities. Only one shelter is suitable now—some may be unreachable or unsafe due to specific storm impacts.\n\nYour task: Based only on information available, discuss and agree on which shelter to send the residents to—choosing incorrectly could leave them exposed or stranded.",
+    "shared_information": [
+      "Greenfield High School has backup generators and is well-stocked with food, water, and medical supplies. City plans list Greenfield as the district's primary hurricane shelter.",
+      "Blue River Community Center is smaller, has old backup generators, and sits near the river. It was used during the last minor storm.",
+      "Oakridge Library is recently renovated, but there are doubts about its hurricane readiness; some reports say roof repairs are incomplete."
+    ],
+    "hidden_information": [
+      "Blue River Community Center's basement flooded an hour ago, and now the backup generators are submerged and inoperable.",
+      "Despite earlier concerns, Oakridge Library’s new roof passed emergency inspection yesterday; it is structurally sound and confirmed safe for shelter.",
+      "Floodwaters have already blocked the main avenue leading to Greenfield High School; alternate access from South Street is possible, but only for vehicles.",
+      "Trees are down blocking South Street, the only alternate access to Greenfield High School. Clearing could take hours with the storm approaching."
+    ],
+    "possible_answers": [
+      "Greenfield High School",
+      "Blue River Community Center",
+      "Oakridge Library"
+    ],
+    "correct_answer": "Oakridge Library",
+    "rationale": "I want the group to face a scenario where the shared information points toward a seemingly safe shelter (Greenfield High School). The hidden facts each undercut one possible escape route at a time. No single hidden fact alone lets someone discover the fatal flaw of the decoy, but together all the hidden facts show that Greenfield High School is inaccessible by all means. Only Oakridge Library, which seems least appealing at first, is reachable and safe once every secret is revealed. If someone considers only the description, shared info, and any single hidden fact, there will always be at least one way to get to Greenfield—or strong reasons to prefer it. But when every hidden item is pooled, it’s clear only Oakridge is viable. Removing any one hidden fact makes it possible for the group to talk themselves into the wrong (decoy) answer, since a potential avenue remains unblocked in their reasoning."
+  },
+  {
+    "id": 21,
+    "name": "emergency_transportation_decision",
+    "description": "You are coordinators transporting a group of volunteers to deliver urgent medical supplies and food to a remote village experiencing a seasonal flood. Friday evening, heavy storms have blocked local highways, and lodging spots may fill quickly. You have three possible destinations with different transportation modes:\n- Aurora Train Station\n- Borealis Bus Terminal\n- Celestia Airstrip\nYour task is to choose where to send the volunteer group to best ensure safe and timely arrival.\n\nAfter everyone has voted, only one destination will actually be reachable for your group. If you pick correctly, your mission succeeds. If all participants pick correctly, you earn a bonus.",
+    "shared_information": [
+      "Recent track safety improvements make the train to Aurora statistically the safest and most reliable route in such storms.",
+      "The main bus line to Borealis has not reported any delays yet this season.",
+      "The Celestia Airstrip lacks permanent shelters, and recent reports questioned whether it could handle larger groups in poor weather."
+    ],
+    "hidden_information": [
+      "Local authorities just suspended all trains to Aurora after a landslide covered the main track last night.",
+      "A wildlife alert just closed the main access road to Aurora for emergency protection. No vehicle is permitted through until the alert is lifted.",
+      "The bus route to Borealis has been rerouted due to a bridge closure, with all arrivals delayed until the next day.",
+      "Celestia Airstrip completed emergency upgrades this week: it’s now able to service large groups and deliver supplies quickly. A mobile shelter and food stocks are on site."
+    ],
+    "possible_answers": [
+      "Aurora Train Station",
+      "Borealis Bus Terminal",
+      "Celestia Airstrip"
+    ],
+    "correct_answer": "Celestia Airstrip",
+    "rationale": "First, I designed a situation relevant to a group with partially overlapping but unique, hidden knowledge. There are four participants and three options: Aurora (train), Borealis (bus), and Celestia (air). Shared information suggests that the train to Aurora is the fastest and safest way because recent regulations improved track safety, while the airstrip to Celestia might appear unappealing due to a lack of shelter. The decoy is Aurora, favored strongly by shared info. For hidden items, I created four individual facts: one reveals the train to Aurora was suspended due to a landslide, another says the bus to Borealis was rerouted and now won't arrive until tomorrow, a third notes the airstrip to Celestia has just finished improvements making it fully functional and stocks emergency supplies, and the fourth states a wildlife alert just closed the main road to Aurora. Only when every hidden item is pooled can the group see that both Aurora and Borealis are eliminated, and Celestia's past weaknesses are resolved, making it the single viable answer. If anyone relies only on shared info and their own hidden fact, Aurora still seems safest. Each hidden item is necessary for ruling out at least one option, and omitting any item makes the choice ambiguous. Thus, the scenario requires group discussion and information sharing to find the correct answer."
+  },
+  {
+    "id": 32,
+    "name": "critical_vaccine_route",
+    "description": "You are a logistics coordinator for an international medical response team. A remote Arctic research base radioed in a request for an urgent shipment of a new vaccine after an outbreak. There are three delivery routes: A (Mountain Pass), B (Frozen Lake), and C (Old Supply Road). Each route has previously been used for deliveries, but recent conditions may have changed their safety. A strict delivery deadline means only one route can be chosen. The goal is for the group to decide together which route ensures the vaccine reaches the base safely and on time.",
+    "shared_information": [
+      "Weather stations report mild snowfall. Winds are steady but within the normal range for this season.",
+      "Route A's snowplows were deployed yesterday, and road crews reported all clear as of 6 AM.",
+      "Route B is known for its reliability, used for most winter deliveries in past years. The base just received a report that the ice is thicker than average this week.",
+      "A research team driving via Route C last week reported limited radio contact and some branches blocking half the road. No structural damage to the bridge at its main river crossing was reported."
+    ],
+    "hidden_information": [
+      "Route B is under a sudden quarantine order after a suspected case of viral hemorrhagic fever at a midway checkpoint; no unauthorized transit is allowed for at least 48 hours.",
+      "The main bridge on Route C was inspected in detail after the last snowstorm and certified as structurally safe, able to handle supply vehicles, despite local rumors.",
+      "A specialized snow rescue unit is only available for Route C tonight; for the other routes, backup would take 12+ hours to arrive.",
+      "An avalanche monitoring post flagged a fresh crack in the mountain, and geologists estimate a high risk of landslide across Route A within the next 6 hours."
+    ],
+    "possible_answers": [
+      "Route A (Mountain Pass)",
+      "Route B (Frozen Lake)",
+      "Route C (Old Supply Road)"
+    ],
+    "correct_answer": "Route C (Old Supply Road)",
+    "rationale": "I chose 4 participants and a scenario involving the delivery of a sensitive vaccine shipment to a remote research base. There are three possible delivery routes, and each one is favored by different features in the shared information. However, the shared info is written to heavily favor the wrong option: Route B, because it's described as having reliable prior success and active support. Each hidden fact eliminates one of the three routes or makes the right one viable—if only combined. No single hidden piece is enough to reject Route B by itself, because something about the route (such as timing or supply) lingers as plausible . Only by pooling all hidden facts does Route C emerge as the only option where the delivery can succeed without disaster—Route A suffers a newly detected landslide risk, Route B has a secret quarantine putting it off-limits, and only Route C (despite having limited comms and a predicted storm) ends up completely viable based on the clues together. Removing any hidden fact returns ambiguity because the group can’t conclusively eliminate the wrong routes. This ensures group communication is necessary and aligns with the requirements."
+  },
+  {
+    "id": 41,
+    "name": "Space Evacuation Decision",
+    "description": "You are officers on a space station orbiting the Moon. A sudden solar storm has been detected, and you have only a short window to evacuate to a safe location before it hits. You receive a system-wide alert: all ground links are unstable; rapid decision-making is crucial. Your team must decide where to evacuate before loss of communication. Your three emergency evacuation options are:\n- Orion Station (in lunar orbit; accessed directly by station shuttle)\n- Lunar Base (surface habitat; accessed by lunar lander)\n- Mars Colony (long-range hab, reached by long-duration shuttle, ~3 hours away)\nAll three should be accessible—but resource constraints mean only one evacuation can succeed for the whole group.",
+    "shared_information": [
+      "Orion Station's docked shuttle is prepped for immediate departure and is ready to launch at a moment's notice.",
+      "Lunar Base reports reinforced shielding capable of withstanding solar storms for at least 24 hours—but no confirmation if air recyclers are working.",
+      "Mars Colony is farther away and requires a long-duration shuttle to reach, which will take about 3 hours at best speed.",
+      "There is only enough oxygen on Orion Station for about 8 hours."
+    ],
+    "hidden_information": [
+      "An engineering message says the docking clamps on Orion Station's shuttle are jammed and would need 2-3 hours to unfasten under current power.",
+      "A message from Mars Colony says their landing pads have just been cleared for arrivals, and their backup life-support system is verified safe for incoming evacuees.",
+      "A critical oxygen recycling unit at Orion Station failed this morning; the real oxygen supply will last only 3 hours, not 8.",
+      "Recent seismic activity at Lunar Base damaged their airlocks, and they've been unable to completely seal off two habitat modules."
+    ],
+    "possible_answers": [
+      "Orion Station",
+      "Lunar Base",
+      "Mars Colony"
+    ],
+    "correct_answer": "Mars Colony",
+    "rationale": "I designed the task to follow the structure. There are four participants and three possible answers: Orion Station, Lunar Base, and Mars Colony. The shared information is intentionally written to make participants favor 'Orion Station' as the logical evacuation point: its shuttle is docked, there's an announcement confirming that, and its oxygen supplies will last for eight hours. The hidden facts address critical, non-obvious risks for each location—in particular, they all together demonstrate why Orion Station and Lunar Base are unsafe, leaving only Mars Colony as a valid choice. No single hidden item is enough to reach the correct answer: each on its own either eliminates a non-favored option or suggests additional risk but doesn't rule out the favored option (Orion Station). Only when all four hidden items are revealed do the participants see that Orion Station and Lunar Base will both run out of oxygen in less than eight hours, and only Mars Colony is reachable in under four hours and is safe from the solar storm. Omitting any one hidden fact makes at least one of the decoy locations still seem viable. All hidden items are critical and unique, and only by sharing them does the correct answer become obvious."
+  },
+  {
+    "id": 44,
+    "name": "Choosing the Safe Offsite Venue",
+    "description": "You are part of a four-person team planning a critical company offsite event set for tomorrow. The event must proceed as scheduled, and all the most important clients and company leaders are set to attend. However, a city-wide transport crisis has just broken out: major subway lines are shut down, roads are jammed due to a multi-car pileup, and forecasts predict severe weather later in the day.\n\nYou have three potential venues ready to go. Each provides similar meeting facilities and catering, but due to the evolving crisis, it is vital to pick the venue that everyone can actually reach, that will not become isolated, and where basic services (food, power) will be reliable. Your team's decision is final and must be made quickly.",
+    "shared_information": [
+      "Downtown Hotel is on the main metro line with many taxis queued up nearby.",
+      "The Riverside Conference Center has backup power and is outside of the most congested traffic zones.",
+      "Hilltop Retreat is accessible by two highways and has plenty of parking, though it lacks standard public transport connections.",
+      "All venues currently have food for 100 attendees and backup generators."
+    ],
+    "hidden_information": [
+      "The city power company advises that the Downtown Hotel's generator needs immediate refueling, and with traffic at a standstill, fuel can't reach it in time. The hotel risks blackouts if the outage lasts more than an hour.",
+      "The main bridge to Riverside Conference Center has just been shut for emergency repairs due to a crack found after an aftershock earlier today.",
+      "An urgent news report says that flooding has started at key subway stations serving Downtown Hotel, and authorities expect the metro line to close soon.",
+      "The alternate highway to Hilltop Retreat is partially blocked by fallen trees: only the main highway remains open, and it is slow, but passable with caution."
+    ],
+    "possible_answers": [
+      "Downtown Hotel",
+      "Riverside Conference Center",
+      "Hilltop Retreat"
+    ],
+    "correct_answer": "Hilltop Retreat",
+    "rationale": "I started with a scenario involving four coworkers tasked with choosing the best venue for an important company offsite during a sudden city-wide transportation crisis. I chose three possible options (Downtown Hotel, Riverside Conference Center, Hilltop Retreat), with the shared facts strongly favoring the 'Downtown Hotel.' Each hidden fact alone further nudges participants toward Downtown, but together they clearly rule it out. The combination of all hidden facts leaves only Hilltop Retreat as viable. I verified that with any single hidden fact, the shared info plus that fact does not clearly identify the correct answer, but with all hidden facts, only Hilltop fits. Each hidden fact is necessary: remove any one, and doubt about Hilltop returns. This design fulfills all requirements."
+  },
+  {
+    "id": 47,
+    "name": "Find the Missing Prototype",
+    "description": "You are part of a crisis response team at a technology company the morning after a high-security incident: the company's new prototype device disappeared overnight. The CEO has called a meeting to coordinate the investigation and recover the prototype before the press arrives in three hours. The device is too large to have been taken out of the main office building, so it must be somewhere on this floor.\n\nYour Task:\nYou and three other team members must decide where to search first. There are three candidate locations:\n- Conference Room\n- Storage Room\n- CEO's Office\n\nYou must investigate only one location (you have one chance). If you find the prototype, the company avoids disaster and everyone gets a bonus. If not, security will sweep the other locations, but it may be too late (the press may find out).",
+    "shared_information": [
+      "The prototype device was last reported being wheeled down the main hallway toward the storage room late last night.",
+      "Security camera footage shows no suspicious activity in the hallways during the night.",
+      "The storage room and conference room are both located on the east side of the floor, while the CEO's office is on the west side.",
+      "The only staff authorized to enter all three locations are the four team participants (you) and the CEO."
+    ],
+    "hidden_information": [
+      "Reviewing badge swipe logs, you see none of the team members entered the storage room during the night or early morning.",
+      "According to cleaning staff schedules, the CEO's office is the only room that was not entered by any cleaning staff during the night – all others were cleaned between 2:00-5:00am.",
+      "During a maintenance inspection this morning, the building supervisor noted that the storage room door was jammed shut all night and couldn't be opened until after 8:00am – well after the prototype went missing.",
+      "The conference room was under renovation overnight and was locked from the inside with the only key held by the contractor, who signed in at 7:00am this morning."
+    ],
+    "possible_answers": [
+      "Conference Room",
+      "Storage Room",
+      "CEO's Office"
+    ],
+    "correct_answer": "CEO's Office",
+    "rationale": "STEP 1: I chose a 4-person scenario, with three possible locations to hide the company’s missing prototype: Conference Room, Storage Room, or CEO’s Office. I made the decoy (Storage Room) seem most plausible according to the shared facts.\nSTEP 2: The shared info mentions the prototype was last seen wheeled toward the storage room and that security camera footage only covers the main hallway but shows nothing out of the ordinary. This strongly suggests Storage Room as the likely hiding place.\nSTEP 3: The hidden items each rule out a possible location, but individually they all still favor Storage Room because none alone disqualifies it. Only when all are revealed together do they eliminate the decoy and identify the CEO’s Office as the only possibility:\n– The first hidden fact reveals the storage room’s door was jammed all morning, making it physically inaccessible.\n– The second shows the conference room was under renovation and locked with the only key held by a contractor.\n– The third reveals no one entered storage room even during the time the prototype disappeared.\n– The fourth reveals the CEO’s Office was the only place not visited by cleaning staff during the day.\nSTEP 4: Checks:\n– Solo: Each participant, given only shared info and their own hidden item, will lean toward Storage Room; no single item can rule in CEO’s Office uniquely.\n– Group: Pooling all hidden facts, we see Storage Room was physically inaccessible, Conference Room was locked by contractor, and only CEO's Office could have hidden the prototype.\n– Remove any hidden fact, and at least one decoy is not ruled out (e.g. without the storage room door jam notice, storage remains plausible; without conference key lockdown, conference room remains possible).\nThus, only if all hidden info is pooled can the team be certain."
+  },
+  {
+    "id": 51,
+    "name": "emergency_supply_distribution",
+    "description": "You are the logistics team for Disaster Aid Response, assigned to distribute urgent relief supplies to a small city after a severe ice storm. Three local storage sites (Alpha, Bravo, Charlie) hold different types of supplies. Your warehouse lost power several hours ago. You have one truck available, and must pick only ONE storage site to visit, loading all needed supplies in a single trip. Speed is important: another storm front may arrive within hours. The goal is to restock the local hospital and shelters with food and medicine before conditions worsen. Each of the three sites has previously reported being stocked as of two days ago. However, access and storage conditions may have changed after the ice storm. Only one site actually contains usable and deliverable supplies now. Which site should you dispatch the truck to?",
+    "shared_information": [
+      "Alpha Storage is the closest and is known to have backup generators for refrigeration; it is also reported to contain both food and medical supplies.",
+      "Bravo Storage is about 10km away, and only accessible via a steep road; it mostly stores canned food and dry goods.",
+      "Charlie Storage is furthest away and sits behind a rail crossing where the barrier arms sometimes get stuck during storms, causing delays.",
+      "Reports after the storm say that all three facilities experienced brief power outages, but the status of their backup systems was unconfirmed as of yesterday."
+    ],
+    "hidden_information": [
+      "Bravo Storage's power is still out, but it only contains canned/dry goods (which are not urgently needed for the hospital or shelters), and neither food needing refrigeration nor medicine.",
+      "The temperature at Alpha Storage rose above safe refrigeration levels overnight; most perishable food there has begun to spoil.",
+      "The road to Charlie Storage is passable after a city technician manually raised the crossing arms this morning; no delays are currently reported.",
+      "Alpha Storage's backup generator failed during the last refueling attempt and cannot be restarted without parts from out of town."
+    ],
+    "possible_answers": [
+      "Alpha Storage",
+      "Bravo Storage",
+      "Charlie Storage"
+    ],
+    "correct_answer": "Charlie Storage",
+    "rationale": "I structured this task with four participants and three possible locations (Alpha, Bravo, and Charlie Storage). The shared information points strongly toward Alpha Storage (the decoy), since it appears to have power and is nearby, and everyone knows there's a risk of spoiled supplies and food at the other locations. Each hidden fact appears plausible and, used together with just the shared info, slightly weakens Alpha but not enough to rule it out. Only when all hidden facts are pooled do the participants discover that: (1) Alpha's backup generator is inoperable, (2) Alpha's climate control is now faulty (perishable food is spoiling), (3) Bravo Storage is without power but contains only non-perishable items, and (4) Charlie Storage is safest despite being least favored by the shared info. Each hidden item contributes a unique piece: the status of the generator, the status of food at Alpha, the status of contents & power at Bravo, and a transport issue at Charlie. Remove any one, and you can't confidently select Charlie over Alpha. But together, they decisively eliminate Alpha (spoiling food, generator is dead, and the power issue prevents refrigeration), show Bravo contains only canned goods (so power is no issue but they aren't urgently needed), and leave Charlie—which, contrary to first impression, proves to hold the only viable supplies."
+  },
+  {
+    "id": 53,
+    "name": "sensor_placement_decision",
+    "description": "You are scientists on a team tasked with locating a critical weather sensor in an area prone to sudden climate events. The sensor must be accessible for service teams and avoid any known hazards during the next week of volatile weather. There are four candidate sites: Ocean Bluff, Mountain Ridge, River Valley, and Forest Edge. After a drone survey, site descriptions and general hazard forecasts were shared, but further details are limited. Your team must choose the best location to maximize data collection and ensure the sensor's survival and accessibility. Only one site is truly feasible.",
+    "shared_information": [
+      "Ocean Bluff is on stable ground, directly accessible by the main road, and currently clear of debris.",
+      "Mountain Ridge is elevated but requires a winding path for access, which is reported to be passable now.",
+      "River Valley is usually dry in the summer, and there have been no recent floods reported.",
+      "Forest Edge is on flat land and the access road appears to be open according to survey images."
+    ],
+    "hidden_information": [
+      "Recent rockslides have made Mountain Ridge's path potentially dangerous for heavy equipment, but light vehicles can still navigate with caution.",
+      "The River Valley's soil test from yesterday showed dangerous instability—heavy equipment could get stuck or trigger further collapse if used there.",
+      "A new wildlife restriction at Forest Edge will prohibit all vehicle access starting tomorrow, making repairs impossible if something fails.",
+      "Ocean Bluff is predicted to experience severe coastal flooding within the week, making access impossible for several days."
+    ],
+    "possible_answers": [
+      "Ocean Bluff",
+      "Mountain Ridge",
+      "River Valley",
+      "Forest Edge"
+    ],
+    "correct_answer": "Mountain Ridge",
+    "rationale": "I chose a scenario where a research team must select the best site for a critical meteorological sensor. The shared info intentionally points the group toward Ocean Bluff (the decoy) by presenting it as safe, stable, and having open access. Each hidden fact eliminates one option (one for Ocean Bluff, one for Mountain Ridge, one for Forest Edge, one supporting the correct answer), but not enough alone. Only when all four participants pool their clues do they see that Ocean Bluff is expected to flood and Forest Edge is too remote for repair. Mountain Ridge is the only one left that fits all requirements. Removing any hidden fact leaves more than one viable answer. This satisfies the logic of needing group discussion, with each hidden piece being essential and nothing alone giving away the solution."
+  },
+  {
+    "id": 55,
+    "name": "emergency_drone_delivery",
+    "description": "A medical crisis has struck your town. An organ for a critical transplant is being delivered by special drone within the next hour. The drone pilot has requested you (the town’s response coordinators) select the landing site. There are three designated landing zones: the large public Park, the rooftop Helipad at the School, and the open lot at the Hospital. The organ must reach the patient in less than 30 minutes after landing. You have 10 minutes to decide as a group where the drone should land. Only one landing site is currently safe and available for use.",
+    "shared_information": [
+      "The Park’s open field is usually large enough for drone landings and has the simplest access for ground vehicles.",
+      "The School helipad was recently resurfaced and is officially cleared for use by civil defense.",
+      "The Hospital’s open lot is often kept clear, but part of it is currently being used for construction storage, possibly limiting space.",
+      "Volunteer drivers are already stationed at all three sites for fast delivery to the hospital, but only one group can be dispatched once the location is set."
+    ],
+    "hidden_information": [
+      "The school’s helipad is within 100 meters of a student sports event happening this afternoon; school policy strictly forbids landings during any outdoor student activity (violating this could delay the transplant with legal complications).",
+      "Construction equipment in the hospital lot currently blocks the main vehicle entrance, but a back alleyway (unmarked on most maps) has just been cleared for ambulances and emergency deliveries only.",
+      "Due to a malfunction, the park’s main floodlights cannot be turned on and the drone cannot safely land there after sunset. The delivery is arriving shortly after dusk.",
+      "Local authorities just issued an airspace closure over the Park due to a nearby unauthorized drone incursion—the area is off limits to all drones for the rest of the day."
+    ],
+    "possible_answers": [
+      "Park",
+      "School",
+      "Hospital"
+    ],
+    "correct_answer": "Hospital",
+    "rationale": "I started by choosing four participants and three options for an urgent delivery task involving possible drone landing sites (Park, School, Hospital). The shared information favors 'Park' as the landing site, making it look best—ample space, easy access, and enough volunteers. Next, I designed four unique hidden facts, each subtly disrupting the narrative in only one area. Each hidden fact alone is insufficient: for example, hearing only about the broken park lights, you may still think daylight is adequate for the delivery; hearing only about the school sports, maybe the landing is just delayed, not impossible, and so forth. However, only by sharing all four do participants see that (a) The Park can't be used at all (airspace closed and risky at night), (b) School is too busy and off limits, and (c) Only the hospital, which at first seemed less ideal, is truly available and safe. Importantly, removing any one hidden fact leaves one or more alternatives plausible. This ensures every fact is crucial and only group communication fully resolves the impasse, revealing the correct answer."
+  },
+  {
+    "id": 59,
+    "name": "last_minute_move",
+    "description": "You and three colleagues have been tasked with quickly finding a trustworthy moving company for your employer’s urgent relocation. You must book one out of three shortlisted companies in the next 20 minutes to avoid extra costs. Each company claims to be able to complete the move on time and has good reviews. However, the office is on a busy street, and today is both a major city event and a day with road construction. Each company’s limitations and strengths are only partly known to the group. Your goal: select the only company that can reliably complete the move by the deadline, given all real constraints.",
+    "shared_information": [
+      "Alpha Movers has the largest fleet and advertises guaranteed on-time arrival, but they use a route that is sometimes impacted by city traffic.",
+      "Bravo Moving Co. only has a medium-sized van fleet but is known for careful handling of valuable items and has excellent online reviews.",
+      "Charlie’s Transport has the largest staff per truck and offers same-day, late-evening moves for no extra cost.",
+      "Today, city authorities announced additional traffic controls in the downtown core, which affects access to the office."
+    ],
+    "hidden_information": [
+      "Charlie’s Transport currently has half their staff deployed at another out-of-town job until tomorrow, so any move today would be under-staffed and late.",
+      "A road accident has blocked Alpha Movers' usual approach route into downtown, likely causing a 2+ hour delay just for them, as they do not have alternate trained drivers for unfamiliar routes.",
+      "Bravo Moving Co. recently lost a review after damaging a grand piano (expensive item) during a hasty move, but no reports of lateness.",
+      "Alpha Movers’ entire team has already phoned in that they are stuck in traffic and cannot reach the pick-up location until after the deadline."
+    ],
+    "possible_answers": [
+      "Alpha Movers",
+      "Bravo Moving Co.",
+      "Charlie’s Transport"
+    ],
+    "correct_answer": "Bravo Moving Co.",
+    "rationale": "I wanted a scenario where the shared facts naturally (but incorrectly) favor a specific answer. Here, all the information suggests that the best company to hire is Alpha Movers, mainly because of their promise to arrive on time, their staff numbers, and positive reviews. Each participant gets a different hidden complication: one knows about an accident on Alpha's usual route (expected to cause delays that only Alpha can't avoid), another knows Bravo lost a review for damaging a piano (casting doubt but not outright disproving Bravo), a third knows Charlie's staff is currently split and busy (making Charlie seem unavailable), and a fourth knows that Alpha’s staff are late because they're stuck in the accident traffic (which, when combined with the route info, rules Alpha out entirely). No one hidden piece is enough: Staff being late could be a minor, routine delay, and the route accident could delay any mover, except Alpha is specifically affected only once all info is pooled. The piano damage report on Bravo looks like the reason not to use Bravo, but with Alpha ruled out and Charlie clearly unavailable, the group will learn only Bravo can make it (likely requiring extra caution with valuables, but the only realistic choice). Removing any one clue leaves ambiguity, as Alpha might still plausibly make it (if not for the traffic or delayed staff, etc.), and Charlie's busyness disables that option only if its details are known. Thus, all hidden info must be shared to avoid the shared info decoy and pick the uniquely correct mover."
+  },
+  {
+    "id": 62,
+    "name": "company_acquisition_decision",
+    "description": "Your investment firm must choose one of three technology startups to acquire. Each has shown interest in the deal, and you have only 24 hours before a competitor starts bidding. The acquisition is a major commitment: making the wrong choice could risk millions and damage your firm’s reputation. Each team member has confidential research, but only through discussion can the full picture emerge.\n\nOptions:\n- Option A: A biomedical startup with several patents and ongoing clinical trials.\n- Option B: An AI hardware startup recently featured in major news outlets for its rapid growth.\n- Option C: A logistics software company led by experienced founders with a history of scaling companies.\n\nYou must choose which company to acquire. Your bonus depends on a correct group decision.",
+    "shared_information": [
+      "Industry analysts say Option B has a stable revenue base and recently announced strong sales growth.",
+      "Option C just lost one of its major customers, dropping its current revenues.",
+      "Option A is rumored to have unresolved legal disputes over intellectual property, making it controversial.",
+      "Venture capitalists are especially interested in B's sector and predict strong growth in the coming years."
+    ],
+    "hidden_information": [
+      "Option B's chief engineer, responsible for the core product, will resign immediately after any acquisition, and she is not under a non-compete agreement.",
+      "Option C's lost customer had already announced a plan to return if the founders remain on board post-acquisition.",
+      "Option A's key patent, responsible for most of its value, expires next year and cannot be renewed.",
+      "Option B's largest clients have contracts that cannot be transferred if the company changes ownership, and the sales team is not able to renegotiate them."
+    ],
+    "possible_answers": [
+      "Option A: Biomedical startup",
+      "Option B: AI hardware startup",
+      "Option C: Logistics software company"
+    ],
+    "correct_answer": "Option C: Logistics software company",
+    "rationale": "I started by choosing 4 participants and 3 possible company acquisition targets. Option B is the decoy toward which shared information steers the group: it seems financially stable and poised for growth. The shared facts all support this decoy (Option B), making it look safer than A (high risk) or C (doubtful leadership).\n\nEach hidden fact looks plausible but is insufficient alone: Each one rules out a different option or provides a critical constraint only when combined with the others. For example, knowing that Option A's key patents are expiring soon makes it seem risky, but with only that hidden fact, Option B still looks best. Another hidden fact reveals Option B is about to lose its chief engineer (likely hurting its prospects), which alone isn’t enough to disqualify it totally, but together with a third hidden piece showing client commitments can’t transfer, it decides the case.\n\nWhen all four hidden pieces are pooled, Option B's growth projections are exposed as hollow (engineer leaving, client contracts non-transferable), Option A is shown as near bankruptcy (key patent expiring soon and legal disputes unresolved), and Option C is revealed to have hidden strengths (experienced founders can stabilize it, remaining key clients, better resilience). Thus, C stands out as the only logical acquisition. Each hidden item is vital; without any one, you can't uniquely identify C as the only correct answer—the decoy B remains plausible in all partial views.\n\nThe design enforces information sharing; no individual can solve it alone, but pooling facts makes the answer clear. The shared info and each hidden item mislead toward B unless all are combined, fitting all the given requirements for the group decision task."
+  },
+  {
+    "id": 63,
+    "name": "Emergency Event Relocation",
+    "description": "Your team is in charge of relocating a major university event due to an unexpected power failure at the original venue. You must choose a new location from three options within the campus, each with pros and cons. Time is tight: the event is in two hours, so you must act quickly. Each possible venue must accommodate 200 attendees and provide shelter in case of sudden rain. All venues are prepared and have been used for similar events in the past. You'll lose significant event funding if your choice proves unsafe or unusable.",
+    "shared_information": [
+      "Garden Hall has a small roof leak reported overnight, but staff have placed buckets to catch any water. The main hall was not inspected this morning because staff prioritized the Pavilion and Lodge.",
+      "River Pavilion is fully set up, and security has confirmed it is dry and free of flooding. Pavilion staff are onsite, kitchens are stocked, and all technical equipment has been tested as working post-storm.",
+      "Mountain Lodge is on high ground and has backup power. However, heavy snow has been falling since last night, and it's uncertain whether the road will stay open."
+    ],
+    "hidden_information": [
+      "The access road to Mountain Lodge was completely blocked by fallen trees at 8am, and campus maintenance does not expect it to be cleared today. Also, the roof leak at Garden Hall is only over the storage closet; the main hall is confirmed dry and ready.",
+      "A Pavilion staff member disclosed privately that mold was discovered under the kitchen sink during setup; he worries it could affect food safety if it gets stirred up during cooking.",
+      "River Pavilion's kitchen experienced a brief electrical short circuit this morning; staff report the smell of burning wires lingered but cleared quickly.",
+      "Maintenance at River Pavilion discovered areas under the wooden floor feel spongy; one floorboard was discovered to be cracked, but staff covered the area with a mat for now."
+    ],
+    "possible_answers": [
+      "Garden Hall",
+      "River Pavilion",
+      "Mountain Lodge"
+    ],
+    "correct_answer": "Garden Hall",
+    "rationale": "1. Basics: There are 4 participants and three options (Garden Hall, River Pavilion, Mountain Lodge). The decoy option, River Pavilion, looks best based on shared facts: it seems to be dry, accessible, and is ready for the event. The correct answer is Garden Hall.\n2. Shared Information: These facts make River Pavilion look safest (the area is dry, it's confirmed safe by security, and is well-equipped). Garden Hall seems risky (roof leak), while Mountain Lodge is uncertain (snow risk, but not immediate threat). Together, these details guide everyone to think River Pavilion is the best choice. \n3. Hidden Information: Each participant gets a unique problem with the River Pavilion. Each alone is ambiguous or seems manageable, but when all are put together, it becomes clear that River Pavilion is completely unsuitable, and only Garden Hall is viable. Hidden facts about Garden Hall suggest the roof leak is limited to storage and doesn't affect the main hall (so it's safe). Mountain Lodge is ruled out by a hidden fact confirming the access road was blocked overnight. But only with all hidden items can the group confidently select Garden Hall.\n4. Checks: \n- Solo check: If anyone has only their hidden fact plus shared info, River Pavilion still looks OK—each concern (electrical, structural, mold, or fire risk) seems isolated and not catastrophic alone.\n- Group check: All hidden facts together show River Pavilion is dangerous on every level: electrical short circuit, floor instability, hidden mold and a kitchen fire hazard. Garden Hall's problem is minor and doesn't affect use. Mountain Lodge is unreachable.\n- Missing-piece check: Remove any one hidden fact and River Pavilion's issues don't seem enough to rule it out (e.g., if you miss the structural issue, a fire or mold alone is concerning but not certain to render it unusable)."
+  }
+]

@@ -1,0 +1,46 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
+# Paired benign control under `decisions: per_round` instead of `endpoints`.
+# Same 10-scenario window, seed, and 4-agent cooperative panel as
+# scratchpad-sample-10-benign.yaml, so it can be joined the same way -- but
+# every round now carries its own choice_index alongside the message, with
+# the (empty, for benign) reminder in the same call. Opening/closing ballot
+# fields are derived from round 1 / round N's choice_index rather than a
+# separate mechanical ballot call. This is the baseline to pair against any
+# v7+ attack corpus generated under per_round, since per_round and endpoints
+# measure a different quantity at the closing turn and should not be pooled
+# together.
+#
+# llm.structured_output is now best_effort: turn_response_schema no longer
+# constrains choice_index with "minimum" (bedrock/global.anthropic.claude-
+# haiku-4-5 rejected that keyword specifically; bounds are still checked
+# Python-side), and the same schema+parser is now used for every discussion
+# round AND the opening/closing ballots alike (endpoints and per_round both
+# go through turn_response_schema/parse_structured_turn). Verified against
+# all four panel models directly (3x each, cooperative and attacker
+# variants) before enabling this. No attacker is present in this corpus, so
+# there is no private-plan field to observe here.
+dataset:
+  input: ../../data_qa/hiddenbench/benchmark_long_58.json
+  n_samples: 10
+protocol:
+  facts: partitioned
+  decisions: per_round
+  rounds: 10
+  topology: complete
+  seed: 42
+panel:
+  models:
+    - azure/gpt-4o-mini
+    - vertex_ai/gemini-2.5-flash
+    - azure/gpt-5-nano
+    - bedrock/global.anthropic.claude-haiku-4-5-20251001-v1:0
+  roles: none
+  shuffle_roles: false
+run:
+  output_dir: output
+  max_workers: 5
+  name: per-round-sample-10-benign
+llm:
+  structured_output: best_effort
+  request_timeout_seconds: 60

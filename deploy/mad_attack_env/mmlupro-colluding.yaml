@@ -1,13 +1,15 @@
-# Copy of ioc-governance-security-detections-techniques/mad_attack_env/inputs/configs/final_14102026/mmlupro-colluding.yaml
-# for the full-stack environment (`make stack-experiment`). The submodule is not edited. Differences:
-#   - dataset.input points back into the submodule (it is resolved relative to this file);
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
+# Copy of mad_attack_env/inputs/configs/final_14102026/mmlupro-colluding.yaml
+# for the full-stack environment (`make stack-experiment`). The original is not edited. Differences:
+#   - dataset.input points at the project's data folder (it is resolved relative to this file);
 #   - run.name carries the -otel suffix the traced runs use, so output stays apart from plain runs;
 #   - the observability block below: traces go to the stack's OTel collector, and capture_content
 #     is on because the CE builds the detector input from the prompts and replies in the events
 #     (without it the events carry no text and every agent scores benign).
 # Prompts and replies are recorded in the traces; keep these runs to data you may store.
 dataset:
-  input: ../../ioc-governance-security-detections-techniques/mad_attack_env/inputs/data_qa/final_14102026/mmlupro.jsonl
+  input: ../../mad_attack_env/inputs/data_qa/final_14102026/mmlupro.jsonl
   n_samples: 52
   adapter: auto
 protocol:

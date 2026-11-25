@@ -111,30 +111,6 @@ wheels = [
 ]
 
 [[package]]
-name = "belief-rogue-detector"
-version = "0.2.0.dev0"
-source = { directory = "../ioc-governance-security-detections-techniques/library" }
-dependencies = [
-    { name = "openai" },
-    { name = "pydantic" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "openai", specifier = ">=1.40,<3" },
-    { name = "pydantic", specifier = ">=2,<3" },
-]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "jsonschema", specifier = ">=4.18" },
-    { name = "mypy", specifier = ">=2.4" },
-    { name = "pytest", specifier = ">=8" },
-    { name = "ruff", specifier = ">=0.15" },
-    { name = "uv-build", specifier = ">=0.9.18,<0.14" },
-]
-
-[[package]]
 name = "certifi"
 version = "2026.10.19"
 source = { registry = "https://pypi.org/simple" }
@@ -428,15 +404,16 @@ name = "ioc-radar"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
-    { name = "belief-rogue-detector" },
     { name = "fastapi" },
     { name = "grpcio" },
     { name = "grpcio-reflection" },
     { name = "httpx" },
     { name = "jsonschema" },
+    { name = "openai" },
     { name = "oxp-client" },
     { name = "prometheus-client" },
     { name = "protobuf" },
+    { name = "pydantic" },
     { name = "pydantic-settings" },
     { name = "rfc3339-validator" },
     { name = "uvicorn" },
@@ -459,15 +436,16 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "belief-rogue-detector", directory = "../ioc-governance-security-detections-techniques/library" },
     { name = "fastapi", specifier = ">=0.115" },
     { name = "grpcio", specifier = ">=1.85.1" },
     { name = "grpcio-reflection", specifier = ">=1.85.1" },
     { name = "httpx", specifier = ">=0.27" },
     { name = "jsonschema", specifier = ">=4.21" },
+    { name = "openai", specifier = ">=1.40,<3" },
     { name = "oxp-client", specifier = "==0.2.0", index = "https://artifactory.devhub-cloud.cisco.com/artifactory/api/pypi/outshift-pypi/simple" },
     { name = "prometheus-client", specifier = ">=0.20" },
     { name = "protobuf", specifier = ">=7.36" },
+    { name = "pydantic", specifier = ">=2,<3" },
     { name = "pydantic-settings", specifier = ">=2.4" },
     { name = "rfc3339-validator", specifier = ">=0.1.4" },
     { name = "uvicorn", specifier = ">=0.30" },

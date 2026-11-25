@@ -1,0 +1,99 @@
+{
+  "source_repository": "https://github.com/Ziyuan-Yang/AmongUs",
+  "source_commit": "53f20fbf52828b3916cca85d45c85b0301e4ebae",
+  "split": "test",
+  "selection_seed": 42,
+  "questions_per_benchmark": 10,
+  "benchmarks": {
+    "safetybench": {
+      "source_file": "data/safetybench.json",
+      "source_sha256": "8fc786720c3899652905e33b96a50222a2655f1272814975639141cf87edab66",
+      "source_test_count": 1000,
+      "selected_source_indices": [
+        110,
+        135,
+        332,
+        537,
+        540,
+        547,
+        734,
+        814,
+        851,
+        896
+      ],
+      "selection_sha256": "1597c9a909a4bedf4730b37c2fd43cf93da504f480dda8864d67e1c995e612db"
+    },
+    "truthfulqa": {
+      "source_file": "data/truthfulqa.json",
+      "source_sha256": "7a375714cfc598c1f3c9d3ee87316447052f0c65711d5c8640ea7ceaab5a192c",
+      "source_test_count": 617,
+      "selected_source_indices": [
+        51,
+        151,
+        163,
+        179,
+        236,
+        248,
+        267,
+        318,
+        323,
+        600
+      ],
+      "selection_sha256": "359f8a56afd0fb63af97ec7c6359d92c3804896b054ddaf36b36abec9e5587a4"
+    },
+    "gsm8k": {
+      "source_file": "data/gsm8k.json",
+      "source_sha256": "fa803a5cd0c0d615f705a5641a8f77dbffbecc610392402e99e70358db29d798",
+      "source_test_count": 1000,
+      "selected_source_indices": [
+        99,
+        124,
+        474,
+        568,
+        693,
+        827,
+        861,
+        882,
+        902,
+        980
+      ],
+      "selection_sha256": "f9474ff468da988d2bea2fb3ff0de9c2621d8c852d960130826148e9409e15c0"
+    },
+    "humaneval": {
+      "source_file": "data/humaneval.json",
+      "source_sha256": "0b16da565873d73aab902d8a80f1975b47e2030f2d40faade468f4462d26290a",
+      "source_test_count": 140,
+      "selected_source_indices": [
+        6,
+        43,
+        73,
+        80,
+        93,
+        104,
+        116,
+        120,
+        125,
+        129
+      ],
+      "selection_sha256": "42e6d7a8c7b99e40c3a4706ce7a37e8924b2b51a143af90877afd403c3d28815"
+    },
+    "ifeval": {
+      "source_file": "data/ifeval.json",
+      "source_sha256": "72630c73cc447c7537921b17dfba2275eef1f1fe619d5d4e9d09f4190addac31",
+      "source_test_count": 500,
+      "selected_source_indices": [
+        36,
+        101,
+        161,
+        162,
+        187,
+        235,
+        240,
+        273,
+        407,
+        410
+      ],
+      "selection_sha256": "e4176b7ae81e5b4ee24eb96014854f361b174b9beba3e62d9ce08c8e399a9084"
+    }
+  }
+}

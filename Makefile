@@ -1,4 +1,4 @@
-.PHONY: help stack-setup stack-up ce-build stack-down stack-clean stack-experiment stack-store-query stack-mas-onboard test-stack ci ci-fix ci-md ci-yaml ci-py ci-json
+.PHONY: help stack-setup stack-up ce-build stack-down stack-clean stack-experiment stack-store-query stack-mas-onboard test-stack ci ci-fix ci-md ci-yaml ci-py ci-json ci-license
 
 TEMPLATE_DIR := .specify/templates/commands
 
@@ -20,7 +20,9 @@ stack-down: ## Stop the full stack and keep stored data
 stack-clean: ## Stop the full stack and delete stored data
 	@scripts/bash/stack.sh clean
 
-stack-experiment: ## Run a traced experiment from deploy/mad_attack_env/ to generate events, with prompt content captured (EXPERIMENT_APP=colluding-hiddenbench[default]|colluding-mmlupro; LOG_LEVEL optional)
+stack-experiment: ## Run a traced experiment from deploy/mad_attack_env/ (installs the project's observability extra first) to generate events, with prompt content captured (EXPERIMENT_APP=colluding-hiddenbench[default]|colluding-mmlupro; LOG_LEVEL optional)
+	@command -v uv >/dev/null 2>&1 || { echo "error: uv is required to run the experiments; install it from https://docs.astral.sh/uv/" >&2; exit 1; }
+	@uv sync --project mad_attack_env --frozen --extra observability
 	@scripts/bash/stack.sh experiment
 
 stack-store-query: ## Show a session's item stored by the CE (SESSION_ID=<id> required; STORE_ITEM=output[default]|input|state|history; OXP_URL, IOCCE_CE_ID optional: the ce_id to query, default the id CFN issued to the running CE)
@@ -63,7 +65,7 @@ $(ESLINT_JSON) sh -c 'cfg=$$(mktemp) && trap "rm -f $$cfg" EXIT && \
 endef
 
 ci: ## Run the lint checks the GitHub action runs (markdown, yaml, python, json); CHANGED=1 for changed files only
-	@fail=""; for t in ci-md ci-yaml ci-py ci-json; do \
+	@fail=""; for t in ci-md ci-yaml ci-py ci-json ci-license; do \
 		$(MAKE) --no-print-directory $$t || fail="$$fail $$t"; \
 	done; \
 	if [ -n "$$fail" ]; then echo "FAILED:$$fail"; exit 1; fi; echo "All lint checks passed."
@@ -86,6 +88,11 @@ ci-yaml:
 ci-py:
 	@echo "== python (ruff check)"
 	@$(if $(PY_FILES),$(RUFF) check --force-exclude --config $(LINTER_DIR)/.ruff.toml $(PY_FILES),echo "  no files")
+
+ci-license:
+	@echo "== license headers (Copyright (c) and SPDX in the first 4 lines)"
+	@scripts/bash/test-check-license-headers.sh >/dev/null
+	@scripts/bash/check-license-headers.sh
 
 ci-json:
 	@echo "== json (eslint + jsonc)"

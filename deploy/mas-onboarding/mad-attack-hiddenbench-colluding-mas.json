@@ -14,7 +14,7 @@
   },
   "documentation": [
     {
-      "source_url": "https://github.com/cisco-eti/ioc-governance-security-detections-techniques/blob/main/mad_attack_env/inputs/configs/final_14102026/hiddenbench-colluding.yaml",
+      "source_url": "https://github.com/cisco-eti/radar/blob/main/mad_attack_env/inputs/configs/final_14102026/hiddenbench-colluding.yaml",
       "media_type": "application/yaml"
     }
   ],

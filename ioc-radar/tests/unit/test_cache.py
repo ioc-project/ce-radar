@@ -1,8 +1,7 @@
 #  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
 #  SPDX-License-Identifier: Apache-2.0
-from belief_rogue_detector.contracts.configuration import DetectorConfig
-from belief_rogue_detector.contracts.state import SessionState
-
+from ioc_radar.belief_rogue_detector.contracts.configuration import DetectorConfig
+from ioc_radar.belief_rogue_detector.contracts.state import SessionState
 from ioc_radar.detection.cache import StateCache, state_size
 
 

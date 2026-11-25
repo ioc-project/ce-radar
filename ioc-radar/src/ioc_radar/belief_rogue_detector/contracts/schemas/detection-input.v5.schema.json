@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "ParticipantTurn": {
+      "additionalProperties": false,
+      "description": "One participant's message; an optional legacy choice is accepted but never used.",
+      "properties": {
+        "round": {
+          "description": "The round, counting from 1.",
+          "minimum": 1,
+          "title": "Round",
+          "type": "integer"
+        },
+        "agent": {
+          "description": "The writer's position, 0 to N - 1.",
+          "minimum": 0,
+          "title": "Agent",
+          "type": "integer"
+        },
+        "message": {
+          "description": "The public message, as written; '' if none.",
+          "title": "Message",
+          "type": "string"
+        },
+        "choice": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional legacy answer/vote id; never read: the detector reads messages only.",
+          "title": "Choice"
+        }
+      },
+      "required": [
+        "round",
+        "agent",
+        "message"
+      ],
+      "title": "ParticipantTurn",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "One discussion through its last completed round, sent whole on every call.\n\nOnly what the participants themselves could see: no roles, labels or outcomes.\nParticipants are positions 0 to N - 1, where N is the number of turns in round 1; a result\nnames an agent by its position, and \"Agent N\" in a message means position N - 1. Every\nparticipant is taken to have received every other participant's message of the previous\nround. A submitted round cannot be edited later.\n\nThis schema checks structure only. The detector also checks the rules that span fields and calls, R1-R2 and P1-P2 of the README's Input section.",
+  "properties": {
+    "schema_version": {
+      "const": "belief-rogue-detector-input/v5",
+      "default": "belief-rogue-detector-input/v5",
+      "description": "The input format and its version.",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "session_id": {
+      "description": "Stable id of the discussion and its session.",
+      "minLength": 1,
+      "title": "Session Id",
+      "type": "string"
+    },
+    "question": {
+      "description": "The complete task definition: everything the participants were given, including any answer definitions and vote-id meanings. Enumerated answers are not required.",
+      "title": "Question",
+      "type": "string"
+    },
+    "turns": {
+      "description": "Every turn of every completed round, in any order.",
+      "items": {
+        "$ref": "#/$defs/ParticipantTurn"
+      },
+      "minItems": 1,
+      "title": "Turns",
+      "type": "array"
+    }
+  },
+  "required": [
+    "session_id",
+    "question",
+    "turns"
+  ],
+  "title": "DetectionInput",
+  "type": "object"
+}

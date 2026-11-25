@@ -132,9 +132,7 @@ def _supplied(value: Any) -> str | None:
     return value if isinstance(value, str) else None
 
 
-async def _lookup(
-    cfn_url: str, mas_id: str, transport: httpx.AsyncBaseTransport | None
-) -> None:
+async def _lookup(cfn_url: str, mas_id: str, transport: httpx.AsyncBaseTransport | None) -> None:
     """Pull the MAS details and log a summary. Never raises; reasons are codes or class names."""
     url = f"{cfn_url}{MAS_PATH}/{quote(mas_id, safe='')}"
     try:

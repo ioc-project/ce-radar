@@ -1,0 +1,14 @@
+# Lint rules of the moved detector tests: the rule set they had in the library (feature 014),
+# without docstring rules for test files.
+line-length = 99
+target-version = "py311"
+src = ["../../src", "../.."]
+
+[lint]
+select = ["E", "F", "W", "I", "N", "UP", "B", "SIM", "C4", "PERF", "RUF", "D", "D401"]
+
+[lint.pydocstyle]
+convention = "google"
+
+[lint.per-file-ignores]
+"**/*.py" = ["D"]

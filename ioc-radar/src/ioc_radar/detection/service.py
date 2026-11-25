@@ -17,9 +17,9 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import Any, Literal, Protocol, TypeVar
 from uuid import UUID
 
-from belief_rogue_detector.contracts.input_trace import DetectionInput
 from oxp_client import Client
 
+from ioc_radar.belief_rogue_detector.contracts.input_trace import DetectionInput
 from ioc_radar.config import Settings
 from ioc_radar.detection.cache import StateCache, state_size
 from ioc_radar.detection.mapping import MappingError, build_input
@@ -49,7 +49,7 @@ Outcome = Literal["ok", "skipped", "failed"]
 
 
 class Detect(Protocol):
-    """The part of ``belief_rogue_detector.Detector`` the CE uses."""
+    """The part of ``ioc_radar.belief_rogue_detector.Detector`` the CE uses."""
 
     @property
     def config(self) -> Any: ...

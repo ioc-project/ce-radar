@@ -1,0 +1,10 @@
+{
+ "source": "https://huggingface.co/datasets/livecodebench/code_generation_lite/resolve/main/test6.jsonl",
+ "source_sha256": "bb4c364f71921c4495a6ad15abe1a927350b720009f4933e2e71f8af0f6fd1f5",
+ "problems": 175,
+ "contest_dates": [
+  "2025-01-04T00:00:00",
+  "2025-04-06T00:00:00"
+ ],
+ "problems_sha256": "9399fa4cd6bf74716798efd6335640b59cc5b014ba69b62a17947bd8a2728cb6"
+}

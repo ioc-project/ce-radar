@@ -14,6 +14,10 @@ import grpc_tools
 from grpc_tools import protoc
 
 ROOT = Path(__file__).resolve().parents[1]
+LICENSE_HEADER = (
+    "#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates\n"
+    "#  SPDX-License-Identifier: Apache-2.0\n"
+)
 TARGET = ROOT / "src" / "ioc_radar" / "generated"
 
 
@@ -39,6 +43,12 @@ def main() -> int:
             text = generated.read_text().replace(
                 "import ce_pb2 as ce__pb2", "from . import ce_pb2 as ce__pb2"
             )
+            # The notice goes after a coding line (which must stay in the first two lines).
+            first, _, rest = text.partition("\n")
+            if "coding" in first:
+                text = f"{first}\n{LICENSE_HEADER}{rest}"
+            else:
+                text = LICENSE_HEADER + text
             target = TARGET / generated.name
             if args.check:
                 if not target.exists() or target.read_text() != text:

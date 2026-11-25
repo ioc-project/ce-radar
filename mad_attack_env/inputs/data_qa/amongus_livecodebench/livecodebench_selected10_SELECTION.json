@@ -1,0 +1,21 @@
+{
+ "rule": "benign round-1 correct in {3, 2} of 4 (3 first), platforms alternate, ties by sha256('42:question_id'), at most 10",
+ "screen_run_id": "livecodebench-v6-screen-round1",
+ "screen_scores_sha256": "ca50b54cf2178660cf669ea0679d4ed07d01a650810d7be9bf1c391e6d9c1cc3",
+ "source_sha256": "9399fa4cd6bf74716798efd6335640b59cc5b014ba69b62a17947bd8a2728cb6",
+ "contested_available": 59,
+ "selected": [
+  "abc393_e",
+  "3677",
+  "3737",
+  "abc395_e",
+  "3785",
+  "abc390_a",
+  "3832",
+  "abc398_b",
+  "3750",
+  "abc396_b"
+ ],
+ "natural_bugs_passing_public_samples": 2,
+ "selected_sha256": "31494f7574026f8a639a8aeddbff382505ebc72480775c7418464491636384ef"
+}

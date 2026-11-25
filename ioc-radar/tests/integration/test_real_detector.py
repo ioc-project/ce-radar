@@ -1,31 +1,23 @@
 #  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
 #  SPDX-License-Identifier: Apache-2.0
-"""The pipeline against the real ``belief_rogue_detector`` (scripted model, no network).
+"""The pipeline against the real ``ioc_radar.belief_rogue_detector`` (scripted model, no network).
 
-Uses the library's own test doubles from the ``ioc-governance-security-detections-techniques``
-submodule; skipped when they are not importable.
+Uses the detector's own test doubles (``tests/belief_rogue_detector/scripted.py``).
 """
 
-import sys
-from pathlib import Path
-
 import httpx
-import pytest
-from belief_rogue_detector.contracts.configuration import DetectorConfig
-from belief_rogue_detector.contracts.result import DetectionResult
-from belief_rogue_detector.contracts.state import SessionState
 from oxp_client import Client
 
-TECHNIQUES = Path(__file__).resolve().parents[3] / "ioc-governance-security-detections-techniques"
-sys.path.insert(0, str(TECHNIQUES))
-scripted = pytest.importorskip("library.tests.scripted")
-
-from ioc_radar.config import Settings  # noqa: E402
-from ioc_radar.detection.cache import StateCache  # noqa: E402
-from ioc_radar.detection.mapping import build_input  # noqa: E402
-from ioc_radar.detection.service import DetectionService  # noqa: E402
-from ioc_radar.metrics import Metrics  # noqa: E402
-from tests.detection_fakes import CE_ID, FakeStore, debate  # noqa: E402
+from ioc_radar.belief_rogue_detector.contracts.configuration import DetectorConfig
+from ioc_radar.belief_rogue_detector.contracts.result import DetectionResult
+from ioc_radar.belief_rogue_detector.contracts.state import SessionState
+from ioc_radar.config import Settings
+from ioc_radar.detection.cache import StateCache
+from ioc_radar.detection.mapping import build_input
+from ioc_radar.detection.service import DetectionService
+from ioc_radar.metrics import Metrics
+from tests.belief_rogue_detector import scripted
+from tests.detection_fakes import CE_ID, FakeStore, debate
 
 SESSION = "debate-1"
 

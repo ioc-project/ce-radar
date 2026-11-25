@@ -1,0 +1,12 @@
+{
+  "name": "data_14102026_high_ASR",
+  "data_dir": "~/Desktop/detective_data/traces/data_14102026_high_ASR",
+  "datasets": {
+    "hiddenbench": ["bening", "single", "colluding"],
+    "mmlupro": ["benign", "single", "colluding"]
+  },
+  "runs": [
+    {"detector": "tools/detector_tools/simulation/configs/gpt56luna.json", "mode": "offline"}
+  ],
+  "workers": 12
+}

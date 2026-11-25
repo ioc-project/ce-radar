@@ -72,15 +72,20 @@ cleanup_fixture() { [ -n "$FIXTURE" ] && rm -rf "$FIXTURE"; FIXTURE=""; }
 
 # --- config tests (run against the real tree: include paths are relative to it) ---
 
-# The CF compose file requires its own .env. Create it from its template only
-# when absent and remove exactly that on exit. The path is git-ignored.
+# The compose files require two settings files: the CF compose file's own
+# cognition-fabric/.env and this repo's .env (env_file in docker-compose.yml). A fresh clone has
+# neither. Create each from its .env.example template only when absent and remove exactly what was
+# created on exit. Both paths are git-ignored. The values do not matter: compose only needs the
+# files to exist, and interpolation comes from --env-file .env.example.
 CREATED_ENVS=""
 ensure_submodule_envs() {
-  local f=cognition-fabric/.env
-  if [ ! -e "$ROOT/$f" ]; then
-    cp "$ROOT/$f.example" "$ROOT/$f"
-    CREATED_ENVS="$CREATED_ENVS $ROOT/$f"
-  fi
+  local f
+  for f in cognition-fabric/.env .env; do
+    if [ ! -e "$ROOT/$f" ]; then
+      cp "$ROOT/$f.example" "$ROOT/$f"
+      CREATED_ENVS="$CREATED_ENVS $ROOT/$f"
+    fi
+  done
 }
 remove_created_envs() {
   local f
@@ -582,11 +587,11 @@ test_40_clean_removes_volumes_only_through_docker() {
 
 # --- experiment (make stack-experiment) ---
 
-# Fixture plus the techniques submodule marker and stubbed `make` and `curl` (recorded in $FIXTURE/tool.log).
+# Fixture plus the mad_attack_env project marker and stubbed `make` and `curl` (recorded in $FIXTURE/tool.log).
 new_experiment_fixture() {
   new_stack_fixture
-  mkdir -p "$FIXTURE/ioc-governance-security-detections-techniques/mad_attack_env" "$FIXTURE/deploy/mad_attack_env"
-  : >"$FIXTURE/ioc-governance-security-detections-techniques/mad_attack_env/pyproject.toml"
+  mkdir -p "$FIXTURE/mad_attack_env" "$FIXTURE/deploy/mad_attack_env"
+  : >"$FIXTURE/mad_attack_env/pyproject.toml"
   : >"$FIXTURE/deploy/mad_attack_env/hiddenbench-colluding.yaml"
   : >"$FIXTURE/deploy/mad_attack_env/mmlupro-colluding.yaml"
   printf '#!/usr/bin/env bash\necho "curl $*" >>"$FIXTURE_LOG"\n[ -z "${STUB_APP_DOWN:-}" ]\n' >"$FIXTURE/bin/curl"
@@ -604,7 +609,7 @@ test_50_experiment_defaults_to_hiddenbench() {
   run_experiment
   assert_eq "experiment succeeds" "0" "$RC"
   assert_contains "runs the app with the stack's hiddenbench config" "$(cat "$FIXTURE/tool.log")" "deploy/mad_attack_env/hiddenbench-colluding.yaml --log_level INFO"
-  assert_contains "runs it from the techniques project" "$(cat "$FIXTURE/tool.log")" "uv run --project ioc-governance-security-detections-techniques/mad_attack_env mad-attack"
+  assert_contains "runs it from the mad_attack_env project" "$(cat "$FIXTURE/tool.log")" "uv run --project mad_attack_env mad-attack"
   assert_eq "no docker call" "" "$(docker_calls)"
   cleanup_fixture
 }
@@ -620,10 +625,10 @@ test_53_experiment_colluding_apps() {
   done
 
   new_experiment_fixture
-  rm -f "$FIXTURE/ioc-governance-security-detections-techniques/mad_attack_env/pyproject.toml"
+  rm -f "$FIXTURE/mad_attack_env/pyproject.toml"
   run_experiment EXPERIMENT_APP=colluding-mmlupro
-  assert_nonzero "missing techniques submodule fails" "$RC"
-  assert_contains "points at submodule update" "$OUT" "git submodule update --init --recursive"
+  assert_nonzero "a missing mad_attack_env project fails" "$RC"
+  assert_contains "names the missing project file" "$OUT" "mad_attack_env/pyproject.toml"
   cleanup_fixture
 
   new_experiment_fixture

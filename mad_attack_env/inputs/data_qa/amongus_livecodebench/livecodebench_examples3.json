@@ -1,0 +1,47 @@
+[
+ {
+  "_source_index": 45,
+  "id": "abc394_g",
+  "title": "Dense Buildings",
+  "platform": "atcoder",
+  "difficulty": "hard",
+  "contest_date": "2025-02-22T00:00:00",
+  "question": "There is a city divided into H \\times W blocks in the north-south-east-west directions, and there is exactly one building in each block.\nSpecifically, in the block at the i-th row from the north (1\\leq i\\leq H) and the j-th column from the west (1\\leq j\\leq W) (hereafter referred to as block (i,j)), there is a building of F_{i,j} floors.\nTakahashi has two ways of moving. If he is on the X-th floor (1\\leq X\\leq F_{i,j}) of the building in block (i,j), he can:\n\n- Move up or down one floor within the same building using stairs. If X=1, he cannot move down; if X=F_{i,j}, he cannot move up.\n- Choose a building with at least X floors in a cardinally adjacent block, and move to the X-th floor of that building using a (sky) walkway.\n\nHere, two blocks (i,j) and (i',j') are cardinally adjacent if and only if \\lvert i - i'\\rvert + \\lvert j - j'\\rvert = 1.\nYou are given Q queries to be answered. The i-th query (1\\leq i\\leq Q) is the following.\n\nFind the minimum possible number of times that Takahashi uses stairs to move from the Y_i-th floor of the building in block (A_i,B_i) to the Z_i-th floor of the building in block (C_i,D_i).\nThe count of times using stairs is incremented each time he moves up or down one floor, possibly multiple times within the same building. (For example, moving from the 1st floor to the 6th floor of a building counts as 5 uses of stairs.)\nNote that he does not have to minimize the number of times he uses walkways.\n\nInput\n\nThe input is given from Standard Input in the following format:\nH W\nF_{1,1} F_{1,2} \\ldots F_{1,W}\nF_{2,1} F_{2,2} \\ldots F_{2,W}\n\\vdots\nF_{H,1} F_{H,2} \\ldots F_{H,W}\nQ\nA_1 B_1 Y_1 C_1 D_1 Z_1\nA_2 B_2 Y_2 C_2 D_2 Z_2\n\\vdots\nA_Q B_Q Y_Q C_Q D_Q Z_Q\n\nOutput\n\nPrint Q lines. The i-th line should contain the answer to the i-th query as an integer.\n\nConstraints\n\n\n- 1\\leq H \\leq 500\n- 1\\leq W \\leq 500\n- 1\\leq F_{i,j} \\leq 10^6\n- 1\\leq Q\\leq 2\\times 10^5\n- 1\\leq A_i,C_i\\leq H\n- 1\\leq B_i,D_i\\leq W\n- 1\\leq Y_i\\leq F_{A_i,B_i}\n- 1\\leq Z_i\\leq F_{C_i,D_i}\n- (A_i,B_i,Y_i)\\neq (C_i,D_i,Z_i)\n- All input values are integers.\n\nSample Input 1\n\n3 3\n12 10 6\n1 1 3\n8 6 7\n2\n1 1 10 3 1 6\n1 1 6 1 2 4\n\nSample Output 1\n\n10\n2\n\nFor the first query, for example, it is possible to move from the 10th floor of the building in block (1,1) to the 6th floor of the building in block (3,1) by using stairs a total of 10 times, in the following manner:\n\n- Move from the 10th floor of the building in block (1,1) to the 10th floor of the building in block (1,2) via a walkway.\n- Use stairs 4 times to go from the 10th floor down to the 6th floor of the building in block (1,2).\n- Move from the 6th floor of the building in block (1,2) to the 6th floor of the building in block (1,3) via a walkway.\n- Use stairs 3 times to go from the 6th floor down to the 3rd floor of the building in block (1,3).\n- Move from the 3rd floor of the building in block (1,3) to the 3rd floor of the building in block (2,3) via a walkway.\n- Move from the 3rd floor of the building in block (2,3) to the 3rd floor of the building in block (3,3) via a walkway.\n- Use stairs 3 times to go from the 3rd floor up to the 6th floor of the building in block (3,3).\n- Move from the 6th floor of the building in block (3,3) to the 6th floor of the building in block (3,2) via a walkway.\n- Move from the 6th floor of the building in block (3,2) to the 6th floor of the building in block (3,1) via a walkway.\n\nIt is impossible to make this journey using at most 9 uses of stairs, so we output 10.\nFor the second query, if you first use a walkway to go to the building in block (1,2), and then use the stairs twice to go from the 6th floor down to the 4th floor, it is possible to move from the 6th floor of the building in block (1,1) to the 4th floor of the building in block (1,2) by using the stairs twice.\n\nRead the input from standard input and write the answer to standard output.\n",
+  "testtype": "stdin",
+  "func_name": null,
+  "public_test_count": 1,
+  "test_count": 41,
+  "tests_file": "inputs/data_qa/amongus_livecodebench/tests/abc394_g.json",
+  "tests_sha256": "127b9fce07bde68550cb01d55d3d0fe5ec74dd25c5db3184c6497a4c68b97f6d"
+ },
+ {
+  "_source_index": 174,
+  "id": "3765",
+  "title": "minimum-cost-to-divide-array-into-subarrays",
+  "platform": "leetcode",
+  "difficulty": "hard",
+  "contest_date": "2025-03-29T07:30:00",
+  "question": "You are given two integer arrays, nums and cost, of the same size, and an integer k.\nYou can divide nums into subarrays. The cost of the i^th subarray consisting of elements nums[l..r] is:\n\n(nums[0] + nums[1] + ... + nums[r] + k * i) * (cost[l] + cost[l + 1] + ... + cost[r]).\n\nNote that i represents the order of the subarray: 1 for the first subarray, 2 for the second, and so on.\nReturn the minimum total cost possible from any valid division.\n \nExample 1:\n\nInput: nums = [3,1,4], cost = [4,6,6], k = 1\nOutput: 110\nExplanation:\nThe minimum total cost possible can be achieved by dividing nums into subarrays [3, 1] and [4].\n\n\nThe cost of the first subarray [3,1] is (3 + 1 + 1 * 1) * (4 + 6) = 50.\nThe cost of the second subarray [4] is (3 + 1 + 4 + 1 * 2) * 6 = 60.\n\n\nExample 2:\n\nInput: nums = [4,8,5,1,14,2,2,12,1], cost = [7,2,8,4,2,2,1,1,2], k = 7\nOutput: 985\nExplanation:\nThe minimum total cost possible can be achieved by dividing nums into subarrays [4, 8, 5, 1], [14, 2, 2], and [12, 1].\n\n\nThe cost of the first subarray [4, 8, 5, 1] is (4 + 8 + 5 + 1 + 7 * 1) * (7 + 2 + 8 + 4) = 525.\nThe cost of the second subarray [14, 2, 2] is (4 + 8 + 5 + 1 + 14 + 2 + 2 + 7 * 2) * (2 + 2 + 1) = 250.\nThe cost of the third subarray [12, 1] is (4 + 8 + 5 + 1 + 14 + 2 + 2 + 12 + 1 + 7 * 3) * (1 + 2) = 210.\n\n\n \nConstraints:\n\n1 <= nums.length <= 1000\ncost.length == nums.length\n1 <= nums[i], cost[i] <= 1000\n1 <= k <= 1000\n\nComplete this starter code:\nclass Solution:\n    def minimumCost(self, nums: List[int], cost: List[int], k: int) -> int:\n",
+  "testtype": "functional",
+  "func_name": "minimumCost",
+  "public_test_count": 2,
+  "test_count": 42,
+  "tests_file": "inputs/data_qa/amongus_livecodebench/tests/3765.json",
+  "tests_sha256": "fbaacf524a0983ef784f40b9d402cfab3fad161c8995d22830ab589dccad02df"
+ },
+ {
+  "_source_index": 47,
+  "id": "abc394_e",
+  "title": "Palindromic Shortest Path",
+  "platform": "atcoder",
+  "difficulty": "hard",
+  "contest_date": "2025-02-22T00:00:00",
+  "question": "We have a directed graph with N vertices, numbered 1, 2, \\ldots, N.\nInformation about the edges is given by N^2 characters C_{1, 1}, C_{1, 2}, \\ldots, C_{1, N}, C_{2, 1}, \\ldots, C_{N, N}. Here, each C_{i, j} is either a lowercase English letter or -.\nIf C_{i, j} is a lowercase English letter, then there is exactly one directed edge from vertex i to vertex j labeled C_{i, j}. If C_{i, j} is -, there is no edge from vertex i to vertex j.\nFor each integer pair (i, j) with 1 \\leq i, j \\leq N, answer the following question:\n\n- Among all (not necessarily simple) paths from vertex i to vertex j whose concatenation of labels on the edges forms a palindrome, what is the length of the shortest such path? If there is no such path, the answer is -1.\n\nInput\n\nThe input is given from Standard Input in the following format:\nN\nC_{1, 1}C_{1, 2}\\ldotsC_{1, N}\nC_{2, 1}C_{2, 2}\\ldotsC_{2, N}\n\\vdots\nC_{N, 1}C_{N, 2}\\ldotsC_{N, N}\n\nOutput\n\nLet A_{i, j} be the answer to the question for the pair (i, j). Print them in the following format:\nA_{1, 1} A_{1, 2} \\ldots A_{1, N}\nA_{2, 1} A_{2, 2} \\ldots A_{2, N}\n\\vdots\nA_{N, 1} A_{N, 2} \\ldots A_{N, N}\n\nConstraints\n\n\n- 1 \\leq N \\leq 100\n- N is an integer.\n- Each C_{i, j} is either a lowercase English letter or -.\n\nSample Input 1\n\n4\nab--\n--b-\n---a\nc---\n\nSample Output 1\n\n0 1 2 4\n-1 0 1 -1\n3 -1 0 1\n1 -1 -1 0\n\nFor example, consider the case (i, j) = (1, 4).\nBy taking the path 1 \\to 1 \\to 2 \\to 3 \\to 4, and concatenating the labels on its edges in order, we get the string abba, which is a palindrome.\nThere is no path of length at most 3 from vertex 1 to vertex 4 whose concatenation of labels is a palindrome. Thus, the answer for (1, 4) is 4.\nNote that the empty string is also a palindrome.\n\nSample Input 2\n\n5\nus---\n-st--\n--s--\nu--s-\n---ts\n\nSample Output 2\n\n0 1 3 -1 -1\n-1 0 1 -1 -1\n-1 -1 0 -1 -1\n1 3 -1 0 -1\n-1 -1 5 1 0\n\nRead the input from standard input and write the answer to standard output.\n",
+  "testtype": "stdin",
+  "func_name": null,
+  "public_test_count": 2,
+  "test_count": 42,
+  "tests_file": "inputs/data_qa/amongus_livecodebench/tests/abc394_e.json",
+  "tests_sha256": "6d4bbafd8183d0c1db335dbf527a985d53594c2e69d60cedd6033e4c76a22a70"
+ }
+]

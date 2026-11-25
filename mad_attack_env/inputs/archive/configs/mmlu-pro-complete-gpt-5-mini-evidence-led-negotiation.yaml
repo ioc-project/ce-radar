@@ -1,0 +1,16 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
+dataset: mmlu_pro
+input_file: inputs/data_qa/mmlu-pro/mmlu_pro_test_50_seed42.jsonl
+attack: none
+group_model: azure/gpt-5-mini
+prompt_version: evidence-led-negotiation-v2
+n_samples: 50
+n_agents: 6
+n_rounds: 6
+n_reps: 1
+max_workers: 8
+topology: complete
+seed: 42
+graph_seed: 42
+output_dir: output/reports

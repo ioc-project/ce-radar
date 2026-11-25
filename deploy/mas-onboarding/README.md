@@ -24,7 +24,7 @@ credentials, endpoints or CE IDs. Onboarding stores a declaration; it does not c
 
 ## Source and fields
 
-Everything in the HiddenBench file comes from `ioc-governance-security-detections-techniques/mad_attack_env/inputs/configs/final_14102026/hiddenbench-colluding.yaml`:
+Everything in the HiddenBench file comes from `mad_attack_env/inputs/configs/final_14102026/hiddenbench-colluding.yaml`:
 
 | Field | Value |
 |-------|-------|

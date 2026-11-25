@@ -5,9 +5,9 @@ import threading
 
 import httpx
 import pytest
-from belief_rogue_detector.contracts.configuration import DetectorConfig
 from oxp_client import Client
 
+from ioc_radar.belief_rogue_detector.contracts.configuration import DetectorConfig
 from ioc_radar.config import Settings
 from ioc_radar.detection.cache import StateCache
 from ioc_radar.detection.service import DetectionService
