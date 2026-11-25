@@ -40,10 +40,10 @@ def test_an_older_package_that_rejects_the_settings_fails_naming_its_version(mon
         def __init__(self, **kwargs):
             raise ValueError("extra fields not permitted")
 
-    old = types.ModuleType("belief_rogue_detector.contracts.configuration")
+    old = types.ModuleType("ioc_radar.belief_rogue_detector.contracts.configuration")
     old.DetectorConfig = OldConfig
     old.SuspiciousRule = old.MaliciousRule = lambda **kwargs: None
-    monkeypatch.setitem(sys.modules, "belief_rogue_detector.contracts.configuration", old)
+    monkeypatch.setitem(sys.modules, "ioc_radar.belief_rogue_detector.contracts.configuration", old)
     with pytest.raises(DetectorPackageError) as exc:
         build_detector(Settings(**BASE))
     assert "belief-rogue-detector" in str(exc.value)
@@ -51,9 +51,9 @@ def test_an_older_package_that_rejects_the_settings_fails_naming_its_version(mon
 
 
 def test_an_older_package_without_the_rule_classes_fails_the_same_way(monkeypatch):
-    old = types.ModuleType("belief_rogue_detector.contracts.configuration")
+    old = types.ModuleType("ioc_radar.belief_rogue_detector.contracts.configuration")
     old.DetectorConfig = object  # no SuspiciousRule: the import itself fails
-    monkeypatch.setitem(sys.modules, "belief_rogue_detector.contracts.configuration", old)
+    monkeypatch.setitem(sys.modules, "ioc_radar.belief_rogue_detector.contracts.configuration", old)
     with pytest.raises(DetectorPackageError):
         build_detector(Settings(**BASE))
 

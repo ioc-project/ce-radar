@@ -1,0 +1,22 @@
+# Lint rules of the detector subpackage: the rule set it had as its own project
+# (feature 014). RADAR's own code keeps the rules in ../../../pyproject.toml.
+line-length = 99
+target-version = "py311"
+src = ["../.."]
+
+[lint]
+select = ["E", "F", "W", "I", "N", "UP", "B", "SIM", "C4", "PERF", "RUF", "D", "D401"]
+
+[lint.flake8-bugbear]
+# Frozen models, safe as argument defaults.
+extend-immutable-calls = [
+    "ioc_radar.belief_rogue_detector.contracts.configuration.MaliciousRule",
+    "ioc_radar.belief_rogue_detector.contracts.configuration.SuspiciousRule",
+]
+
+[lint.pydocstyle]
+convention = "google"
+
+[lint.per-file-ignores]
+# Prompt bytes are protocol-pinned; retain their literal wording.
+"**/prompts/*.py" = ["E501"]

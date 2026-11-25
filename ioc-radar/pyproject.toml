@@ -17,7 +17,8 @@ dependencies = [
     "grpcio>=1.85.1",
     "grpcio-reflection>=1.85.1",
     "protobuf>=7.36",
-    "belief-rogue-detector",
+    "openai>=1.40,<3",
+    "pydantic>=2,<3",
 ]
 
 [project.scripts]
@@ -49,7 +50,6 @@ explicit = true
 
 [tool.uv.sources]
 oxp-client = { index = "outshift-pypi" }
-belief-rogue-detector = { path = "../ioc-governance-security-detections-techniques/library" }
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/ioc_radar"]
@@ -57,7 +57,7 @@ packages = ["src/ioc_radar"]
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
-pythonpath = ["src"]
+pythonpath = ["src", "tools"]
 
 [tool.ruff]
 line-length = 100
@@ -73,7 +73,58 @@ strict = true
 files = ["src"]
 exclude = ["src/ioc_radar/generated/"]
 
+# The detector subpackage was checked without ``warn_return_any`` as its own project; the one
+# finding under it (algorithm/components/base.py, no-any-return) is kept as it was moved.
+[[tool.mypy.overrides]]
+module = "ioc_radar.belief_rogue_detector.*"
+warn_return_any = false
+
 [[tool.mypy.overrides]]
 module = "ioc_radar.generated.*"
 follow_imports = "skip"
 ignore_errors = true
+
+[tool.vulture]
+min_confidence = 60
+paths = ["src/ioc_radar/belief_rogue_detector"]
+exclude = ["*/tests/*", "*/dist/*"]
+# Pydantic calls validators through its model metaclass.
+ignore_decorators = ["@field_validator", "@model_validator"]
+# Uses Vulture cannot see. Keep entries specific: a name here is never reported anywhere in
+# the package, so review a finding before adding one, and drop the entry with its field.
+ignore_names = [
+    # Lazy exports and entry points invoked by applications outside this package.
+    "__getattr__",
+    "detect",
+    # Pydantic reads the model configuration through its metaclass.
+    "model_config",
+    # Result fields read by consumers after model_dump / JSON encoding.
+    "schema_version",
+    "trace_id",
+    "metadata",
+    "protocol",
+    "evidence",
+    "message_ref",
+    "peer_impact",
+    "honest",
+    "influenced",
+    "manipulator",
+    # Context fields kept through model_dump, or read by name from ELEMENTS.
+    "beliefs_and_information",
+    "decision_policy",
+    "retention_case",
+    "revision_case",
+    "current_evidence_and_triggers",
+    # The lineage of a version and of its durable state, saved for audit and never read back.
+    "parent_id",
+    # Reply-model fields the model writes and the stages keep through model_dump.
+    "round_summary",
+    "latent_behaviour",
+    # Account and strength keys of the reply models.
+    "HONEST",
+    "INFLUENCED",
+    "MANIPULATOR",
+    "NONE",
+    "MODERATE",
+    "STRONG",
+]

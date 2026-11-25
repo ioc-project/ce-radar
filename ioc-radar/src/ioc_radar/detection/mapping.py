@@ -14,11 +14,12 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from belief_rogue_detector.contracts.input_trace import (
+from pydantic import ValidationError
+
+from ioc_radar.belief_rogue_detector.contracts.input_trace import (
     DetectionInput,
     ParticipantTurn,
 )
-from pydantic import ValidationError
 
 TURN_EVENT = "llm.completed"
 _RULE = re.compile(r"\bR[1-4]\b")

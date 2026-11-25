@@ -12,14 +12,14 @@ import sys
 from collections.abc import AsyncIterator, Mapping
 from contextlib import AsyncExitStack, asynccontextmanager
 
-import belief_rogue_detector
 import httpx
 import uvicorn
-from belief_rogue_detector.contracts.configuration import LLMSettings
-from belief_rogue_detector.detector import Detector
 from fastapi import FastAPI
 from pydantic import ValidationError
 
+from ioc_radar import belief_rogue_detector
+from ioc_radar.belief_rogue_detector.contracts.configuration import LLMSettings
+from ioc_radar.belief_rogue_detector.detector import Detector
 from ioc_radar.checker import OxpChecker, Sleep
 from ioc_radar.config import Settings, format_errors
 from ioc_radar.detection.cache import StateCache
@@ -161,9 +161,9 @@ def build_detector(settings: Settings) -> Detector:
     unreachable endpoint never fails startup; credentials come from ``OPENAI_*``.
 
     Raises ``DetectorPackageError`` naming the installed package version when the package
-    lacks the verdict rules this CE configures (an image built before a submodule update)."""
+    lacks the verdict rules this CE configures."""
     try:
-        from belief_rogue_detector.contracts.configuration import (
+        from ioc_radar.belief_rogue_detector.contracts.configuration import (
             DetectorConfig,
             MaliciousRule,
             SuspiciousRule,
@@ -187,7 +187,7 @@ def build_detector(settings: Settings) -> Detector:
         version = getattr(belief_rogue_detector, "__version__", "unknown")
         raise DetectorPackageError(
             f"belief-rogue-detector {version} does not accept the detector settings "
-            f"({type(exc).__name__}); rebuild the image after a submodule update"
+            f"({type(exc).__name__}); rebuild the image"
         ) from None
     llm = LLMSettings(
         max_attempts=settings.detector_max_attempts, timeout_s=settings.detector_timeout_seconds

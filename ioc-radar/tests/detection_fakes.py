@@ -10,8 +10,8 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
-from belief_rogue_detector.contracts.configuration import DetectorConfig
 
+from ioc_radar.belief_rogue_detector.contracts.configuration import DetectorConfig
 from ioc_radar.store import item_namespace
 
 STATE_VERSION = "belief-rogue-detector-state/v13"
