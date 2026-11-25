@@ -22,6 +22,7 @@ services:
       IOCCE_PORT: 9100
       IOCCE_GRPC_PORT: 50051
       IOCCE_LOG_LEVEL: debug
+      IOCCE_DETECTOR_MODEL: ${IOCCE_DETECTOR_MODEL:?azure/gpt-5.6-luna}
     depends_on:
       ioc-scale-cfn-svc:
         condition: service_healthy
