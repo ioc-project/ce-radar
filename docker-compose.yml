@@ -3,7 +3,7 @@
 # RabbitMQ, Neo4j, ClickHouse, OTel collector); start with `make stack-up`.
 # Not started from it: noa-trip-planner (profile full-mas) and the demo CE (profile demo-ce, see
 # deploy/docker-compose.cf-overrides.yml); mad_attack_env and ioc-radar replace them.
-name: ioc-governance-security-detections-ce
+name: ioc-ce
 
 include:
   # CF platform. The override mounts this repo's collector config. env_file gives the included file

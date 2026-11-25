@@ -87,8 +87,8 @@ One command starts the whole pipeline on your machine: the platform from `cognit
 **Steps**
 
 ```bash
-git clone --recurse-submodules <repo-url> && cd ioc-governance-security-detections-ce   # 1
-make stack-setup                                                                        # 2 creates the settings files, lists what is blank
+git clone --recurse-submodules https://github.com/cisco-eti/radar && cd radar   # 1
+make stack-setup                                                                # 2 creates the settings files, lists what is blank
 $EDITOR cognition-fabric/.env                                                            # 3 gateway keys and URL, NEXTAUTH_SECRET
 make stack-up                                                                           # 4 waits until services are ready
 curl -s localhost:9100/health                                                           # 5 CE health; "oxp": "reachable" once the OXP API is up
@@ -135,7 +135,7 @@ curl -s localhost:9100/metrics | grep '^callback_events_total'       # counts pe
 
 ## Upgrading from the previous project name
 
-The project was renamed to `ioc-radar` (feature 013): folder, package, service, image, CE name, CI workflow and store namespaces (`ioc.ce.radar.*`). Stop the stack before updating, remove containers and images of the previous name, check that your `.env` does not still set `IOCCE_CE_HOST` or `IOCCE_CE_NAME` to it, and expect the CE to register under the new name with a new `ce_id`. Results stored under the previous namespaces are no longer read. The steps are in [`specs/013-rename-to-ioc-radar/quickstart.md`](specs/013-rename-to-ioc-radar/quickstart.md).
+The project was renamed to `ioc-radar` (feature 013): folder, package, service, image, CE name, CI workflow and store namespaces (`ioc.ce.radar.*`). Stop the stack before updating, remove containers and images of the previous name, check that your `.env` does not still set `IOCCE_CE_HOST` or `IOCCE_CE_NAME` to it, and expect the CE to register under the new name with a new `ce_id`. Results stored under the previous namespaces are no longer read. The repository is now `cisco-eti/radar` and the Compose project is `ioc-ce`, so the network and the CF named volumes get new names: data stored under the old project prefix is not picked up (list leftovers with `docker volume ls`, remove with `docker volume rm`), and the old stack must be stopped with `make stack-down` before you update. Point your remote at the new URL with `git remote set-url origin https://github.com/cisco-eti/radar`. The steps are in [`specs/013-rename-to-ioc-radar/quickstart.md`](specs/013-rename-to-ioc-radar/quickstart.md).
 
 ## Features
 

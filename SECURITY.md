@@ -13,7 +13,7 @@ seriously. Thank you for improving the security of this project. We
 appreciate your dedication to responsible disclosure and will make every effort
 to acknowledge your contributions.
 
-`ioc-governance-security-detections-ce` leverages GitHub's private vulnerability reporting.
+`radar` leverages GitHub's private vulnerability reporting.
 
 To learn more about this feature and how to submit a vulnerability report,
 review [GitHub's documentation on private reporting](https://docs.github.com/code-security/security-advisories/guidance-on-reporting-and-writing-information-about-vulnerabilities/privately-reporting-a-security-vulnerability).
