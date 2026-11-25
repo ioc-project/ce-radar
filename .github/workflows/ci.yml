@@ -9,6 +9,9 @@ on:
     paths:
       - 'ioc-radar/**'
       - 'mad_attack_env/**'
+      - 'scripts/bash/**'
+      - '.gitmodules'
+      - 'docs/migrations/**'
       - '.github/workflows/ci.yml'
   workflow_dispatch:
 
@@ -35,6 +38,15 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run mypy
       - run: uv run pytest --cov=ioc_radar --cov-fail-under=80
+
+  reference-check:
+    name: no reference to the previous name or the removed techniques repository
+    runs-on:
+      group: ${{ vars.DEFAULT_ARC_RUNNERS }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/bash/test-check-no-old-name.sh
+      - run: scripts/bash/check-no-old-name.sh
 
   attack-env:
     name: mad_attack_env lint and test
