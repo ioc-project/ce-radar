@@ -130,9 +130,7 @@ async def test_slow_response_fails_within_the_deadline():
 
     cfn = FakeCfn(handler=hang)
     started = asyncio.get_running_loop().time()
-    identity = await register_ce(
-        make_settings(cfn_timeout_seconds=0.1), transport=cfn.transport
-    )
+    identity = await register_ce(make_settings(cfn_timeout_seconds=0.1), transport=cfn.transport)
     assert identity is None
     assert asyncio.get_running_loop().time() - started < 1
 
@@ -143,9 +141,7 @@ async def test_deadline_covers_post_and_patch_together():
         return conflict() if request.method == "POST" else updated()
 
     cfn = FakeCfn(handler=handler)
-    identity = await register_ce(
-        make_settings(cfn_timeout_seconds=0.2), transport=cfn.transport
-    )
+    identity = await register_ce(make_settings(cfn_timeout_seconds=0.2), transport=cfn.transport)
     assert identity is None  # 0.15 s each is fine alone, not together
 
 

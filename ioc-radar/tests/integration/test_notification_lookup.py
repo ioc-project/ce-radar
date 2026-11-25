@@ -46,7 +46,9 @@ def test_summary_is_logged_after_a_lookup(caplog):
         assert wait_for(lambda: "Agents (2):" in caplog.text)
     (request,) = cfn.requests
     assert request.method == "GET"
-    assert str(request.url) == "http://cfn.test:9002/api/multi-agentic-systems/mas-one?metadata=true"
+    assert (
+        str(request.url) == "http://cfn.test:9002/api/multi-agentic-systems/mas-one?metadata=true"
+    )
     assert "secret-" not in caplog.text
     assert "mas.updated" in caplog.text
 
@@ -67,9 +69,9 @@ def test_failing_lookup_still_answers_200_and_warns(caplog):
     ]
     for reply in replies:
         cfn = FakeCfn(post=[reply], handler=None)
-        cfn._handler = lambda request, reply=reply: (_ for _ in ()).throw(reply) if isinstance(
-            reply, Exception
-        ) else reply
+        cfn._handler = lambda request, reply=reply: (
+            (_ for _ in ()).throw(reply) if isinstance(reply, Exception) else reply
+        )
         caplog.clear()
         with caplog.at_level(logging.INFO), TestClient(make_app(cfn)) as client:
             assert post(client).status_code == 200

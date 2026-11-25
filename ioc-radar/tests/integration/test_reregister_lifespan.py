@@ -60,9 +60,7 @@ def test_no_loop_when_the_first_attempt_succeeded():
 def test_no_loop_without_a_cfn_url_or_with_zero_attempts():
     cfn = FakeCfn(post=[created()])
     for overrides in ({"cfn_url": None}, {"cfn_retry_max_attempts": 0}):
-        app = create_app(
-            make_settings(**overrides), run_checker=False, cfn_transport=cfn.transport
-        )
+        app = create_app(make_settings(**overrides), run_checker=False, cfn_transport=cfn.transport)
         with TestClient(app):
             time.sleep(0.2)
     assert cfn.requests == []
