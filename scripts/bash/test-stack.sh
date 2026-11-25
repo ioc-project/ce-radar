@@ -72,15 +72,20 @@ cleanup_fixture() { [ -n "$FIXTURE" ] && rm -rf "$FIXTURE"; FIXTURE=""; }
 
 # --- config tests (run against the real tree: include paths are relative to it) ---
 
-# The CF compose file requires its own .env. Create it from its template only
-# when absent and remove exactly that on exit. The path is git-ignored.
+# The compose files require two settings files: the CF compose file's own
+# cognition-fabric/.env and this repo's .env (env_file in docker-compose.yml). A fresh clone has
+# neither. Create each from its .env.example template only when absent and remove exactly what was
+# created on exit. Both paths are git-ignored. The values do not matter: compose only needs the
+# files to exist, and interpolation comes from --env-file .env.example.
 CREATED_ENVS=""
 ensure_submodule_envs() {
-  local f=cognition-fabric/.env
-  if [ ! -e "$ROOT/$f" ]; then
-    cp "$ROOT/$f.example" "$ROOT/$f"
-    CREATED_ENVS="$CREATED_ENVS $ROOT/$f"
-  fi
+  local f
+  for f in cognition-fabric/.env .env; do
+    if [ ! -e "$ROOT/$f" ]; then
+      cp "$ROOT/$f.example" "$ROOT/$f"
+      CREATED_ENVS="$CREATED_ENVS $ROOT/$f"
+    fi
+  done
 }
 remove_created_envs() {
   local f
