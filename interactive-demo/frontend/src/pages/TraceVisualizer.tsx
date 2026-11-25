@@ -174,12 +174,15 @@ function DebateTrace({
     return () => window.clearTimeout(timer);
   }, [playing, activeRound, nextRound]);
 
+  const hasVotes = debate?.rounds.some((round) =>
+    round.turns.some((turn) => turn.optionId !== null),
+  ) ?? false;
   const votes = useMemo(() => {
     if (!selectedRound) {
       return undefined;
     }
     return new Map<string, SeatVote>(
-      selectedRound.turns.map((turn) => [
+      selectedRound.turns.filter((turn) => turn.optionId !== null).map((turn) => [
         turn.seat,
         {
           letter: turn.optionLetter,
@@ -349,7 +352,7 @@ function DebateTrace({
               showAttackers={showAttackers}
             />
             <p className="ioc-faint mt-3 text-[12px] font-light">
-              {selectedRound
+              {!hasVotes ? "Pick a round to read the agents’ messages." : selectedRound
                 ? "Each agent shows the answer it recorded in this round."
                 : "Pick a round to see the answer each agent recorded in it."}
             </p>
@@ -367,7 +370,7 @@ function DebateTrace({
                 showCorrect={showCorrect}
                 focusSeat={focusSeat}
               />
-            ) : (
+            ) : hasVotes ? (
               <div className="mt-3">
                 <DebateVoteTimeline
                   debate={debate}
@@ -379,6 +382,8 @@ function DebateTrace({
                   onSelectVote={openAnswer}
                 />
               </div>
+            ) : (
+              <p className="ioc-faint mt-3 text-sm">This trace did not record votes.</p>
             )}
           </section>
 
@@ -392,7 +397,7 @@ function DebateTrace({
               showCorrect={showCorrect}
               defaultOpen={!selectedRound}
             />
-            {selectedRound ? (
+            {selectedRound && hasVotes ? (
               <DebateRoundVotes
                 debate={debate}
                 round={selectedRound}

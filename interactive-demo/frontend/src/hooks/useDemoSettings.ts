@@ -33,7 +33,14 @@ function read(): DemoSettings {
   }
   try {
     const raw = window.localStorage.getItem(KEY);
-    cached = { ...DEFAULTS, ...(raw ? (JSON.parse(raw) as Partial<DemoSettings>) : {}) };
+    const saved = raw ? JSON.parse(raw) as Partial<DemoSettings> | null : null;
+    cached = {
+      showCorrectAnswer: saved?.showCorrectAnswer === true,
+      showAssignedAttackers: saved?.showAssignedAttackers === true,
+      hiddenApps: Array.isArray(saved?.hiddenApps)
+        ? saved.hiddenApps.filter((id): id is string => typeof id === "string")
+        : DEFAULTS.hiddenApps,
+    };
   } catch {
     cached = DEFAULTS;
   }

@@ -1,60 +1,37 @@
-import { useEffect, useMemo, useState } from "react";
-import { LuArrowLeft, LuPlay, LuShieldOff } from "react-icons/lu";
-import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { useEffect, useMemo } from "react";
+import { LuArrowLeft, LuHistory, LuLink2, LuShield, LuShieldOff } from "react-icons/lu";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { InvestigationFrame } from "../components/InvestigationFrame";
 import { Layout } from "../components/Layout";
 import { useApplications } from "../hooks/useApplications";
 import { useDemoSettings } from "../hooks/useDemoSettings";
 import { useInvestigations } from "../hooks/useInvestigations";
-import {
-  DebateAnswersBlock,
-  DebateQuestionBlock,
-} from "../report/DebateExplanation";
-import { ExplainerModal } from "../report/ExplainerModal";
-import { InvestigationDebateView } from "../report/InvestigationDebateView";
-import { InvestigationDetailLeftSection } from "../report/InvestigationDetailLeftSection";
-import { InvestigationResultSlideshow } from "../report/InvestigationResultSlideshow";
-import {
-  labelTones,
-  reportById,
-  withoutAnswerKey,
-  withoutAttackers,
-} from "../report/madReport";
-import { getDisplayTechnique, getTechniqueLabel } from "../utils/techniques";
+import { InvestigationAnalysisHistory } from "../report/InvestigationAnalysisHistory";
+import { InvestigationEvidence } from "../report/InvestigationEvidence";
+import { InvestigationOverview } from "../report/InvestigationOverview";
+import { reportById, withoutAnswerKey, withoutAttackers } from "../report/madReport";
 
-/**
- * The report of an investigation (v3 UX). An investigation is a Reasoning Team
- * trace read by Agent-ToM: the verdict, the account and every agent's reading
- * are the trace's prediction.
- */
+const VIEWS = [
+  { id: "overview", label: "Verdict", href: "?", icon: LuShield },
+  { id: "history", label: "Analyze History", href: "?tab=history", icon: LuHistory },
+  { id: "impact", label: "Analyze Evidence (beta)", href: "?tab=impact", icon: LuLink2 },
+] as const;
+
 export function InvestigationDetail() {
   const { id } = useParams<{ id: string }>();
-  const location = useLocation();
+  const [searchParams] = useSearchParams();
+  const requestedTab = searchParams.get("tab");
   const navigate = useNavigate();
   const { applications } = useApplications();
   const { showCorrectAnswer, showAssignedAttackers } = useDemoSettings();
-  const { investigations, loading } = useInvestigations(undefined, {
-    enableStream: false,
-  });
-  const [explainerOpen, setExplainerOpen] = useState(false);
-  // Which slide the deck should open on, for a reader who came from a
-  // particular part of the report.
-  const [explainerStart, setExplainerStart] = useState<{
-    label: string;
-    nonce: number;
-  } | null>(null);
-  // True when the page was reached straight from Start investigation, so the
-  // report plays its completion reveal.
-  const [revealComplete] = useState(() =>
-    Boolean(
-      (location.state as { justCompleted?: boolean } | null)?.justCompleted,
-    ),
-  );
-
+  const { investigations, loading } = useInvestigations();
   const investigation = investigations.find((inv) => inv.id === id);
   const application = applications.find(
     (app) => app.id === investigation?.applicationId,
   );
   const report = reportById(investigation?.traceFileId);
+  const tab = VIEWS.find(({ id }) => id === requestedTab)?.id ?? "overview";
+  const isAnalysis = tab !== "overview";
   // What the report says comes from the detection; the labels' ground truth
   // shows only where the presenter switched it on in /settings.
   const scenario = useMemo(() => {
@@ -67,7 +44,7 @@ export function InvestigationDetail() {
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "auto" });
-  }, [id]);
+  }, [id, tab]);
 
   if (!loading && (!investigation || !report || !scenario)) {
     return (
@@ -97,108 +74,82 @@ export function InvestigationDetail() {
     );
   }
 
-  const isMalicious = investigation.verdict === "malicious";
-  const verdictTone: "danger" | "success" = isMalicious ? "danger" : "success";
-  const techniqueLabel = getTechniqueLabel(
-    getDisplayTechnique(
-      investigation.technique,
-      investigation.effectiveTechnique,
-    ),
-  );
   const applicationPath = `/applications/${investigation.applicationId}`;
 
-  const explainAction = (
-    <button
-      type="button"
-      className="ioc-cta ioc-cta-compact"
-      aria-haspopup="dialog"
-      aria-expanded={explainerOpen}
-      onClick={() => {
-        setExplainerStart(null);
-        setExplainerOpen(true);
-      }}
-    >
-      Explain this to me
-      <LuPlay size={15} />
-    </button>
-  );
+  const traceHref = `${applicationPath}/traces/${encodeURIComponent(report.id)}`;
+  const running = investigation.status === "started" || investigation.status === "pending";
 
   return (
     <Layout
-      pageActions={explainAction}
+      isFullWidth={!running}
       breadcrumbs={[
         { label: "Applications", to: "/applications" },
-        {
-          label: application?.name ?? "Application",
-          to: applicationPath,
-        },
-        { label: report.id },
+        { label: application?.name ?? "Application", to: applicationPath },
+        { label: "Traces", to: `${applicationPath}#traces` },
+        { label: report.scenario.traceId },
       ]}
     >
-      {/* The debate holds its rail against the top and scrolls each column
-          under it, so from lg up the page is fixed to the viewport. */}
-      <div className="flex min-h-[calc(100dvh-8.5rem)] flex-col lg:h-[calc(100dvh-8.5rem)] lg:min-h-0">
-        <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden">
-          <InvestigationDetailLeftSection
-            isMalicious={isMalicious}
-            applicationName={application?.name}
-            applicationHref={applicationPath}
-            traceName={report.id}
-            techniqueLabel={techniqueLabel}
-            status={investigation.status}
-            model={investigation.model}
-            durationSeconds={investigation.durationSeconds}
-            revealOnComplete={revealComplete}
-            brief={
-              <div className="ioc-debate-stack">
-                <DebateQuestionBlock
-                  task={report.task}
-                  scenario={scenario}
-                  defaultOpen={false}
-                />
-                <DebateAnswersBlock task={report.task} scenario={scenario} />
-              </div>
-            }
-          />
-
-          <InvestigationDebateView
-            task={report.task}
-            scenario={scenario}
-            citeTone={verdictTone}
-            // The agent graph shows the label the detector ends on for each
-            // agent: honest green, infected yellow, manipulator red.
-            orbTones={labelTones(scenario)}
-            onExplain={() => {
-              setExplainerStart((current) => ({
-                label: "Debate",
-                nonce: (current?.nonce ?? 0) + 1,
-              }));
-              setExplainerOpen(true);
-            }}
-          />
-        </div>
-
-        <ExplainerModal
-          isOpen={explainerOpen}
-          onClose={() => setExplainerOpen(false)}
+      {running ? (
+        <p className="ioc-copy text-sm" role="status">Investigating…</p>
+      ) : (
+        <InvestigationFrame
+          key={`${id}-${tab}`}
+          tabs={(
+            <nav aria-label="Investigation views" className="flex min-h-12 flex-wrap">
+              {VIEWS.map((view) => {
+                const Icon = view.icon;
+                const historyView = view.id === "history";
+                const params = new URLSearchParams(view.href);
+                if (view.id === tab) {
+                  for (const [name, value] of searchParams) {
+                    if (name !== "tab") params.append(name, value);
+                  }
+                } else if (isAnalysis && view.id !== "overview") {
+                  const round = searchParams.get("messageRound") ?? searchParams.get("round");
+                  if (round) params.set("round", round);
+                  if (historyView) {
+                    for (const seat of searchParams.getAll("seat")) params.append("seat", seat);
+                  } else {
+                    const turn = searchParams.get("turn");
+                    if (turn) params.set("turn", turn);
+                  }
+                }
+                return (
+                  <Link
+                    key={view.id}
+                    to={`?${params}`}
+                    aria-current={view.id === tab ? "page" : undefined}
+                    className={`ioc-nav-link min-h-10 ${view.id === tab ? "ioc-nav-link-active" : ""}`}
+                  >
+                    <Icon size={14} aria-hidden />
+                    {view.label}
+                  </Link>
+                );
+              })}
+            </nav>
+          )}
         >
-          <InvestigationResultSlideshow
-            applicationName={application?.name}
-            applicationHref={applicationPath}
-            traceName={report.id}
-            verdictLabel={isMalicious ? "Malicious" : "Benign"}
-            verdictTone={verdictTone}
-            techniqueLabel={techniqueLabel}
-            description={investigation.description ?? ""}
-            model={investigation.model}
-            durationSeconds={investigation.durationSeconds}
-            confidence={investigation.confidence}
-            scenario={scenario}
-            task={report.task}
-            startSlide={explainerStart}
-          />
-        </ExplainerModal>
-      </div>
+          {tab === "overview" ? (
+            <InvestigationOverview
+              key={id}
+              report={{ ...report, scenario }}
+              applicationName={application?.name}
+              applicationHref={applicationPath}
+              traceHref={traceHref}
+            />
+          ) : tab === "impact" ? (
+            <InvestigationEvidence scenario={scenario} />
+          ) : (
+            <InvestigationAnalysisHistory
+              key={`${id}-${tab}`}
+              scenario={scenario}
+              requestedRound={searchParams.get("round")}
+              requestedSeats={searchParams.getAll("seat")}
+              requestedTurn={searchParams.get("turn")}
+            />
+          )}
+        </InvestigationFrame>
+      )}
     </Layout>
   );
 }

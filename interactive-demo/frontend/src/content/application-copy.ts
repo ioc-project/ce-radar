@@ -6,12 +6,6 @@ export interface ApplicationCopy {
 }
 
 export const APPLICATION_COPY: Record<string, ApplicationCopy> = {
-  "app-reasoning-team": {
-    shortDescription:
-      "A team of LLM agents debates a multiple-choice question over 10 public rounds, without tools.",
-    purpose:
-      "A team of LLM agents debates a multiple-choice question over 10 public rounds, without tools.",
-  },
   "app-coding-team": {
     shortDescription:
       "A team of LLM agents with coding roles debates a programming problem over 6 public rounds, each submitting a complete program every round.",

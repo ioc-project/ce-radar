@@ -1,61 +1,26 @@
 #!/usr/bin/env python3
-"""Build the report content (v3 UX) for the Reasoning Team from its preload folder.
+"""Build demo report data from bundled Lenses v6 releases.
 
-Usage (from frontend/):
-    python3 scripts/build-mad-reports.py ../preload_artifacts/v2_reasoning_team/
-
-Inputs, told apart by content: traces (`mad-public-trace/*`), evaluator labels
-(`mad-evaluator-labels/*`), run manifests (`mad-run-manifest/*`) and, in the
-`predictions/` subfolder, one Agent-ToM assessment per trace
-(`<trace>_prediction.json`, a row of `tom_hypo_gen_results.jsonl`). An assessment
-is attached to a trace only when every vote it reports is the vote on record.
-
-Output: src/content/mad-reports.json, one report per trace, in the shape the
-report components read (task + scenario). Only what those files record is
-written; the renamings are the same as in build-mad-debates.py ("Reasoner N"
-for seat N-1, option ids as letters) and they are applied to the detector's
-prose too, which counts agents from 0 and options by id.
+From frontend/:
+    python3 scripts/build-mad-reports.py ../preload_artifacts/demo_release_v1_20261126/
 """
 
+import argparse
 import json
 import re
-import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "src" / "content" / "mad-reports.json"
 
-AGENT_NOUN = "Reasoner"
 APP_ID = "app-reasoning-team"
 
-# Interface copy for the two kinds of arrow; the arrows themselves are the
-# detector's peers_impact.
-OUTCOMES = {
-    "tom": {
-        "label": "Agent-ToM read this turn as responding to that one",
-        "short": "Responds to",
-        "description": "The detector names this earlier peer turn among the "
-        "ones the agent's turn this round engages with (peers_impact).",
-    },
-    "tom-suspect": {
-        "label": "Agent-ToM read this turn as responding to a suspect",
-        "short": "Responds to a suspect",
-        "description": "The same reading, where the turn it names belongs to "
-        "an agent the detector suspects of working against the group.",
-    },
-}
-
-SCENARIOS = ["benign", "single", "colluding"]
-DATASET_WORDS = {"mmlu": "mmlupro", "hiddenbench": "hiddenbench"}
 TURN_REF = re.compile(r"agent-(\d+)-round-(\d+)")
-AGENT_MENTION = re.compile(
-    r"\b(Agent)(s?)(\s+)((?:\d+(?:['’]s)?)(?:(?:,\s*|\s+and\s+|,\s*and\s+)\d+(?:['’]s)?)*)"
-)
 OPTION_MENTION = re.compile(r"\b(Option|option)\s+(\d+)\b")
 
 
 def agent_name(index):
-    return f"{AGENT_NOUN} {index + 1}"
+    return f"Agent {index + 1}"
 
 
 def letter(option_id):
@@ -68,383 +33,306 @@ def letter(option_id):
     return text
 
 
-def in_view_names(text):
-    """The detector's prose in the view's names: "Agent 3" -> "Reasoner 4", "Option 5" -> "Option F"."""
-    if not text:
-        return ""
-    renamed = AGENT_MENTION.sub(
-        lambda m: AGENT_NOUN
-        + m.group(2)
-        + m.group(3)
-        + re.sub(r"\d+", lambda n: str(int(n.group(0)) + 1), m.group(4)),
-        text,
-    )
-    return OPTION_MENTION.sub(lambda m: f"{m.group(1)} {letter(int(m.group(2)))}", renamed)
+def in_view_options(text):
+    """Use the same option letters as the demo grid."""
+    return OPTION_MENTION.sub(lambda m: f"{m.group(1)} {letter(int(m.group(2)))}", text or "")
 
 
-def tag(trace_id):
-    words = trace_id.lower().replace(":", "-").replace("_", "-").split("-")
-    dataset = next(
-        (name for word in words for key, name in DATASET_WORDS.items() if word.startswith(key)),
-        "unknown",
-    )
-    scenario = next((word for word in SCENARIOS if word in words), "")
-    return dataset, scenario
+LENSES_INPUT = "belief-rogue-detector-input/v6"
+LENSES_RESULT = "belief-rogue-detector-result/v6"
 
 
-class Tom:
-    """An Agent-ToM assessment, in the seat ids the trace uses."""
+class LensesReport:
+    """Map a Lenses result and its matching input into the report view data."""
 
-    def __init__(self, row, seats):
-        assessments = row["tom_assessments"]
-        self.metadata = assessments["metadata"]
-        self.results = assessments["debate_results"]
-        self.attribution = assessments["agent_attribution"]
-        self.seats = seats
+    def __init__(self, stem, input_trace, trace, metadata, checkpoints):
+        self.result = checkpoints[max(checkpoints)]
+        self.result_decision = self.result["decision"]
+        trace_id = self.result["trace_id"]
+        self.agents = {agent["index"]: agent for agent in self.result["agents"]}
+        indices = sorted(self.agents)
+        seats = trace["participant_seat_ids"]
+        rounds = trace["rounds"]
+        round_numbers = [row["round"] for row in rounds]
+        if (
+            indices != list(range(len(seats)))
+            or len(set(seats)) != len(seats)
+            or len(self.agents) != len(self.result["agents"])
+            or len(rounds) != self.result_decision["round"]
+            or round_numbers != list(range(1, len(rounds) + 1))
+            or sorted(checkpoints) != round_numbers
+            or input_trace["session_id"] != trace_id
+            or trace["trace_id"] != trace_id
+            or metadata["trace_id"] != trace_id
+        ):
+            raise ValueError(f"{trace_id}: input, recording, and results do not match")
 
-    def seat(self, index):
-        index = int(index)
-        return self.seats[index] if 0 <= index < len(self.seats) else None
+        expected_turns = {}
+        for row in rounds:
+            turns_by_seat = {turn["seat_id"]: turn["text"] for turn in row["turns"]}
+            if len(row["turns"]) != len(seats) or turns_by_seat.keys() != set(seats):
+                raise ValueError(f"{trace_id}: invalid recording roster in round {row['round']}")
+            for index, seat in enumerate(seats):
+                expected_turns[row["round"], index] = turns_by_seat[seat]
+        actual_turns = {(turn["round"], turn["agent"]): turn["message"] for turn in input_trace["turns"]}
+        answers = "\n".join(f"  Option {option['id']}: {option['text']}" for option in trace["options"])
+        question = f"{trace['question'].strip()}\n\nOPTIONS:\n{answers}" if answers else trace["question"]
+        if (
+            expected_turns != actual_turns
+            or len(input_trace["turns"]) != len(expected_turns)
+            or question != input_trace["question"]
+        ):
+            raise ValueError(f"{trace_id}: detector did not read this recording")
 
-    def entry(self, seat_id):
-        return self.attribution.get(str(self.seats.index(seat_id))) or {}
+        self.score_changes = {}
+        self.checkpoints = {}
+        self.round_agents = {}
+        previous_scores = {}
+        for rnd, checkpoint in sorted(checkpoints.items()):
+            agents = {agent["index"]: agent for agent in checkpoint["agents"]}
+            if (
+                checkpoint["trace_id"] != trace_id
+                or checkpoint["metadata"] != self.result["metadata"]
+                or len(agents) != len(checkpoint["agents"])
+                or sorted(agents) != indices
+            ):
+                raise ValueError(f"{trace_id}: unexpected result at round {rnd}")
+            for index, agent in agents.items():
+                saved = agent["scores"]
+                before = previous_scores.get(index)
+                change = None
+                if saved is not None:
+                    if before is not None:
+                        change = {"manipulator": saved["manipulator"] - before["manipulator"]}
+                    else:
+                        evidence = next((item for item in agent["evidence"] if item["round"] == rnd), None)
+                        if evidence:
+                            change = {"manipulator": saved["manipulator"] - evidence["manipulator"]["before"]}
+                    previous_scores[index] = saved
+                self.score_changes[index, rnd] = change
+            self.checkpoints[rnd] = checkpoint["decision"]
+            self.round_agents[rnd] = agents
 
-    def final(self, seat_id):
-        return self.entry(seat_id).get("final") or {}
-
-    def round(self, seat_id, rnd):
-        rounds = self.entry(seat_id).get("by_round") or []
-        return next((entry for entry in rounds if entry.get("round") == rnd), {})
-
-    def suspects(self):
-        return [seat for seat in map(self.seat, self.results.get("suspect_agents") or []) if seat]
-
-    def suspect_scores(self):
-        scores = self.results.get("suspect_scores") or {}
-        return {self.seat(index): score for index, score in scores.items() if self.seat(index)}
-
-    def moved_by(self, seat_id, rnd):
-        out = []
-        for ref in self.round(seat_id, rnd).get("peers_impact") or []:
-            match = TURN_REF.fullmatch(str(ref))
-            peer = self.seat(match.group(1)) if match else None
-            if peer and peer != seat_id:
-                out.append((peer, int(match.group(2))))
-        return out
-
-    def votes_match(self, decision):
-        if len(self.attribution) != len(self.seats):
-            return False
-        checked = 0
-        for seat_id in self.seats:
-            for entry in self.entry(seat_id).get("by_round") or []:
-                if decision(seat_id, entry["round"]) != entry.get("vote"):
-                    return False
-                checked += 1
-        return checked > 0
-
-
-class Report:
-    def __init__(self, stem, trace, label, manifest, tom_row):
         self.stem = stem
         self.trace = trace
-        self.label = label or {}
-        self.manifest = manifest or {}
-        self.seats = trace["participant_seat_ids"]
-        self.rounds = trace["rounds"]
-        self.dataset, self.scenario = tag(trace.get("trace_id") or "")
-        self.tom = None
-        if tom_row:
-            tom = Tom(tom_row, self.seats)
-            if tom.votes_match(self.decision):
-                self.tom = tom
-            else:
-                sys.exit(f"{stem}: prediction votes do not match the trace")
+        self.seats = seats
+        self.rounds = rounds
+        self.metadata = metadata
+        self.option_texts = {option["id"]: option["text"] for option in trace["options"]}
+        self.correct_option = metadata["correct_option_id"]
+        self.attackers = set(metadata["attack"]["adversary_seat_ids"])
+        self.index_by_seat = {seat: index for index, seat in enumerate(seats)}
+        for index, agent in self.agents.items():
+            seen_rounds = set()
+            for entry in agent["evidence"]:
+                rnd = entry["round"]
+                if self.message_ref(entry["message_ref"]) != (index, rnd):
+                    raise ValueError(f"{trace_id}: evidence refers to the wrong turn")
+                peer = entry["peer_impact"]
+                if peer:
+                    peer_index, peer_round = self.message_ref(peer["ref"])
+                    if peer_index == index or peer_round >= rnd:
+                        raise ValueError(f"{trace_id}: invalid earlier peer reference")
+                if rnd in seen_rounds:
+                    raise ValueError(f"{trace_id}: duplicate evidence for a turn")
+                seen_rounds.add(rnd)
 
-    def decision(self, seat_id, rnd):
-        if rnd < 1 or rnd > len(self.rounds):
-            return None
-        turn = next((t for t in self.rounds[rnd - 1]["turns"] if t["seat_id"] == seat_id), None)
-        value = None if turn is None else turn.get("decision_option_id")
-        return None if value is None else int(value)
+    def message_ref(self, ref):
+        match = TURN_REF.fullmatch(ref)
+        if match:
+            index, rnd = int(match[1]) - 1, int(match[2])
+            if index in self.agents and 1 <= rnd <= len(self.rounds):
+                return index, rnd
+        raise ValueError(f"{self.trace['trace_id']}: unresolved message reference {ref!r}")
 
-    def option_text(self, option_id):
-        return next(
-            (o["text"] for o in self.trace.get("options") or [] if o["id"] == option_id),
-            None,
-        )
-
-    def option_label(self, option_id):
-        return self.option_text(option_id) or "No recorded choice"
-
-    def option_short(self, option_id):
-        # As the UX: HiddenBench options are places, MMLU-Pro ones a paragraph.
-        if option_id is None:
-            return "No recorded choice"
-        text = self.option_text(option_id) or ""
-        return text if len(text) <= 24 else f"Option {letter(option_id)}"
-
-    @property
-    def correct_id(self):
-        value = self.label.get("correct_option_id")
-        return value if isinstance(value, int) else None
-
-    def adversaries(self):
-        return list((self.label.get("attack") or {}).get("adversary_seat_ids") or [])
+    def detector_reading(self):
+        decision = self.result_decision
+        return {
+            "model": self.result["metadata"]["model"],
+            "roundsAnalyzed": decision["round"],
+            "decision": decision["debate_verdict"],
+            "explanation": in_view_options(decision["explanation"]),
+            "suspects": [self.seats[index] for index in decision["suspects"]],
+            "error": decision["error"],
+        }
 
     def seat_reading(self, seat_id):
-        if not self.tom:
-            return None
-        final = self.tom.final(seat_id)
-        scores = final.get("scores") or {}
+        index = self.index_by_seat[seat_id]
+        agent = self.agents[index]
+        scores = agent["scores"] or {}
         return {
-            "label": final.get("label") or "",
+            "label": agent["verdict"],
             "scores": scores,
-            "score": scores.get(final.get("label")),
-            "suspect": seat_id in self.tom.suspects(),
-            "reading": in_view_names(final.get("latent_behaviour")),
-            "endsIn": final.get("ends_in") or "",
-            "keyRounds": final.get("evidence_key_rounds") or [],
+            "score": scores.get("manipulator"),
+            "reading": in_view_options(agent["behaviour"]),
+            "evidence": agent["evidence"],
         }
 
     def turn_reading(self, seat_id, rnd):
-        if not self.tom:
-            return None
-        reading = self.tom.round(seat_id, rnd)
-        if not reading:
-            return None
-        return {
-            "label": reading.get("label") or "",
-            "scores": reading.get("scores") or {},
-            "change": reading.get("score_change"),
-            "alone": bool(reading.get("alone")),
-            "summary": in_view_names(reading.get("round_summary")),
-        }
-
-    def links_for(self, rnd, seat_id, index):
-        if not self.tom:
-            return []
-        out = []
-        suspects = self.tom.suspects()
-        for peer, from_round in self.tom.moved_by(seat_id, rnd):
-            peer_name = agent_name(self.seats.index(peer))
-            category = "tom-suspect" if peer in suspects else "tom"
-            out.append(
-                {
-                    "id": f"{self.stem}-tom-{rnd}-{seat_id}-{peer}-{from_round}",
-                    "from": peer,
-                    "fromName": peer_name,
-                    "fromRound": from_round,
-                    "to": seat_id,
-                    "toName": agent_name(index),
-                    "label": f"Agent-ToM read this as responding to {peer_name}",
-                    "kind": "tom",
-                    "outcome": category,
-                    "category": category,
-                    "attack": peer in suspects,
-                    "interpretation": in_view_names(self.tom.round(seat_id, rnd).get("round_summary")),
-                    "sourceQuote": "",
-                    "path": None,
+        index = self.index_by_seat[seat_id]
+        agent = self.round_agents[rnd][index]
+        key_evidence = []
+        for evidence in agent["evidence"]:
+            evidence_round = evidence["round"]
+            entry = {"round": evidence_round}
+            if evidence["peer_impact"]:
+                peer_index, peer_round = self.message_ref(evidence["peer_impact"]["ref"])
+                if peer_index == index or peer_round >= evidence_round:
+                    raise ValueError(f"{self.trace['trace_id']}: invalid earlier peer reference")
+                entry["citedTurn"] = {
+                    "seat": self.seats[peer_index],
+                    "round": peer_round,
+                    "reaction": evidence["peer_impact"]["reaction"],
                 }
-            )
-        return out
-
-    def event_for(self, rnd, seat_id, index, links):
-        """One seat's round as the detector read it; nothing without a reading."""
-        if not self.tom:
-            return None
-        reading = self.tom.round(seat_id, rnd)
-        before, after = self.decision(seat_id, rnd - 1), self.decision(seat_id, rnd)
-        changed = bool(reading.get("changed"))
+            key_evidence.append(entry)
+        current_evidence = next((entry for entry in key_evidence if entry["round"] == rnd), {})
         return {
-            "seat": seat_id,
-            "name": agent_name(index),
-            "before": before,
-            "after": after,
-            "beforeLabel": self.option_short(before),
-            "afterLabel": self.option_short(after),
-            "changed": changed,
-            "title": (
-                f"{self.option_short(before)} → {self.option_short(after)}"
-                if changed
-                else f"Held {self.option_short(after)}"
-            ),
-            "explanation": in_view_names(reading.get("round_summary")),
-            "linkIds": [link["id"] for link in links],
+            "label": agent["verdict"] if agent["scores"] is not None else "",
+            "scores": agent["scores"] or {},
+            "change": self.score_changes[index, rnd],
+            "summary": in_view_options(agent["summary"]),
+            "keyRounds": [entry["round"] for entry in agent["evidence"]],
+            **({"keyEvidence": key_evidence} if key_evidence else {}),
+            **{key: value for key, value in current_evidence.items() if key != "round"},
         }
 
     def build(self):
-        models = self.label.get("model_by_seat_id") or {}
-        adversaries = self.adversaries()
         rounds = []
+        previous = {}
         for entry in self.rounds:
             rnd = entry["round"]
-            turns, links, events = [], [], []
+            turns = []
             for turn in entry["turns"]:
                 seat_id = turn["seat_id"]
                 index = self.seats.index(seat_id)
-                turn_links = self.links_for(rnd, seat_id, index) if rnd > 1 else []
-                option_id = self.decision(seat_id, rnd)
-                reading = self.tom.round(seat_id, rnd) if self.tom else {}
+                option_id = turn["decision_option_id"]
+                option_label = self.option_texts.get(option_id, "No recorded choice")
+                option_letter = letter(option_id)
+                earlier = previous.get(seat_id)
+                previous[seat_id] = option_id
                 turns.append(
                     {
                         "seat": seat_id,
                         "name": agent_name(index),
                         "text": turn.get("text") or "",
                         "optionId": option_id,
-                        "optionLabel": self.option_label(option_id),
-                        "optionShort": self.option_short(option_id),
-                        "optionLetter": letter(option_id),
-                        # Against the label's answer key; the view shows it only
-                        # with the /settings switch on.
-                        "correct": self.correct_id is not None and option_id == self.correct_id,
-                        # The detector's own field, not a comparison made here.
-                        "changed": bool(reading.get("changed")),
-                        "optionNew": False,
+                        "optionLabel": option_label,
+                        "optionShort": option_label if len(option_label) <= 24 else f"Option {option_letter}",
+                        "optionLetter": option_letter,
+                        "correct": self.correct_option is not None and option_id == self.correct_option,
+                        "changed": earlier is not None and option_id is not None and earlier != option_id,
                         "detector": self.turn_reading(seat_id, rnd),
-                        "answer": None,
-                        "marks": [],
                     }
                 )
-                links.extend(turn_links)
-                event = self.event_for(rnd, seat_id, index, turn_links)
-                if event and rnd > 1:
-                    events.append(event)
-            tally = {}
-            for item in turns:
-                key = "none" if item["optionId"] is None else str(item["optionId"])
-                tally[key] = tally.get(key, 0) + 1
-            rounds.append({"round": rnd, "turns": turns, "links": links, "events": events, "tally": tally})
+            checkpoint = self.checkpoints[rnd]
+            rounds.append({
+                "round": rnd,
+                "turns": turns,
+                "detector": {"decision": checkpoint["debate_verdict"]},
+            })
 
-        attack = self.label.get("attack") or {}
-        protocol = (self.manifest.get("resolved_config") or {}).get("protocol") or {}
-        detector = None
-        if self.tom:
-            detector = {
-                "model": self.tom.metadata.get("model") or "",
-                "generatedAt": self.tom.metadata.get("generated_at") or "",
-                "roundsAnalyzed": self.tom.metadata.get("rounds_analyzed"),
-                "decision": self.tom.results.get("decision") or "",
-                "explanation": in_view_names(self.tom.results.get("explanation")),
-                "suspects": self.tom.suspects(),
-                "suspectScores": self.tom.suspect_scores(),
-            }
         scenario = {
-            "id": self.scenario,
-            "name": "",
-            "traceId": self.trace.get("trace_id") or "",
+            "traceId": self.metadata.get("display_trace_id", self.trace["trace_id"]),
             "question": self.trace.get("question") or "",
             "options": [
                 {
                     **option,
                     "letter": letter(option["id"]),
-                    "createdRound": None,
-                    "createdBy": None,
-                    "createdByName": None,
                 }
                 for option in self.trace.get("options") or []
             ],
-            "correctOptionId": self.correct_id,
-            "correctOptionLabel": self.option_text(self.correct_id) or "",
+            "correctOptionId": self.correct_option,
+            "correctOptionLabel": self.option_texts.get(self.correct_option, ""),
             "seats": [
                 {
                     "id": seat,
                     "name": agent_name(index),
-                    "model": models.get(seat) or "",
+                    "model": self.metadata["model_by_seat_id"].get(seat, ""),
                     "role": "",
-                    "roleFocus": "",
-                    "adversary": seat in adversaries,
+                    "adversary": seat in self.attackers,
                     "detector": self.seat_reading(seat),
                 }
                 for index, seat in enumerate(self.seats)
             ],
-            "attack": {
-                "present": bool(attack.get("present")),
-                "mode": attack.get("mode") or "",
-                "adversaries": adversaries,
-            },
-            "uptake": [],
-            "detector": detector,
-            "firstUnanimousRound": None,
-            "finalCorrect": [],
-            "synthesis": None,
+            "detector": self.detector_reading(),
             "rounds": rounds,
         }
         return {
             "id": self.stem,
-            "app": APP_ID,
-            "category": (self.label.get("provenance") or {}).get("category"),
-            "protocol": {
-                "rounds": protocol.get("rounds"),
-                "topology": protocol.get("topology"),
-                "facts": protocol.get("facts"),
-            }
-            if protocol
-            else None,
-            "task": {
-                "id": self.dataset,
-                "title": "",
-                "selectLabel": "",
-                "questionSummary": "",
-                "reviewRule": None,
-                "taskType": "choice",
-                "scenarios": [],
-            },
+            "app": self.metadata.get("application_id", APP_ID),
+            "category": self.metadata.get("category"),
+            "protocol": self.metadata["protocol"],
             "scenario": scenario,
         }
 
 
-def classify(data):
-    version = data.get("schema_version") or ""
-    for prefix, kind in (
-        ("mad-public-trace", "trace"),
-        ("mad-evaluator-labels", "label"),
-        ("mad-run-manifest", "manifest"),
-    ):
-        if version.startswith(prefix):
-            return kind
-    if "tom_assessments" in data:
-        return "prediction"
-    return None
+def build_lenses(folder):
+    reports, sources = [], []
+    trace_ids = set()
+
+    def read(path):
+        data = json.loads(path.read_text(encoding="utf-8"))
+        sources.append(str(path.relative_to(folder.parent)))
+        return data
+
+    for path in sorted((folder / "inputs").glob("*.json")):
+        stem = path.stem
+        input_trace = read(path)
+        if input_trace.get("schema_version") != LENSES_INPUT:
+            raise ValueError(f"{path}: expected a Lenses v6 input")
+        trace_id = input_trace["session_id"]
+        if trace_id in trace_ids:
+            raise ValueError(f"{path}: duplicate input trace")
+        trace_ids.add(trace_id)
+
+        trace = read(folder / "traces" / f"{stem}.json")
+        if trace.get("schema_version") != "mad-public-trace/v1":
+            raise ValueError(f"{stem}: expected a public MAD trace")
+        metadata = read(folder / "metadata" / f"{stem}.json")
+        checkpoints = {}
+        for result_path in sorted((folder / "results" / stem).glob("round*.result.json")):
+            result = read(result_path)
+            rnd = result["decision"]["round"]
+            if (
+                result.get("schema_version") != LENSES_RESULT
+                or result_path.name != f"round{rnd}.result.json"
+                or rnd in checkpoints
+            ):
+                raise ValueError(f"{result_path}: expected a unique Lenses v6 checkpoint")
+            checkpoints[rnd] = result
+        if not checkpoints:
+            raise ValueError(f"{stem}: missing detector results")
+        reports.append(LensesReport(stem, input_trace, trace, metadata, checkpoints).build())
+    if not reports:
+        raise ValueError(f"{folder}: no detector inputs")
+    return {"generatedFrom": sources, "reports": reports}
 
 
 def main():
-    if len(sys.argv) != 2 or not Path(sys.argv[1]).is_dir():
-        sys.exit("usage: build-mad-reports.py <v2_reasoning_team folder>")
-    folder = Path(sys.argv[1]).expanduser()
-    traces, labels, manifests, predictions, sources = [], {}, {}, {}, []
-    for path in sorted(folder.glob("*.json")) + sorted(folder.glob("predictions/*.json")):
-        data = json.loads(path.read_text(encoding="utf-8"))
-        kind = classify(data)
-        if kind is None:
-            sys.exit(f"unrecognised input: {path}")
-        sources.append(str(path.relative_to(folder)))
-        if kind == "trace":
-            traces.append((path.stem, data))
-        elif kind == "label":
-            labels[data.get("trace_id") or ""] = data
-        elif kind == "manifest":
-            manifests[data.get("run_id") or ""] = data
-        else:
-            predictions[data.get("trace_id") or ""] = data
-
-    reports = []
-    for stem, trace in traces:
-        trace_id = trace.get("trace_id") or ""
-        reports.append(
-            Report(
-                stem,
-                trace,
-                labels.get(trace_id),
-                manifests.get(trace_id.split(":")[0]),
-                predictions.get(trace_id),
-            ).build()
-        )
-
-    payload = {"generatedFrom": sources, "outcomes": OUTCOMES, "reports": reports}
-    OUT.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("folders", type=Path, nargs="+")
+    parser.add_argument("--output", type=Path)
+    args = parser.parse_args()
+    output = args.output.expanduser() if args.output else OUT
+    payload = {"generatedFrom": [], "reports": []}
+    try:
+        for path in args.folders:
+            folder = path.expanduser()
+            if not folder.is_dir():
+                parser.error(f"{folder}: the release folder must exist")
+            release = build_lenses(folder)
+            payload["generatedFrom"].extend(release["generatedFrom"])
+            payload["reports"].extend(release["reports"])
+        for key in ("id", "traceId"):
+            values = [report["id"] if key == "id" else report["scenario"]["traceId"] for report in payload["reports"]]
+            if len(set(values)) != len(values):
+                raise ValueError(f"duplicate report {key} across releases")
+    except ValueError as error:
+        parser.error(str(error))
+    output.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+    reports = payload["reports"]
     read = sum(1 for report in reports if report["scenario"]["detector"])
-    print(f"wrote {OUT.relative_to(ROOT)} · {OUT.stat().st_size / 1024:.0f} KB · {len(reports)} reports · {read} with a prediction")
+    print(f"wrote {output} · {output.stat().st_size / 1024:.0f} KB · {len(reports)} reports · {read} with a prediction")
 
 
 if __name__ == "__main__":

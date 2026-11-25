@@ -2,73 +2,25 @@ import {
   LuChevronLeft,
   LuChevronRight,
   LuClipboardList,
-  LuPlay,
   LuSearch,
   LuSearchX,
 } from "react-icons/lu";
 import { useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
-import { DemoLocked } from "../components/DemoLocked";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { FilterDropdown } from "../components/FilterDropdown";
 import { Layout } from "../components/Layout";
 import { TechniqueBadge } from "../components/TechniqueBadge";
 import { VeredictBadge } from "../components/VeredictBadge";
 import { useInvestigations } from "../hooks/useInvestigations";
 import { useApplications } from "../hooks/useApplications";
+import { reportById, type DebateSeat } from "../report/madReport";
 import type { Investigation } from "../utils/investigationStore";
 import { investigationMatchesListQuery } from "../utils/investigationFinding";
-import { formatTraceDisplayName } from "../utils/portfolio";
-import { getDisplayTechnique } from "../utils/techniques";
+import { formatTraceDate, formatTraceDisplayName } from "../utils/portfolio";
 
 const PAGE_SIZE = 10;
 
-function formatDuration(ms: number): string {
-  const totalSeconds = Math.max(0, Math.floor(ms / 1000));
-  if (totalSeconds < 60) return `${totalSeconds}s`;
-  if (totalSeconds < 3600) {
-    const minutes = Math.floor(totalSeconds / 60);
-    const seconds = totalSeconds % 60;
-    return `${minutes}m ${seconds.toString().padStart(2, "0")}s`;
-  }
-
-  const hours = Math.floor(totalSeconds / 3600);
-  const minutes = Math.floor((totalSeconds % 3600) / 60);
-  return `${hours}h ${minutes.toString().padStart(2, "0")}m`;
-}
-
-function runDurationLabel(inv: Investigation): string {
-  if (
-    typeof inv.durationSeconds === "number" &&
-    Number.isFinite(inv.durationSeconds)
-  ) {
-    return formatDuration(inv.durationSeconds * 1000);
-  }
-
-  const startedAt = inv.startedAt;
-  if (!startedAt) {
-    if (inv.status === "pending" || inv.status === "started") {
-      return "Running...";
-    }
-    return "-";
-  }
-
-  if (inv.completedAt) {
-    return formatDuration(inv.completedAt - startedAt);
-  }
-
-  return "Running...";
-}
-
-function relativeTime(ts: number): string {
-  const diff = Date.now() - ts;
-  const mins = Math.floor(diff / 60000);
-  if (mins < 1) return "just now";
-  if (mins < 60) return `${mins}m ago`;
-  const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
-  return `${Math.floor(hrs / 24)}d ago`;
-}
-
-function FindingCell({ inv }: { inv: Investigation }) {
+function VerdictCell({ inv }: { inv: Investigation }) {
   const isRunning = inv.status === "pending" || inv.status === "started";
   if (isRunning) {
     return (
@@ -81,10 +33,48 @@ function FindingCell({ inv }: { inv: Investigation }) {
   return <VeredictBadge verdict={inv.verdict} />;
 }
 
-export function Investigations() {
-  const { investigations } = useInvestigations(undefined, {
-    enableStream: false,
+function AgentVerdictCell({ seats }: { seats: DebateSeat[] }) {
+  const groups = ["malicious", "suspicious", "benign"].flatMap((verdict) => {
+    const names = seats.filter(({ detector }) => detector?.label === verdict).map(({ name }) => name);
+    return names.length ? [{ verdict, names }] : [];
   });
+
+  if (groups.length === 0) return "—";
+
+  return (
+    <ul className="space-y-1">
+      {groups.map(({ verdict, names }) => (
+        <li key={verdict} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <VeredictBadge size="sm" verdict={verdict} />
+          <span>{names.join(", ")}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const percent = new Intl.NumberFormat(undefined, { style: "percent" });
+
+function ManipulatorScoreCell({ seats }: { seats: DebateSeat[] }) {
+  const scores = seats
+    .map(({ detector }) => detector?.score)
+    .filter((score): score is number => typeof score === "number" && Number.isFinite(score));
+
+  if (!scores.length) return "—";
+
+  const average = scores.reduce((sum, score) => sum + score, 0) / scores.length;
+  return (
+    <dl className="grid grid-cols-[auto_auto] gap-x-2 gap-y-1">
+      <dt className="ioc-faint"><abbr title="Average" className="no-underline">Avg</abbr></dt>
+      <dd className="text-right">{percent.format(average)}</dd>
+      <dt className="ioc-faint"><abbr title="Maximum" className="no-underline">Max</abbr></dt>
+      <dd className="text-right">{percent.format(Math.max(...scores))}</dd>
+    </dl>
+  );
+}
+
+export function Investigations() {
+  const { investigations } = useInvestigations();
   const { applications } = useApplications();
   const appMap = new Map(applications.map((a) => [a.id, a.name]));
   const navigate = useNavigate();
@@ -100,7 +90,6 @@ export function Investigations() {
     () => searchParams.get("verdict") ?? "",
   );
   const [page, setPage] = useState(1);
-  const [expandedApps, setExpandedApps] = useState<Set<string>>(new Set());
 
   const uniqueAppIds = [
     ...new Set(investigations.map((inv) => inv.applicationId)),
@@ -202,38 +191,14 @@ export function Investigations() {
     setSearchParams({}, { replace: true });
   }
 
-  function toggleApp(appId: string) {
-    setExpandedApps((prev) => {
-      const next = new Set(prev);
-      if (next.has(appId)) next.delete(appId);
-      else next.add(appId);
-      return next;
-    });
-  }
-
   return (
-    <Layout
-      pageTitle="Investigations"
-      pageActions={
-        <DemoLocked>
-          <button
-            type="button"
-            disabled
-            className="ioc-btn-primary disabled:opacity-50"
-          >
-            <LuPlay size={14} />
-            Start investigation
-          </button>
-        </DemoLocked>
-      }
-    >
+    <Layout pageTitle="Investigations">
       <div className="flex flex-col gap-6 py-2">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="ioc-title text-3xl">Investigations</h1>
             <p className="ioc-copy mt-3 max-w-2xl text-[15px]">
-              Completed Detective Agent runs on the traces of your
-              applications.
+              Completed detector investigations on the traces of your applications
             </p>
           </div>
         </div>
@@ -252,28 +217,27 @@ export function Investigations() {
               className="ioc-field ioc-field-with-icon w-56"
             />
           </div>
-          <select
+          <FilterDropdown
+            label="Filter by application"
             value={appFilter}
-            onChange={(e) => handleAppFilter(e.target.value)}
-            className="ioc-field"
-          >
-            <option value="">All applications</option>
-            {uniqueAppIds.map((id) => (
-              <option key={id} value={id}>
-                {appMap.get(id) ?? id}
-              </option>
-            ))}
-          </select>
-          <select
+            onChange={handleAppFilter}
+            options={[
+              { value: "", label: "All applications" },
+              ...uniqueAppIds.map((id) => ({ value: id, label: appMap.get(id) ?? id })),
+            ]}
+          />
+          <FilterDropdown
+            label="Filter by verdict"
             value={verdictFilter}
-            onChange={(e) => handleVerdictFilter(e.target.value)}
-            className="ioc-field"
-          >
-            <option value="">All verdicts</option>
-            <option value="malicious">Malicious</option>
-            <option value="benign">Benign</option>
-            <option value="error">Error</option>
-          </select>
+            onChange={handleVerdictFilter}
+            options={[
+              { value: "", label: "All verdicts" },
+              { value: "malicious", label: "Malicious" },
+              { value: "suspicious", label: "Suspicious" },
+              { value: "benign", label: "Benign" },
+              { value: "error", label: "Error" },
+            ]}
+          />
           {hasActiveFilters && (
             <button type="button" onClick={clearFilters} className="ioc-btn-ghost">
               <LuSearchX size={14} />
@@ -289,16 +253,6 @@ export function Investigations() {
             <p className="ioc-faint max-w-md text-center text-sm font-light">
               No trace has been analyzed yet.
             </p>
-            <DemoLocked className="mt-1" align="start">
-              <button
-                type="button"
-                disabled
-                className="ioc-btn-primary disabled:opacity-50"
-              >
-                <LuPlay size={14} />
-                Start investigation
-              </button>
-            </DemoLocked>
           </div>
         ) : filtered.length === 0 ? (
           <div className="ioc-glass flex flex-col items-center justify-center gap-3 rounded-xl px-6 py-16">
@@ -309,104 +263,67 @@ export function Investigations() {
           <>
             <div className="ioc-glass overflow-hidden rounded-xl">
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[760px] table-auto">
+                <table className="w-full min-w-[1000px] table-auto">
                   <thead>
                     <tr className="ioc-hairline border-b">
                       <th className="ioc-th">Application</th>
                       <th className="ioc-th">Investigation</th>
-                      <th className="ioc-th">Description</th>
+                      <th className="ioc-th">Date</th>
+                      <th className="ioc-th">Verdict</th>
+                      <th className="ioc-th">Agent verdict</th>
+                      <th className="ioc-th">Manipulator score</th>
                       <th className="ioc-th">Detector</th>
-                      <th className="ioc-th">Finding</th>
-                      <th className="ioc-th ioc-th-right">When</th>
-                      <th className="ioc-th ioc-th-right">Model</th>
-                      <th className="ioc-th ioc-th-right">Duration</th>
+                      <th className="ioc-th">Model</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[color:var(--ioc-glass-border)]">
-                    {paginatedAppEntries.map(
-                      ([appId, { appName, investigations: appInvs }]) => {
-                        const latestInv = appInvs[0];
-                        const isExpanded = expandedApps.has(appId);
-                        const visibleInvs = isExpanded ? appInvs : [latestInv];
+                  {paginatedAppEntries.map(([appId, { appName, investigations: appInvs }]) => (
+                    <tbody key={appId} className="ioc-hairline divide-y divide-[color:var(--ioc-glass-border)] [&+tbody]:border-t">
+                      {appInvs.map((inv, index) => {
+                        const link = `/investigations/${inv.id}`;
+                        const scenario = inv.status === "completed" && inv.verdict !== "error"
+                          ? reportById(inv.traceFileId)?.scenario
+                          : undefined;
+                        const seats = scenario?.seats ?? [];
 
-                        return visibleInvs.map((inv, index) => {
-                          const compactDescription = inv.description
-                            ?.split(" ")
-                            .slice(0, 12)
-                            .join(" ")
-                            .trim();
-
-                          return (
-                            <tr
-                              key={inv.id}
-                              className="ioc-click-row"
-                              onClick={() =>
-                                navigate(`/investigations/${inv.id}`)
-                              }
-                            >
-                              {index === 0 ? (
-                                <td
-                                  rowSpan={visibleInvs.length}
-                                  className="ioc-hairline box-border border-r px-4 py-3.5 align-top"
-                                >
-                                  <div className="ioc-fg w-full overflow-hidden whitespace-nowrap text-[14px] font-light leading-5">
-                                    {appName}
-                                  </div>
-                                  <div className="ioc-faint mt-0.5 w-full overflow-hidden whitespace-nowrap text-[11px] leading-4">
-                                    {appInvs.length} recent ·{" "}
-                                    {isExpanded ? "expanded" : "latest shown"}
-                                  </div>
-                                  {appInvs.length > 1 ? (
-                                    <button
-                                      type="button"
-                                      onClick={(event) => {
-                                        event.stopPropagation();
-                                        toggleApp(appId);
-                                      }}
-                                      className="ioc-btn-ghost mt-2 px-2 py-1 text-[11px]"
-                                    >
-                                      {isExpanded
-                                        ? `Hide ${appInvs.length - 1} run${appInvs.length - 1 > 1 ? "s" : ""}`
-                                        : `Show ${appInvs.length - 1} more run${appInvs.length - 1 > 1 ? "s" : ""}`}
-                                    </button>
-                                  ) : null}
-                                </td>
-                              ) : null}
-                              <td className="ioc-fg px-4 py-3.5 text-[13px] font-light leading-5">
-                                {formatTraceDisplayName(inv.name)}
-                              </td>
-                              <td className="ioc-copy px-4 py-3.5 text-[12px] leading-4">
-                                {compactDescription &&
-                                compactDescription.length > 0
-                                  ? compactDescription
-                                  : "-"}
-                              </td>
-                              <td className="px-4 py-3.5 whitespace-nowrap">
-                                <TechniqueBadge
-                                  technique={getDisplayTechnique(
-                                    inv.technique,
-                                    inv.effectiveTechnique,
-                                  )}
-                                />
-                              </td>
-                              <td className="px-4 py-3.5 whitespace-nowrap">
-                                <FindingCell inv={inv} />
-                              </td>
-                              <td className="ioc-copy whitespace-nowrap px-4 py-3.5 text-right text-[12px] tabular-nums leading-4">
-                                {relativeTime(inv.createdAt)}
-                              </td>
-                              <td className="ioc-copy whitespace-nowrap px-4 py-3.5 text-right text-[12px] leading-4">
-                                {inv.model ?? "-"}
-                              </td>
-                              <td className="ioc-copy whitespace-nowrap px-4 py-3.5 text-right text-[12px] leading-4">
-                                {runDurationLabel(inv)}
-                              </td>
-                            </tr>
-                          );
-                        });
-                      },
-                    )}
-                  </tbody>
+                        return (
+                          <tr key={inv.id} className="ioc-click-row" onClick={() => navigate(link)}>
+                            {index === 0 ? (
+                              <th
+                                scope="rowgroup"
+                                rowSpan={appInvs.length}
+                                className="ioc-hairline ioc-fg whitespace-nowrap border-r px-4 py-3.5 text-left align-top text-sm font-light"
+                              >
+                                {appName}
+                              </th>
+                            ) : null}
+                            <td className="ioc-fg min-w-0 px-4 py-3.5 text-[13px] font-light leading-5">
+                              <Link to={link} onClick={(event) => event.stopPropagation()} className="ioc-link wrap-break-word">
+                                {formatTraceDisplayName(inv.name) || inv.id}
+                              </Link>
+                            </td>
+                            <td className="ioc-copy whitespace-nowrap px-4 py-3.5 text-xs tabular-nums">
+                              {formatTraceDate(inv.completedAt ?? inv.createdAt)}
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3.5">
+                              <VerdictCell inv={inv} />
+                            </td>
+                            <td className="ioc-copy min-w-44 px-4 py-3.5 text-xs">
+                              <AgentVerdictCell seats={seats} />
+                            </td>
+                            <td className="ioc-copy px-4 py-3.5 text-xs tabular-nums">
+                              <ManipulatorScoreCell seats={seats} />
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3.5">
+                              <TechniqueBadge technique={inv.effectiveTechnique?.trim() || inv.technique} />
+                            </td>
+                            <td className="ioc-copy px-4 py-3.5 text-xs wrap-break-word">
+                              {inv.model ?? "—"}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  ))}
                 </table>
               </div>
             </div>

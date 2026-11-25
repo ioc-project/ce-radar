@@ -1,4 +1,5 @@
 import debatesJson from "../content/mad-debates.json";
+import { reports } from "../report/madReport";
 
 /**
  * Recorded multi-agent debates, one per trace, each tagged with its app.
@@ -11,7 +12,7 @@ import debatesJson from "../content/mad-debates.json";
 
 export interface DebateSeat {
   id: string;
-  /** Display name: the seat's role when the roles file names one, else "<noun> N" (see agentNounForApp). */
+  /** Display name: the seat's role when the roles file names one, else "Agent N". */
   name: string;
   /** From the roles file, when the app ships one. */
   role?: string | null;
@@ -57,7 +58,7 @@ export interface Debate {
   category: string | null;
   /** From the run manifest. */
   protocol: { rounds: number; topology: string; facts: string } | null;
-  /** The trace_id recorded in the source file. */
+  /** The trace ID shown in the demo. */
   traceId: string;
   question: string;
   options: DebateOption[];
@@ -67,18 +68,34 @@ export interface Debate {
 
 interface DebateFile {
   generatedFrom: string[];
-  /** What a seat is called in each application: "Reasoner", "Agent". */
-  agentNouns: Record<string, string>;
   debates: Debate[];
 }
 
 const file = debatesJson as unknown as DebateFile;
 
-export const debates: Debate[] = file.debates;
-
-export function agentNounForApp(appId: string): string {
-  return file.agentNouns[appId] ?? "Agent";
-}
+export const debates: Debate[] = [
+  ...reports.map(({ id, app, category, protocol, scenario }): Debate => ({
+    id,
+    app,
+    kind: "choice",
+    correctOptionId: scenario.correctOptionId,
+    category,
+    protocol,
+    traceId: scenario.traceId,
+    question: scenario.question,
+    options: scenario.options ?? [],
+    seats: scenario.seats.map(({ id, name, model, adversary }) => ({
+      id, name, model: model || null, attacker: adversary,
+    })),
+    rounds: scenario.rounds.map(({ round, turns }) => ({
+      round,
+      turns: turns.map(({ seat, name, text, optionId, optionLetter }) => ({
+        seat, name, text, optionId, optionLetter,
+      })),
+    })),
+  })),
+  ...file.debates,
+];
 
 export function debateById(id: string | undefined): Debate | undefined {
   return debates.find((debate) => debate.id === id);

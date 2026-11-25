@@ -9,7 +9,6 @@ import { LuBot } from "react-icons/lu";
 import { FloatingTip, pointInBox } from "./FloatingTip";
 import { modelIconFor } from "./ModelMark";
 import { describeModel } from "../utils/modelBadge";
-import type { DebateSeat } from "../utils/madDebates";
 
 // Agents sit on a ring rather than the application graph's left-to-right flow:
 // every seat talks to every other, so there is no direction to lay out along.
@@ -47,9 +46,12 @@ export function DebateAgentGraph({
   onSelectSeat,
   ariaLabel = "Agents in this debate",
   star = false,
+  showModelNames = false,
   showAttackers = false,
+  orbTones,
+  orbLabels,
 }: {
-  seats: DebateSeat[];
+  seats: readonly { id: string; name: string; model?: string | null; attacker?: boolean | null }[];
   /** The answer each seat recorded in the round on screen, if one is open. */
   votes?: Map<string, SeatVote>;
   /** Seat whose tooltip is open, anchored to its orb. */
@@ -60,8 +62,11 @@ export function DebateAgentGraph({
   /** Draws every agent linked to a shared hub: any agent can talk to any
       other, so hovering any part of it lights the whole star. */
   star?: boolean;
+  showModelNames?: boolean;
   /** Marks the seats the labels name as attackers. */
   showAttackers?: boolean;
+  orbTones?: Record<string, string>;
+  orbLabels?: Record<string, string>;
 }) {
   const stageRef = useRef<HTMLDivElement>(null);
   const ring = seats.some((seat) => seat.name.length > 10) ? WIDE_RING : RING;
@@ -146,9 +151,16 @@ export function DebateAgentGraph({
           const vote = votes?.get(node.seat.id);
           const Logo = node.seat.model ? modelIconFor(node.seat.model) : LuBot;
           const danger = showAttackers && node.seat.attacker === true;
-          const title = node.seat.model
-            ? `${node.seat.name} · ${describeModel(node.seat.model).name}`
+          const modelName = node.seat.model ? describeModel(node.seat.model).name : null;
+          const title = modelName
+            ? `${node.seat.name} · ${modelName}`
             : node.seat.name;
+          const classes = [
+            "ioc-bubble-orb agent",
+            danger ? "is-danger" : "",
+            activeSeat === node.seat.id ? "is-selected" : "",
+            orbTones?.[node.seat.id] ?? "",
+          ].filter(Boolean).join(" ");
           const style = {
             left: `${(node.x / STAGE_W) * 100}%`,
             top: `${(node.y / STAGE_H) * 100}%`,
@@ -158,7 +170,9 @@ export function DebateAgentGraph({
               <span className="ioc-bubble-disc">
                 <Logo size={17} aria-hidden="true" />
               </span>
-              <span className="ioc-bubble-orb-label">{node.seat.name}</span>
+              <span className="ioc-bubble-orb-label">
+                {showModelNames && modelName ? modelName : node.seat.name}
+              </span>
               {vote ? (
                 <span
                   className={`ioc-debate-orb-vote${vote.correct ? " is-correct" : ""}`}
@@ -178,9 +192,9 @@ export function DebateAgentGraph({
               key={node.seat.id}
               type="button"
               onClick={() => onSelectSeat(node.seat.id)}
-              className={`ioc-bubble-orb agent${danger ? " is-danger" : ""}${
-                activeSeat === node.seat.id ? " is-selected" : ""
-              }`}
+              className={classes}
+              aria-label={orbLabels?.[node.seat.id]}
+              aria-expanded={activeSeat === node.seat.id}
               style={style}
               title={title}
               {...lightStar}
@@ -190,7 +204,7 @@ export function DebateAgentGraph({
           ) : (
             <span
               key={node.seat.id}
-              className={`ioc-bubble-orb agent${danger ? " is-danger" : ""}`}
+              className={classes}
               style={style}
               title={title}
               {...lightStar}

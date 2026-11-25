@@ -34,11 +34,11 @@ export function VeredictBadge({ verdict, size = "md" }: VeredictBadgeProps) {
     );
   }
 
-  if (isFailed) {
+  if (isFailed || verdict === "suspicious") {
     return (
       <span className={`sev-warning ${shell}`}>
         <span className={`sev-dot-warning ${dot}`} />
-        <span className={label}>Failed</span>
+        <span className={label}>{isFailed ? "Failed" : "Suspicious"}</span>
       </span>
     );
   }

@@ -2,7 +2,6 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { AuthProvider } from "./hooks/useAuth";
 import { queryClient } from "./query/client";
 import { ApplicationDetail } from "./pages/ApplicationDetail";
 import { Applications } from "./pages/Applications";
@@ -11,6 +10,7 @@ import { Settings } from "./pages/Settings";
 import { Investigations } from "./pages/Investigations";
 import { InvestigationDetail } from "./pages/InvestigationDetail";
 import { TraceVisualizer } from "./pages/TraceVisualizer";
+import { Traces } from "./pages/Traces";
 import { ThemeProvider } from "./hooks/useTheme";
 
 // React Router keeps the window offset across navigations and browsers restore
@@ -40,12 +40,17 @@ function PagesRouteRestore() {
   const location = useLocation();
 
   useEffect(() => {
-    const savedRoute = sessionStorage.getItem("detective-pages-route");
+    let savedRoute: string | null;
+    try {
+      savedRoute = sessionStorage.getItem("detective-pages-route");
+      if (savedRoute) sessionStorage.removeItem("detective-pages-route");
+    } catch {
+      return;
+    }
     if (!savedRoute) {
       return;
     }
 
-    sessionStorage.removeItem("detective-pages-route");
     if (savedRoute !== location.pathname + location.search + location.hash) {
       navigate(savedRoute, { replace: true });
     }
@@ -61,7 +66,6 @@ export function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
-      <AuthProvider>
         <BrowserRouter basename={basename}>
           <ScrollToTop />
           <PagesRouteRestore />
@@ -73,6 +77,7 @@ export function App() {
               element={<TraceVisualizer />}
             />
             <Route path="/applications/:id" element={<ApplicationDetail />} />
+            <Route path="/traces" element={<Traces />} />
             <Route path="/investigations" element={<Investigations />} />
             <Route path="/investigations/:id" element={<InvestigationDetail />} />
             {/* Presenter switches; deliberately not in the nav. */}
@@ -80,7 +85,6 @@ export function App() {
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </BrowserRouter>
-      </AuthProvider>
       </ThemeProvider>
     </QueryClientProvider>
   );

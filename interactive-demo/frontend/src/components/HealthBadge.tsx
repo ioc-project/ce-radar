@@ -1,17 +1,13 @@
 import type { AppHealth } from "../utils/portfolio";
+import { VeredictBadge } from "./VeredictBadge";
 
 export function HealthBadge({
   health,
 }: {
   health: AppHealth;
 }) {
-  if (health === "suspicious") {
-    return (
-      <span className="sev-danger inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium uppercase tracking-[0.12em]">
-        <span className="sev-dot-danger h-1.5 w-1.5 rounded-full" />
-        Suspicious
-      </span>
-    );
+  if (health === "malicious" || health === "suspicious") {
+    return <VeredictBadge verdict={health} />;
   }
 
   if (health === "healthy") {

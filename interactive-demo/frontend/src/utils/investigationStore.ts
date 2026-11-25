@@ -62,7 +62,6 @@ export interface Investigation {
   modelReasoning?: string;
   results: AttackResult[];
   createdAt: number;
-  startedAt?: number;
   completedAt?: number;
   status?: "completed" | "pending" | "started" | "failed";
   error?: string;
@@ -71,8 +70,7 @@ export interface Investigation {
   readinessScore?: number | null;
   confidence?: number | null;
   model?: string;
-  durationSeconds?: number;
   cost?: number | string;
   token?: number;
-  verdict: "malicious" | "benign" | "error";
+  verdict: "malicious" | "suspicious" | "benign" | "error";
 }

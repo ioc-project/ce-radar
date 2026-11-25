@@ -3,8 +3,7 @@ import { LuArrowRight, LuArrowUpRight, LuChevronDown } from "react-icons/lu";
 import { useNavigate } from "react-router-dom";
 import { AgentTomShowcase } from "../components/AgentTomShowcase";
 import { Layout } from "../components/Layout";
-// import { AGENT_TOM_BLOG_URL, AGENT_TOM_PAPER_URL } from "../content/agentTom";
-import { AGENT_TOM_PAPER_URL } from "../content/agentTom";
+import { AGENT_TOM_PAGES } from "../content/agentTom";
 
 function LandingConstellation() {
   return (
@@ -215,7 +214,7 @@ export function Overview() {
             <div className="grid w-full grid-cols-1 items-center gap-10 lg:grid-cols-[minmax(0,1.05fr)_minmax(16rem,0.95fr)] lg:gap-16">
               <div className="max-w-xl">
                 <span className="ioc-faint block text-[12px] font-medium tabular-nums">
-                  05 — See demo
+                  {String(AGENT_TOM_PAGES.length + 1).padStart(2, "0")} — See demo
                 </span>
                 <span className="ioc-kicker mt-5 block text-[color:var(--ioc-kicker)]">
                   See the demo
@@ -226,18 +225,10 @@ export function Overview() {
                 <p className="ioc-copy mt-5 text-[17px] md:text-[18px]">
                   Open a sample agentic team application, follow the agents'
                   discussion round by round, then see each agent's verdict and
-                  the reasoning behind it.
+                  the explanation behind it.
                 </p>
                 <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3">
-                  {/* <a
-                    href={AGENT_TOM_BLOG_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="ioc-link inline-flex items-center gap-1 text-[15px]"
-                  >
-                    Read the blog
-                    <LuArrowUpRight size={14} />
-                  </a> */}
+
                   <span
                     className="ioc-wip inline-flex cursor-default items-center gap-1 text-[15px]"
                     data-wip="Work in progress"
@@ -245,15 +236,6 @@ export function Overview() {
                     Read the blog
                     <LuArrowUpRight size={14} />
                   </span>
-                  <a
-                    href={AGENT_TOM_PAPER_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="ioc-link inline-flex items-center gap-1 text-[15px]"
-                  >
-                    Read the paper
-                    <LuArrowUpRight size={14} />
-                  </a>
                   <button
                     type="button"
                     onClick={goToApplications}

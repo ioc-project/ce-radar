@@ -3,8 +3,8 @@ import { queryKeys } from "../query/keys";
 
 /**
  * Investigations the presenter has started, kept in this browser. A run shows
- * as investigating for RUN_DURATION_MS, then completes with the trace's Rogue
- * Detector prediction as its result, read by the repository. "Reset demo"
+ * as investigating for RUN_DURATION_MS, then reveals the trace's saved
+ * prediction through the repository. "Reset demo"
  * clears them, so every trace is "Not analyzed" again.
  */
 const KEY = "detective:investigation-runs:v1";
@@ -16,20 +16,39 @@ export interface InvestigationRun {
   completedAt: number;
 }
 
+let memoryRuns: Record<string, InvestigationRun> = {};
+let memoryOnly = false;
+
+function isStoredRun(key: string, value: unknown): value is InvestigationRun {
+  if (!value || typeof value !== "object") return false;
+  const run = value as Partial<InvestigationRun>;
+  return run.traceFileId === key
+    && typeof run.startedAt === "number" && Number.isFinite(run.startedAt)
+    && typeof run.completedAt === "number" && Number.isFinite(run.completedAt)
+    && run.completedAt >= run.startedAt
+    && run.completedAt - run.startedAt <= RUN_DURATION_MS;
+}
+
 function read(): Record<string, InvestigationRun> {
+  if (memoryOnly) return memoryRuns;
   try {
     const raw = window.localStorage.getItem(KEY);
-    return raw ? (JSON.parse(raw) as Record<string, InvestigationRun>) : {};
+    const parsed: unknown = raw ? JSON.parse(raw) : null;
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? Object.fromEntries(Object.entries(parsed).filter(([key, value]) => isStoredRun(key, value)))
+      : {};
   } catch {
-    return {};
+    return memoryRuns;
   }
 }
 
 function write(runs: Record<string, InvestigationRun>): void {
+  memoryRuns = runs;
+  if (memoryOnly) return;
   try {
     window.localStorage.setItem(KEY, JSON.stringify(runs));
   } catch {
-    // Storage unavailable: the run lasts for this page load only.
+    memoryOnly = true;
   }
 }
 
@@ -49,8 +68,8 @@ export function isInvestigationRunning(run: InvestigationRun): boolean {
 
 async function refresh(): Promise<void> {
   await Promise.all([
-    queryClient.invalidateQueries({ queryKey: queryKeys.investigations.all() }),
-    queryClient.invalidateQueries({ queryKey: queryKeys.traces.all() }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.investigations.all(), refetchType: "all" }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.traces.all(), refetchType: "all" }),
   ]);
 }
 
@@ -72,13 +91,15 @@ function scheduleCompletion(run: InvestigationRun): void {
 
 /** Starts the investigation of a trace; it completes RUN_DURATION_MS later. */
 export async function startInvestigation(traceFileId: string): Promise<void> {
+  const runs = read();
+  if (Object.prototype.hasOwnProperty.call(runs, traceFileId)) return;
   const now = Date.now();
   const run = {
     traceFileId,
     startedAt: now,
     completedAt: now + RUN_DURATION_MS,
   };
-  write({ ...read(), [traceFileId]: run });
+  write({ ...runs, [traceFileId]: run });
   scheduleCompletion(run);
   await refresh();
 }
@@ -89,10 +110,12 @@ listInvestigationRuns().filter(isInvestigationRunning).forEach(scheduleCompletio
 export function resetInvestigationRuns(): void {
   timers.forEach((timer) => clearTimeout(timer));
   timers.clear();
+  memoryRuns = {};
   try {
     window.localStorage.removeItem(KEY);
+    memoryOnly = false;
   } catch {
-    // Nothing stored.
+    memoryOnly = true;
   }
 }
 

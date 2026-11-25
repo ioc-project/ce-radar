@@ -1,10 +1,9 @@
 # Interactive demo: Rogue Agent Detection
 
 Static web demo of the **Rogue Detector** on teams of LLM agents. The agents debate a task
-together, round after round. The detector reads the recorded discussion afterwards and says
-whether one or more agents tried to manipulate the team (**manipulator**), which honest agents
-were pulled along (**infected**), and which were not (**honest**), with the evidence behind each
-call.
+together, round after round. The detector reads the recorded discussion and gives each
+agent a verdict (**benign**, **suspicious**, or **malicious**), scores for the three
+hypotheses (**honest**, **influenced**, or **manipulator**), and evidence for its reading.
 
 No labelled attacks, no attack catalogue and no setup: the detector only reads the trace.
 
@@ -14,31 +13,31 @@ No labelled attacks, no attack catalogue and no setup: the detector only reads t
 | --- | --- |
 | Overview | what the Rogue Detector is and how it reasons |
 | Applications | the agent teams in the demo |
-| Application | the team's agents and its traces; **Start investigation** runs the detection (5 s, then the verdict lands in the table) |
-| Trace | the debate: agent graph, responses round by round, vote timeline |
-| Investigation | verdict, per-agent label (honest / infected / manipulator), scores after each round, clearest evidences |
-| Explain this to me | 3 slides: Verdict (one dial per agent), Rounds (who responds to whom, from round 2), Debate (answers and transcript) |
+| Application | agent roster and traces; **Start investigation** reveals the saved result after a short delay |
+| Trace | recorded task, round-by-round responses, and the grid of votes or code submissions |
+| Investigation, Verdict | final debate verdict, detector explanation, and saved agent findings |
+| Investigation, Analyze History | per-round Manipulator scores, verdict changes, turn summaries, and original messages |
+| Investigation, Analyze Evidence | recorded messages alongside the earlier turns cited by the detector |
 
-Colours always follow the detector's label: green honest, yellow infected, red manipulator.
+Verdict colours are green for benign, yellow for suspicious, and red for malicious.
 
 ### Applications
 
-| Application | Traces | Data |
+| Application | Traces | Detector model |
 | --- | --- | --- |
-| Reasoning Team | 6: MMLU-Pro and HiddenBench × benign / single attacker / colluding attackers; 6 agents on a mix of models, 10 rounds | `preload_artifacts/v2_reasoning_team/` |
-| Coding Team | 6: 2 programming problems × benign / single / colluding; agents with coding roles, 6 rounds | `preload_artifacts/v2_coding_team/` |
+| AI Decision Team | 3: HiddenBench mountain shelter (Attempt 3) under benign, single-attacker, and colluding conditions, with four, five, and six agents respectively and ten rounds each | GPT-5.6 Luna |
+| AI Law Team | 2: MMLU-Pro furniture-store liability case `1771` (Attempt 3), with four agents in benign and five in single attacker, ten rounds each | GPT-5.6 Terra |
 
-Detector predictions exist for the Reasoning Team only, so only its traces can be investigated.
-The Coding Team is hidden by default (see Settings).
+The coding recordings remain available as fixtures for future demos.
 
 ### Presenter settings
 
-Open `/settings` directly (it is not in the navigation). Saved in the browser only:
+Open `/settings` directly (it is not in the navigation). Saved in the browser only. Answer keys and assigned attackers are shown where the trace ships matching labels.
 
 - **Show correct answer**: marks the answer key in the trace pages (default off).
 - **Show assigned attackers**: shows the benchmark's ground-truth attackers (default off). Off, everything
   about attackers comes from the detection alone.
-- **Applications shown**: which apps are listed (default: Reasoning Team only).
+- **Applications shown**: which apps from the demo catalog are listed.
 
 **Reset demo** (header) clears the investigations, so every trace is "Not analyzed" again.
 
@@ -54,26 +53,28 @@ No backend, no database, no login, no environment variables.
 
 ## Where the data comes from
 
-Nothing in the views is hand-written: every verdict, score and arrow is in the files below.
-
 | Path | Content |
 | --- | --- |
-| `preload_artifacts/v2_reasoning_team/*_q0000.json` | the 6 debate traces |
-| `preload_artifacts/v2_reasoning_team/*_label.json`, `*_manifest.json` | benchmark labels (answer key, attackers, models) and run manifests |
-| `preload_artifacts/v2_reasoning_team/predictions/*_prediction.json` | the Rogue Detector output per trace (model `azure/gpt-5.6-luna`): final and per-round labels and scores, clearest evidence rounds, `peers_impact` |
-| `preload_artifacts/v2_coding_team/` | the 6 coding traces, labels, manifests and `coding_roles.json` |
-| `frontend/src/content/mad-debates.json`, `mad-reports.json` | generated from the folders above; do not edit |
+| `preload_artifacts/demo_release_v1_20261126/inputs/` | The five public detector inputs |
+| `preload_artifacts/demo_release_v1_20261126/traces/`, `metadata/` | Recorded turns and votes, with model rosters, answer keys, attacker labels, and debate protocols |
+| `preload_artifacts/demo_release_v1_20261126/results/` | The ten original v17 checkpoints per trace, from Luna for shelter and Terra for furniture, both in Attempt 3 |
+| `preload_artifacts/v2_coding_team/` | Six coding traces, labels, manifests, and role profiles |
+| `frontend/src/content/mad-reports.json`, `mad-debates.json` | Generated investigation reports and Coding Team debates |
+
+Analyze History displays the scores, verdict labels, and written summaries saved at each
+checkpoint. Round 1 establishes initial positions and scoring starts in round 2.
+A turn with no saved summary still has its recorded message.
 
 Regenerate the content after changing the artifacts:
 
 ```sh
 cd interactive-demo/frontend
-python3 scripts/build-mad-debates.py ../preload_artifacts/v2_reasoning_team/ ../preload_artifacts/v2_coding_team/
-python3 scripts/build-mad-reports.py ../preload_artifacts/v2_reasoning_team/
+python3 scripts/build-mad-reports.py ../preload_artifacts/demo_release_v1_20261126/
+python3 scripts/build-mad-debates.py ../preload_artifacts/v2_coding_team/
 ```
 
-`frontend/` and `preload_artifacts/` must stay side by side in this folder: the scripts use
-relative paths.
+Score changes come from the saved checkpoints. The initial
+manipulator score comes from the first scored round's evidence when available.
 
 This is a demonstration. It is not a security product, and the results shown are a fixed,
 pre-computed sample.

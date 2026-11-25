@@ -3,7 +3,7 @@
 
 Usage (from frontend/), one folder per application:
     python3 scripts/build-mad-debates.py \
-        ../preload_artifacts/v2_reasoning_team/ ../preload_artifacts/v2_coding_team/
+        ../preload_artifacts/v2_coding_team/
 
 A folder `v2_<name>` feeds the application `app-<name>` (underscores become
 dashes). Files are told apart by content, not by name:
@@ -19,8 +19,7 @@ dashes). Files are told apart by content, not by name:
 
 The output keeps only what those files record. Renamings applied for display:
 - the trace is identified by its file name without extension;
-- a seat is "<noun> N" in participant order ("Reasoner N" in the Reasoning
-  Team, "Agent N" elsewhere, see AGENT_NOUNS), or its role when the roles file
+- a seat is "Agent N" in participant order, or its role when the roles file
   names one;
 - option ids become letters (0 -> A); programs, which have no ids, are lettered
   in order of first appearance (round by round, seat by seat), and programs
@@ -40,12 +39,11 @@ SCENARIOS = ["benign", "single", "colluding"]
 
 
 # What a seat is called in each application, when no role names it.
-AGENT_NOUNS = {"app-reasoning-team": "Reasoner"}
 DEFAULT_AGENT_NOUN = "Agent"
 
 
-def agent_name(index, noun=DEFAULT_AGENT_NOUN):
-    return f"{noun} {index + 1}"
+def agent_name(index):
+    return f"{DEFAULT_AGENT_NOUN} {index + 1}"
 
 
 def letter(index):
@@ -100,7 +98,7 @@ def read_folder(folder):
     return traces, labels, manifests, roles
 
 
-def seat_details(trace, label, roles, noun):
+def seat_details(trace, label, roles):
     """Role, brief, model and attacker flag per seat, from the sidecars."""
     details = {}
     models = (label or {}).get("model_by_seat_id") or {}
@@ -121,7 +119,7 @@ def seat_details(trace, label, roles, noun):
         role = (assignment.get(seat) or {}).get("role") or ""
         details[seat] = {
             "id": seat,
-            "name": role or agent_name(index, noun),
+            "name": role or agent_name(index),
             "role": role or None,
             "roleBrief": definitions.get(role) if role else None,
             "model": models.get(seat),
@@ -144,8 +142,7 @@ def protocol_of(manifest):
 
 
 def build(path, trace, app_id, label, manifest, roles):
-    noun = AGENT_NOUNS.get(app_id, DEFAULT_AGENT_NOUN)
-    seats = seat_details(trace, label, roles, noun)
+    seats = seat_details(trace, label, roles)
     names = {seat: info["name"] for seat, info in seats.items()}
     coding = "options" not in trace
 
@@ -210,10 +207,9 @@ def main():
     if not folders or not all(folder.is_dir() for folder in folders):
         sys.exit("usage: build-mad-debates.py <v2_<app> folder> [...]")
 
-    debates, sources, nouns = [], [], {}
+    debates, sources = [], []
     for folder in folders:
         app_id = app_id_for(folder)
-        nouns[app_id] = AGENT_NOUNS.get(app_id, DEFAULT_AGENT_NOUN)
         traces, labels, manifests, roles = read_folder(folder)
         for path, trace in traces:
             trace_id = trace.get("trace_id") or ""
@@ -222,7 +218,7 @@ def main():
             debates.append(build(path, trace, app_id, label, manifest, roles))
             sources.append(f"{folder.name}/{path.name}")
 
-    payload = {"generatedFrom": sources, "agentNouns": nouns, "debates": debates}
+    payload = {"generatedFrom": sources, "debates": debates}
     OUT.write_text(
         json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + "\n",
         encoding="utf-8",

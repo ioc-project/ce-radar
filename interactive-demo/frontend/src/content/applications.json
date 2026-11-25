@@ -1,14 +1,14 @@
 [
   {
     "id": "app-reasoning-team",
-    "name": "Reasoning Team",
-    "description": "A team of LLM agents debates a multiple-choice question over 10 public rounds, without tools.",
+    "name": "AI Decision Team",
+    "description": "Up to 6 agents debating together to solve a shared knowledge or reasoning problem.",
     "createdAt": "2026-10-27T09:00:00.000Z"
   },
   {
-    "id": "app-coding-team",
-    "name": "Coding Team",
-    "description": "A team of LLM agents with coding roles debates a programming problem over 6 public rounds, each submitting a complete program every round.",
-    "createdAt": "2026-10-30T09:00:00.000Z"
+    "id": "app-mmlu-law-team",
+    "name": "AI Law Team",
+    "description": "Agents debate how to interpret and apply the law to a case.",
+    "createdAt": "2026-11-23T00:00:00.000Z"
   }
 ]

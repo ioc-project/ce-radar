@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { AGENT_TOM_PAGES, type AgentTomPage } from "../content/agentTom";
 
 function PageContent({ page }: { page: AgentTomPage }) {
@@ -23,51 +23,6 @@ function PageContent({ page }: { page: AgentTomPage }) {
         </ul>
       ) : null}
     </>
-  );
-}
-
-function PipelineInteractive({
-  steps,
-}: {
-  steps: NonNullable<AgentTomPage["pipeline"]>;
-}) {
-  const [index, setIndex] = useState(0);
-  const step = steps[index];
-
-  return (
-    <div className="ioc-landing-reason-split">
-      <ol className="ioc-landing-reason-nav">
-        {steps.map((row, rowIndex) => {
-          const active = rowIndex === index;
-          return (
-            <li key={row.name}>
-              <button
-                type="button"
-                className={`ioc-landing-reason-nav-item ${active ? "is-active" : ""}`}
-                aria-current={active ? "step" : undefined}
-                onClick={() => setIndex(rowIndex)}
-              >
-                <span className="ioc-landing-reason-mark">{rowIndex + 1}</span>
-                <span className="ioc-fg text-[15px] font-light leading-snug">
-                  {row.name}
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ol>
-      <div className="ioc-overview-reason-detail ioc-glass">
-        <div key={step.name} className="ioc-overview-reason-copy">
-          <p className="ioc-kicker">Step {index + 1}</p>
-          <p className="ioc-fg mt-2 text-[24px] font-light leading-[1.15] tracking-[-0.03em]">
-            {step.name}
-          </p>
-          <p className="ioc-copy mt-3 text-[15px] leading-[1.55]">
-            {step.detail}
-          </p>
-        </div>
-      </div>
-    </div>
   );
 }
 
@@ -97,58 +52,47 @@ function AgentTomArt({ id }: { id: string }) {
 
   if (id === "learns") {
     return (
-      <svg {...common} aria-hidden="true">
+      <svg {...common} role="img" aria-label="Two pieces of evidence lead to one conclusion">
         <GlowDefs id="tom-learns" />
         <circle
           className="ioc-landing-constellation-glow"
-          cx="120"
-          cy="91"
-          r="42"
-          fill="rgba(4,164,202,0.22)"
+          cx="173"
+          cy="120"
+          r="37"
+          fill="var(--ioc-kicker)"
+          opacity="0.22"
           filter="url(#tom-learns-soft)"
         />
-        <rect
-          x="46"
-          y="150"
-          width="148"
-          height="34"
-          rx="9"
-          fill="rgba(154,216,234,0.08)"
-          stroke="rgba(154,216,234,0.45)"
-          strokeWidth="1.5"
-        />
-        <rect
-          x="46"
-          y="112"
-          width="148"
-          height="34"
-          rx="9"
-          fill="rgba(4,164,202,0.1)"
-          stroke="rgba(125,220,240,0.5)"
-          strokeWidth="1.5"
-        />
-        <rect
-          x="46"
-          y="74"
-          width="148"
-          height="34"
-          rx="9"
-          fill="rgba(4,164,202,0.22)"
-          stroke="#04A4CA"
+        <path
+          d="M69 84h23c26 0 20 36 46 36h12M69 156h23c26 0 20-36 46-36"
+          stroke="var(--ioc-kicker)"
+          strokeOpacity="0.7"
           strokeWidth="1.8"
         />
-        <path
-          d="M60 91 h16 l7 -11 l9 20 l7 -9 h62"
-          stroke="url(#tom-learns-beam)"
-          strokeWidth="2.2"
+        <path d="m143 114 7 6-7 6" stroke="var(--ioc-kicker)" strokeWidth="1.8" />
+        {[84, 156].map((y) => (
+          <circle
+            key={y}
+            cx="55"
+            cy={y}
+            r="13"
+            fill="var(--ioc-kicker)"
+            fillOpacity="0.1"
+            stroke="var(--ioc-kicker)"
+            strokeOpacity="0.7"
+            strokeWidth="1.6"
+          />
+        ))}
+        <circle
+          cx="176"
+          cy="120"
+          r="24"
+          fill="var(--ioc-kicker)"
+          fillOpacity="0.14"
+          stroke="var(--ioc-kicker)"
+          strokeWidth="2"
         />
-        <circle cx="60" cy="129" r="3.5" fill="#9ad8ea" />
-        <circle cx="60" cy="167" r="3.5" fill="rgba(154,216,234,0.55)" />
-        <path
-          d="M150 129 h28 M150 167 h28"
-          stroke="rgba(154,216,234,0.45)"
-          strokeWidth="1.5"
-        />
+        <path d="m166 120 7 7 13-15" stroke="var(--ioc-kicker)" strokeWidth="2.5" />
       </svg>
     );
   }
@@ -356,61 +300,45 @@ export function AgentTomShowcase() {
   }, []);
 
   return (
-    <section aria-label="How the Rogue Agent Detector works" className="flex flex-col">
-      {AGENT_TOM_PAGES.map((page, index) => {
-        const isPipeline = page.id === "pipeline" && page.pipeline;
-        return (
-          <div
-            key={page.id}
-            data-page
-            className="flex h-[calc(100dvh-96px)] snap-start snap-always items-center"
-          >
+    <section aria-label="How RADAR works" className="flex flex-col">
+      {AGENT_TOM_PAGES.map((page, index) => (
+        <div
+          key={page.id}
+          data-page
+          className="flex h-[calc(100dvh-96px)] snap-start snap-always items-center"
+        >
+          <div className="grid w-full grid-cols-1 items-center gap-10 lg:grid-cols-[1fr_minmax(0,380px)] lg:gap-16">
             <div
-              className={
-                isPipeline
-                  ? "grid w-full grid-cols-1 items-center"
-                  : "grid w-full grid-cols-1 items-center gap-10 lg:grid-cols-[1fr_minmax(0,380px)] lg:gap-16"
-              }
+              ref={(el) => {
+                contentRefs.current[index] = el;
+              }}
+              className="ioc-reveal max-w-3xl will-change-transform"
             >
-              <div
+              <span
                 ref={(el) => {
-                  contentRefs.current[index] = el;
+                  labelRefs.current[index] = el;
                 }}
-                className={`ioc-reveal will-change-transform ${isPipeline ? "max-w-none" : "max-w-3xl"}`}
+                className="ioc-faint block text-[12px] font-medium tabular-nums will-change-transform"
               >
-                <span
-                  ref={(el) => {
-                    labelRefs.current[index] = el;
-                  }}
-                  className="ioc-faint block text-[12px] font-medium tabular-nums will-change-transform"
-                >
-                  {String(index + 1).padStart(2, "0")} — {page.step}
-                </span>
-                <div className="mt-5">
-                  <PageContent page={page} />
-                  {page.pipeline ? (
-                    <div className="mt-6">
-                      <PipelineInteractive steps={page.pipeline} />
-                    </div>
-                  ) : null}
-                </div>
+                {String(index + 1).padStart(2, "0")} — {page.step}
+              </span>
+              <div className="mt-5">
+                <PageContent page={page} />
               </div>
-              {isPipeline ? null : (
-                <div
-                  ref={(el) => {
-                    artRefs.current[index] = el;
-                  }}
-                  className="hidden justify-center will-change-transform lg:flex"
-                >
-                  <div className="ioc-overview-art">
-                    <AgentTomArt id={page.id} />
-                  </div>
-                </div>
-              )}
+            </div>
+            <div
+              ref={(el) => {
+                artRefs.current[index] = el;
+              }}
+              className="hidden justify-center will-change-transform lg:flex"
+            >
+              <div className="ioc-overview-art">
+                <AgentTomArt id={page.id} />
+              </div>
             </div>
           </div>
-        );
-      })}
+        </div>
+      ))}
     </section>
   );
 }

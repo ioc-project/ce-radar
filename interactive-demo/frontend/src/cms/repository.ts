@@ -1,7 +1,7 @@
 import applicationsJson from "../content/applications.json";
 import type { Application } from "../utils/applicationStore";
 import type { Investigation } from "../utils/investigationStore";
-import type { TraceManagerRow } from "../utils/api";
+import type { TraceManagerRow } from "../utils/traceManagerRow";
 import { debates } from "../utils/madDebates";
 import { getDemoSettings } from "../hooks/useDemoSettings";
 import { reportById } from "../report/madReport";
@@ -60,17 +60,15 @@ function investigationFor(traceFileId: string): Investigation | null {
     trace_id: report.scenario.traceId,
     traceFileId,
     applicationId: report.app,
-    name: traceFileId,
+    name: report.scenario.traceId,
     technique: "evoguard",
     description: detector.explanation,
     results: [],
-    // The prediction records no run time, so there is no duration to show:
-    // only when the presenter ran it.
     createdAt: run.startedAt,
     completedAt: running ? undefined : run.completedAt,
     status: running ? "started" : "completed",
-    model: detector.model,
-    verdict: detector.decision === "malicious" ? "malicious" : "benign",
+    model: detector.model || undefined,
+    verdict: detector.error ? "error" : detector.decision,
   };
 }
 
@@ -105,7 +103,7 @@ export const cmsRepository = {
       return [
         {
           traceFileId: debate.id,
-          traceName: debate.id,
+          traceName: reportById(debate.id)?.scenario.traceId || debate.id,
           appId: app.id,
           appName: app.name,
           latestLabel:

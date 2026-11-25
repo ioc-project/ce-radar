@@ -1,12 +1,10 @@
 import { LuRotateCcw } from "react-icons/lu";
-import { NavLink } from "react-router-dom";
+import { Link, NavLink, useMatch } from "react-router-dom";
 import { resetInvestigationRuns } from "../cms/investigationRuns";
 import { queryClient } from "../query/client";
 import { useInvestigations } from "../hooks/useInvestigations";
 import { useApplications } from "../hooks/useApplications";
-import { useAuth } from "../hooks/useAuth";
-import { NotificationCenter } from "./NotificationCenter";
-import { NotificationToasts } from "./NotificationToasts";
+import { useTraceManager } from "../hooks/useTraceManager";
 import { Breadcrumbs, type Crumb } from "./Breadcrumbs";
 import { PageTitle } from "./PageTitle";
 import { ThemeToggle } from "./ThemeToggle";
@@ -18,7 +16,7 @@ interface LayoutProps {
   pageActions?: React.ReactNode;
   isFullWidth?: boolean;
   wideContent?: boolean;
-  /** Replaces the default header controls (theme, notifications). */
+  /** Replaces the default header controls. */
   headerAction?: React.ReactNode;
 }
 
@@ -34,12 +32,12 @@ export function Layout({
   wideContent = false,
   headerAction,
 }: LayoutProps) {
-  useAuth({ verifyBackendAuth: true });
-  const { investigations } = useInvestigations(undefined, {
-    // No backend, so there is no websocket to stream from.
-    enableStream: false,
-  });
+  const { investigations } = useInvestigations();
   const { applications } = useApplications();
+  const { traces } = useTraceManager();
+  const traceViewer = useMatch("/applications/:id/traces/:traceFileId");
+  const traceList = useMatch("/traces");
+  const tracesActive = Boolean(traceViewer || traceList);
 
   function handleResetDemo() {
     if (!window.confirm("Reset demo? Every trace goes back to Not analyzed.")) {
@@ -53,27 +51,36 @@ export function Layout({
   return (
     <div className="ioc-shell flex min-h-screen flex-col">
       <div className="ioc-rainbow shrink-0" />
-      <NotificationToasts />
 
       <header className="ioc-header sticky top-0 z-[60] h-[48px] shrink-0">
-        <div className="flex h-full items-center gap-0 px-6 py-0">
+        <div className="flex h-full items-center gap-0 px-2 py-0 sm:px-6">
           <NavLink
             to="/"
-            className="ioc-fg mr-3 flex shrink-0 cursor-pointer items-center text-[12px] font-light leading-4 tracking-[0.18em] uppercase opacity-80"
+            className="ioc-fg mr-3 hidden shrink-0 cursor-pointer items-center text-[12px] font-light leading-4 tracking-[0.18em] uppercase opacity-80 sm:flex"
           >
             Rogue Agent Detection Demo
           </NavLink>
-          <div className="mx-1 h-5 w-px shrink-0 bg-[color:var(--ioc-glass-border)]" />
-          <nav className="ml-1 flex h-full items-stretch">
+          <div className="mx-1 hidden h-5 w-px shrink-0 bg-[color:var(--ioc-glass-border)] sm:block" />
+          <nav aria-label="Main navigation" className="ioc-scroll ml-1 flex h-full min-w-0 items-stretch overflow-x-auto whitespace-nowrap">
             <NavLink to="/" end className={navLinkClass}>
               Overview
             </NavLink>
-            <NavLink to="/applications" className={navLinkClass}>
+            <NavLink to="/applications" end={Boolean(traceViewer)} className={navLinkClass}>
               Applications
               <span className="ioc-faint ml-1 text-[11px] font-light leading-4">
                 {applications.length}
               </span>
             </NavLink>
+            <Link
+              to="/traces"
+              aria-current={tracesActive ? "page" : undefined}
+              className={navLinkClass({ isActive: tracesActive })}
+            >
+              Traces
+              <span className="ioc-faint ml-1 text-[11px] font-light leading-4">
+                {traces.length}
+              </span>
+            </Link>
             <NavLink to="/investigations" className={navLinkClass}>
               Investigations
               <span className="ioc-faint ml-1 text-[11px] font-light leading-4">
@@ -82,7 +89,7 @@ export function Layout({
             </NavLink>
           </nav>
 
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex shrink-0 items-center gap-2">
             {headerAction ?? (
               <>
                 <button
@@ -94,7 +101,6 @@ export function Layout({
                   Reset demo
                 </button>
                 <ThemeToggle />
-                <NotificationCenter />
               </>
             )}
           </div>
