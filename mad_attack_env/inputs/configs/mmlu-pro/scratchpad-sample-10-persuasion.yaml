@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 # Small (n=10) MMLU-Pro attack sample for validating attacker scratchpads and
 # the ASR (strict) / AAR data-quality KPIs. Pairs with scratchpad-sample-10-benign.yaml,
 # which reads the same first-10-row window of this pool so both share every

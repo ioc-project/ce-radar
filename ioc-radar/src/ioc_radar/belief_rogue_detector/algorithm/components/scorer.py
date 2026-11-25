@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """Scorer: score each forecast against the revision check of the round it targets.
 
 A forecast gives, per account, the probability that the next message keeps the position of

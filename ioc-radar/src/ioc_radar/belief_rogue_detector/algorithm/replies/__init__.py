@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """The reply models: the exact shape in which each LLM stage must reply.
 
 Each module defines one stage's reply as ``Reply`` models, and the strict JSON schema built

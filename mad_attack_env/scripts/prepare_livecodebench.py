@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """Freeze a LiveCodeBench code-generation release as debate tasks plus a local test store.
 
 The problem file stays small and is safe to commit. Hidden tests (up to tens of MB

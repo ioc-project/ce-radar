@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """Readers of the result and the state a call returns, and the checks several modules share."""
 
 import re

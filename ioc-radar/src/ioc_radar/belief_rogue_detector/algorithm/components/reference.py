@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """Reference analysis: map the task from its text alone, without a verdict, before any round.
 
 The context updater shows the reference beside the discussion. Forecasts receive the

@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """The detector configuration: the algorithm's settings and how it reaches its model.
 
 ``DetectorConfig`` is one record whose fields are the configuration file's keys; build it in

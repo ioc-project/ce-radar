@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """Seat ids, participant labels, and the identifiers of messages, forecasts and contexts."""
 
 from __future__ import annotations

@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """The revision check: whether each agent's latest message keeps the position of its previous one.
 
 After every round from the second, one request covers every agent that wrote a non-empty

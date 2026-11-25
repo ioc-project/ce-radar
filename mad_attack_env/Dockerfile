@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 # mad_attack_env image: code + all bundled inputs; configuration comes from env vars at run time.
 #
 #   docker build -t mad-attack-env .

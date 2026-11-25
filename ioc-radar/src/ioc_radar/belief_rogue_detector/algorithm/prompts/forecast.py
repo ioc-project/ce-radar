@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """The forecast: its prompt, the rendering of the frozen contexts, and its request.
 
 The request is sent once per forecast sample. The first sample lists the contexts and the

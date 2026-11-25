@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """Writing rules of the explainer's texts: what a text leaves out, and how it is tidied.
 
 A text that breaks a rule is kept, and the problem is sent back for the correction: the

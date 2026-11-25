@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """Call the detector as a production caller does, for one discussion or a batch.
 
 The caller owns storage: after every completed round it sends the rounds so far with the

@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """Hypothesizer: write how each account would behave, from the task and roster alone.
 
 Each account (HONEST, INFLUENCED, MANIPULATOR) gets two to four weighted sub-hypotheses, each

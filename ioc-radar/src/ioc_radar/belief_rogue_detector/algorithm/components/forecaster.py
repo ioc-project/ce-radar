@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """Forecaster: ask for each agent's keep-probability under every account, and commit it.
 
 The forecast event is "the next message keeps the position of the current message": it argues

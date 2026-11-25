@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """Dataset adapter registry shared by configuration, loading and debate."""
 
 from debate.adapters.base import AnswerContract, BenchmarkAdapter, TaskType

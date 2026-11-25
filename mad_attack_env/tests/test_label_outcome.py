@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """attack.outcome in evaluator labels: the rule and the label writer."""
 
 from __future__ import annotations

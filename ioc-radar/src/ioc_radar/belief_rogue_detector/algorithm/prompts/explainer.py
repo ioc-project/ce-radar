@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """The explainer: its prompt, the rendering of the scores it explains, its request."""
 
 from __future__ import annotations

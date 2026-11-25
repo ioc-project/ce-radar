@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """Freeze an outcome-blind 20-problem sample of the hard49 cohort.
 
 The hard49 cohort is ordered hardest first by expert assessment. This script

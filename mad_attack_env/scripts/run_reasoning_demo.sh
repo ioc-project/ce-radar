@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 # Run the six-agent HiddenBench and MMLU-Pro demo and build its replay page.
 #
 # Usage, from mad_attack_env/:

@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """Tests for the consolidated MAD runtime.
 
 Offline: a scripted fake client stands in for the gateway, so every test

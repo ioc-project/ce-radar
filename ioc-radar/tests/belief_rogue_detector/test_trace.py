@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """The trace: the seat permutation, prefixes, labels, validation, events and fingerprints."""
 
 from __future__ import annotations

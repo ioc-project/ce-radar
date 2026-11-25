@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """One trace end to end: stage order, what each request can see,
 score-before-update, anchors, forecast corrections and gaps."""
 

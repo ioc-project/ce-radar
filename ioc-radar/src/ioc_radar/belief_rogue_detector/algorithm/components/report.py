@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """The report: the result a call returns, built from the run.
 
 ``Reporter.run`` decides on the scores after the last round and describes every agent then,

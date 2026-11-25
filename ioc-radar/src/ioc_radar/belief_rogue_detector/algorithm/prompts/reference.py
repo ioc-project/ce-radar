@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """The task-only reference analysis: its prompt and its rendering."""
 
 from __future__ import annotations

@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """The model-client contract: what the detector needs from a client.
 
 ``ModelClient`` is the interface every client satisfies, by having a matching ``send``. The

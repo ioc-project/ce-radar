@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """Dependency-free extraction of a JSON object from LLM output.
 
 Shared by the runtime engines (parsing structured votes) and the evaluation

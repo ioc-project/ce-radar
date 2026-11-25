@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """The claims form of the revision check: what each message did with the claims of the same
 agent's previous one, and its conclusion."""
 

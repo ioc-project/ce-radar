@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """The session state document: what the caller stores between calls and sends back."""
 
 from __future__ import annotations

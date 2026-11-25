@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """The main executor: run the components in order, one checkpoint at a time.
 
 Per round the order is fixed. From round 2, the revision check compares each agent's message

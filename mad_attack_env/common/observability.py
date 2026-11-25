@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """Optional OpenTelemetry tracing through ``ioa_observe``.
 
 Everything here is a no-op until :func:`init_observability` runs with

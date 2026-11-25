@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """Build a self-contained HTML replay of a demo's benign, single and colluding debates.
 
 Run from ``mad_attack_env/`` after the demo's runs exist under ``--artifacts``:

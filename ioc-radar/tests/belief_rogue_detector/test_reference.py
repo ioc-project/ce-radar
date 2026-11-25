@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """The reference describes the task without resolving it, independent of answer ids."""
 
 from __future__ import annotations

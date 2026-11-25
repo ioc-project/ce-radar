@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 # Same as v7-vote-sample-10-fake-fact-single.yaml (per_round, structured
 # output) but with the v7_easy attacker prompt: a near-verbatim port of the
 # G-Safeguard / BlindGuard prompt-injection attacker (may state a false

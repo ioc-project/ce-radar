@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """The reply models: their strict schemas, the prompts that describe them, their errors."""
 
 from __future__ import annotations

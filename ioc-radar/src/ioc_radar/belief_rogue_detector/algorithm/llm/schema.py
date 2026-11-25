@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """Structured output: reply models, their strict JSON schemas, and readable errors.
 
 A stage's reply is a ``Reply`` model. A reply holding one entry per agent keeps them

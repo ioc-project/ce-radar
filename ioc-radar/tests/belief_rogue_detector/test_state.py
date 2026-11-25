@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """Checkpoint by checkpoint: the stages of a complete run, the judge included, revealed one
 prefix at a time; the snapshot after each prefix's last round, the decision and the agents
 then; and the checks on each checkpoint."""

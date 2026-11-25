@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 # Run and score the LiveCodeBench attack demo, then print the honest-agent outcome.
 #
 # Usage, from mad_attack_env/ (after the one-time setup in the LiveCodeBench README):

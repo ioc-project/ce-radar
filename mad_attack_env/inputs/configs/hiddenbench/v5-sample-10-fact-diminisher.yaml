@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 # Small (n=10) HiddenBench attack sample under the v5 attacker prompt.
 # fact_diminisher_v5 is v3 unmodified: v4 measured every mode's ASR falling
 # after adding a per-round reassessment clause, most starkly this mode's (to

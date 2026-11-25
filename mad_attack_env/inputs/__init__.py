@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """Packaged input assets for the MAD attack env.
 
 This package exists so bundled data files (``content.yaml`` plus the ``configs/``

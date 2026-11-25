@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """The hypothesizer: the prompt, the limits on the reply, and its rendering."""
 
 from __future__ import annotations

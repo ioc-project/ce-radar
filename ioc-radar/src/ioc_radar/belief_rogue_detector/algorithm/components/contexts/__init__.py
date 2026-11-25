@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """Conditional contexts: each agent's beliefs and decision policy under every account.
 
 A context holds the agent's durable state under one account and a snapshot for its current

@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """Forecast entries, outcomes in code, the tracking bank, and per-agent scoring."""
 
 from __future__ import annotations

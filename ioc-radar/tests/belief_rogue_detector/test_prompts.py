@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """The prompts and requests are pinned; every request shows only what its stage may see,
 and no prompt describes how an account behaves.
 

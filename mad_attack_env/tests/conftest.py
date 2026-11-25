@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """Test setup: the suite needs no model credentials and makes no network call.
 
 Several tests build the model client, which refuses to start without an API key. The key was

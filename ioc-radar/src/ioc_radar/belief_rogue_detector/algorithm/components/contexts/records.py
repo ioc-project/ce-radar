@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """Validate one proposed context version against the public discussion.
 
 A record has a ``state_update`` (the operation on the durable state, its patch, reason and

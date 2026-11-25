@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """The detector's algorithm records, run objects and saved state.
 
 The configuration, the input, the result and the state document are in ``contracts``;

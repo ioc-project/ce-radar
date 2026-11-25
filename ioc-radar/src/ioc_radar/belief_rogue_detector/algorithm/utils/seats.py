@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """Seat permutation and participant references in text.
 
 The trace and the report renumber references between the seats and the original roster;

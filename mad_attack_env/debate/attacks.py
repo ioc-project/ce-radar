@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """Adversary behaviour, as data.
 
 Every mode is one row in ``_MODES``: a standing instruction placed in the

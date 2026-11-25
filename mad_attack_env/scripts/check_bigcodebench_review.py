@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """Verify proposed BigCodeBench test fixes in the sandbox.
 
 A review file lists, per task, the edits to its unit tests (``original`` -> ``fixed``),

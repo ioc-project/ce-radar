@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """Convert the repository's recorded debates into the detector's input.
 
 The attack environment writes each debate as an engine trace (``mad-public-trace/v1``:

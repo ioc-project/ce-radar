@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """The base classes of the stages that ask the LLM: a stage asks, its validator checks.
 
 ``LLMStage.ask`` sends a stage's messages with the schema of its reply, parses the reply into

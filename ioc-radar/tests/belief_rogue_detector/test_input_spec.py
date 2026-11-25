@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """The documented input format: the README's Input section and one test per rule.
 
 The cases below are a conformance suite: a converter can reuse ``ACCEPTED`` and ``REJECTED``

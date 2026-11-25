@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """The caller: one call per completed round, resumable; the batch options use the same path."""
 
 from __future__ import annotations

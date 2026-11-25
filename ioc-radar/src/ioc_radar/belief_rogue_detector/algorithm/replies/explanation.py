@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """The explainer reply: the verdicts explained, and each agent's turn, behaviour and key rounds."""
 
 from __future__ import annotations

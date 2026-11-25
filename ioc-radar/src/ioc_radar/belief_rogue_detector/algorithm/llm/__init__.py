@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """How the stages talk to the model: the client, the reply schemas, and reading replies.
 
 - ``client``: ``LLMClient``, the detector's own ``ModelClient``: an OpenAI-compatible

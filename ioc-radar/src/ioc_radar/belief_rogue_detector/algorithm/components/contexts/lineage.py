@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """Commit and restore an agent's triplet: its three account contexts, made active together.
 
 A committed triplet comes from ``RecordChecker``, which binds each version to its agent,

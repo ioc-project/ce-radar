@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """The algorithm's components, in the order the orchestrator runs them.
 
 Each module has one central class. The stages that ask the model derive from

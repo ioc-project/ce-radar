@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """The claims form of the revision check: each agent's verdict, with its claim changes.
 
 When the claims check is on, it runs instead of the answer form, ``revision.RevisionChecker``,

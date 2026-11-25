@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """The session state: what the caller stores between calls and sends back.
 
 Every call returns a ``DetectionResponse``: the ``DetectionResult`` to act on and the

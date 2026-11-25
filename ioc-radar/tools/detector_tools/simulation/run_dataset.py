@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """Run the detector over a MAD dataset, as described by a run configuration file.
 
 A run configuration names the dataset folder, its datasets and arms, and the detector runs to

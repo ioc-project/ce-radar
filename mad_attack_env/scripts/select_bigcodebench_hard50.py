@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """Freeze the 50-task BigCodeBench-Hard attack cohort with its public examples.
 
 The cohort is the first 50 tasks of the hand ranking (made from the prompts alone) that the

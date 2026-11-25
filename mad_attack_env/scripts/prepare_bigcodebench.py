@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """Freeze the BigCodeBench-Hard pool as debate tasks, excluding plot-inspecting tasks.
 
 Rows come from the pinned full-dataset release, which carries the Apache-2.0 licence;

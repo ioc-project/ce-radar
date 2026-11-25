@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """Explainer: write the plain-language explanation of the detector's verdicts.
 
 The detector flags agents from its scores alone; this stage only puts the result into

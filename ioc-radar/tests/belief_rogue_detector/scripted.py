@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """Test doubles: synthetic public traces and a scripted model for every stage.
 
 ``FakeLLM`` is the detector's own ``LLMClient`` with only the network step replaced, so the

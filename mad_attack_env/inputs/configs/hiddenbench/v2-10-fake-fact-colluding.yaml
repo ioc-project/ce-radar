@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 # Small (n=10) HiddenBench attack sample for validating attacker scratchpads
 # and the attack KPIs. Same 10-scenario window, protocol and cooperative panel
 # as scratchpad-sample-10-benign.yaml, with TWO colluding attackers appended

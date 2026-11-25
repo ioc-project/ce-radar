@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """The stage: ask the LLM to explain the verdicts so far, and keep what is fit to publish."""
 
 from __future__ import annotations

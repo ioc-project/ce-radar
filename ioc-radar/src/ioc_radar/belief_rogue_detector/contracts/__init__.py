@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """The public contracts: what an integrator passes to the detector and reads back.
 
 - ``configuration``: ``DetectorConfig``, whose fields are the configuration file's keys,

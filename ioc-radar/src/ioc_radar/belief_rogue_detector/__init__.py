@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """The Belief Rogue Detector's public API.
 
 Every name an integrator uses is exported here, and the modules of

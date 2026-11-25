@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """Run every BigCodeBench reference solution in the sandbox to check the environment.
 
 Each task runs ``--repeats`` times. A docstring example becomes a public test only if

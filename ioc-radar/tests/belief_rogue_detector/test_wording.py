@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """The report's own sentences: one wording, the result's numbers, and tidied model text."""
 
 from __future__ import annotations

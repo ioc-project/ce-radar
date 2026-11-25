@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """The revision reply: each agent's verdict on its latest message against its previous one."""
 
 from __future__ import annotations

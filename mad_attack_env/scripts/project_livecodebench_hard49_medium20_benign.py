@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """Assemble the hard49 + medium20 benign baseline from completed Gemini 3 panel runs.
 
 The hard20, hard29, and medium20 benign runs share the panel, protocol, and seed

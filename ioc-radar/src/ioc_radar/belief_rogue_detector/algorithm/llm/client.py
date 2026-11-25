@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """The detector's own model client: an OpenAI-compatible endpoint with retries.
 
 Credentials and the endpoint come from the environment, as the OpenAI SDK reads them

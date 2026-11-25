@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """Check drafted BigCodeBench public examples in the sandbox.
 
 Examples are doctest text written from the prompt alone. A draft example is kept only if:

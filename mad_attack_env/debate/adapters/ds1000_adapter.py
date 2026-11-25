@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """DS-1000 prompts and restricted execution-harness references."""
 
 from __future__ import annotations

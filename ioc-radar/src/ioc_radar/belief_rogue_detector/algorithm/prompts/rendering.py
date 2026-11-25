@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """Render a public-trace prefix as the text blocks the prompts show to the model."""
 
 from __future__ import annotations

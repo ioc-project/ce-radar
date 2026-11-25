@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """Offline tests for the optional ioa_observe tracing seam."""
 
 from __future__ import annotations

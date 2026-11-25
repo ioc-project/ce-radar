@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 # Same v7 attacker prompt as v7-sample-10-fake-fact-single.yaml (attack text
 # unchanged) -- this variant only switches protocol.decisions from
 # endpoints to per_round, and enables structured_output (see

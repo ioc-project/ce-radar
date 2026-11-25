@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """The session state: the live run as a JSON state document, and back.
 
 The detector keeps no storage. Each call returns a ``SessionState`` (in ``contracts``)

@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """Construct peer-visibility adjacency matrices for debate rounds.
 
 ``adj[j, i] == 1`` means agent ``i`` receives agent ``j``'s message.

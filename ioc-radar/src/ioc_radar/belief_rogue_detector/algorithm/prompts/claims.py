@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """The claims form of the revision check: its prompt, its request, and the claim changes.
 
 After round R, one request reads the task, the participants and the discussion of rounds

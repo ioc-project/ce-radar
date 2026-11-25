@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """Build the attack-window inputs and configs for the low-consensus MMLU-Pro suite.
 
 Each attack gets its own window of ``WINDOW`` questions, taken as a rotating

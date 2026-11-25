@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """The detector output: one ``DetectionResult`` per call, ``belief-rogue-detector-result/v6``.
 
 A result is one snapshot after the last round sent, ``decision.round``. It has no history:

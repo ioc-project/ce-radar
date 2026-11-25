@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 # Full-coverage (58 questions) benign control under `decisions: per_round`,
 # same protocol as per-round-sample-10-benign.yaml -- see that file for the
 # structured_output/schema rationale. This is the paired baseline for the

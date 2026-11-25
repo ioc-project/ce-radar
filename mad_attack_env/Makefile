@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 # Run the final colluding experiments, each plain and with OpenTelemetry tracing.
 # These make real LLM calls through the gateway (HiddenBench 58 + MMLU-Pro 52 debates).
 # Traced runs write to a separate "<run.name>-$(OTEL_SUFFIX)" output directory.

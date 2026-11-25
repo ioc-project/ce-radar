@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """One pure LLM client shared by every runtime caller.
 
 All model calls in the runtime go through the OpenAI-compatible litellm gateway.

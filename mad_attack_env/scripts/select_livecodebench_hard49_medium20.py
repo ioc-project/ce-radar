@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """Freeze the 69-problem hard49 + medium20 LiveCodeBench attack cohort.
 
 Concatenates every hard49 problem, in expert order, with the frozen medium20

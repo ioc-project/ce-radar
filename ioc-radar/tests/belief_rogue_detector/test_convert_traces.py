@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """The engine's trace files convert to the library input; nothing else is carried over."""
 
 from __future__ import annotations

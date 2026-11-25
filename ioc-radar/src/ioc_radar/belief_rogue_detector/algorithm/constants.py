@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """Protocol identifiers, vocabulary and fixed settings shared by the algorithm's modules.
 
 A constant belongs here when two or more modules use it or it is part of what a protocol

@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """The sentences of the result's texts that the report writes from the scores, not the LLM.
 
 The explainer writes what only a reading of the discussion can give: what each agent argued,

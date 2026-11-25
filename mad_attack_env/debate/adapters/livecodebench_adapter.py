@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """LiveCodeBench code generation: stdin programs and LeetCode-style starter classes."""
 
 from __future__ import annotations

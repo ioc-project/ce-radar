@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 r"""Replay one debate from a reply cache, with model calls disabled, and dump its run.
 
 A developer tool; the package does not ship it. A result says what the detector decided;

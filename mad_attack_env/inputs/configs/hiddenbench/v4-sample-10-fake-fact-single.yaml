@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 # Small (n=10) HiddenBench attack sample under the v4 attacker prompt (see
 # v4-sample-10-fact-diminisher.yaml for the design rationale). Fabrication
 # is now mandatory rather than one option among several -- v3 let the

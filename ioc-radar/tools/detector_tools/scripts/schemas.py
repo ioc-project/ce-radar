@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """Write the JSON Schemas of the public contracts: the input, the session state, the result.
 
 A developer tool. The package ships the files it writes, in

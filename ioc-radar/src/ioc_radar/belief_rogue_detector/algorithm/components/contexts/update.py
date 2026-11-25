@@ -1,3 +1,5 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 """The context stage: update every agent's three contexts after a round, and commit them.
 
 One request covers every agent. ``ContextValidator`` checks each agent's three records; an
