@@ -77,26 +77,29 @@ Dependencies of moved files on those folders:
 | `scripts/bash/test-stack.sh` | 231 passed, 0 failed |
 | `make stack-up` | all services healthy, including the CE image with the in-package detector |
 | `make stack-experiment` (colluding HiddenBench, model credentials from the copied `mad_attack_env/.env`) | started from the new location; the CE's `callback_events_total` rose from 0 to 7 within about two minutes (5 `topology.session.started`, 2 `topology.session.completed`), so events from the in-repo attack environment reach RADAR. Stopped after that: the full run is 58 debates (3480 model calls). It first needed `uv sync --frozen --extra observability` in `mad_attack_env/`, which the Makefile target now runs itself (checked from a deleted `.venv`: `ioa_observe` is importable afterwards) |
+| Fresh clone of the pushed branch (`git clone --recurse-submodules`) | only `cognition-fabric` and `ioc-scaling-oxp` are checked out; the reference check is clean; in `ioc-radar/` `uv sync --frozen`, `ruff check`, `ruff format --check`, `mypy` and `pytest --cov-fail-under=80` pass (1225 passed, 1 skipped, 96.57%); `import belief_rogue_detector` fails; `smoke-container.sh` passes (14 checks); a planted reference makes the check exit 1 and `README.md:<line>` is printed |
+| Same fresh clone, `mad_attack_env/` | first run: 6 of 396 tests failed because they build a model client and need `OPENAI_API_KEY`, which only a developer's local `.env` supplied (this would also have failed the new CI job). `tests/conftest.py` now sets a placeholder key when none is set; 396 pass with no `.env` and no key |
+| Same fresh clone, `scripts/bash/test-stack.sh` | 4 failures (`docker compose config` tests that need the real settings files); the same 4 fail on a fresh clone of `main`, so they are not caused by this change |
+| Existing-clone update (clone of `main` with the old submodule, local `.env` and output planted) | works with the steps below; the first draft of the note ran `git submodule deinit` after the pull, which fails, so the order is corrected |
 | `scripts/bash/test-check-no-old-name.sh`, `scripts/bash/check-no-old-name.sh` | all assertions pass; the check is clean on the final tree, including untracked files |
 
 ## Updating an existing clone
 
-From a clone that still has the old submodule checked out:
+Tried on a clone of `main` that still had the old submodule checked out, with a local `.env` and run output planted in it. About a minute of commands, and `git status` is clean afterwards.
 
-```bash
-git pull
-git submodule sync
-git submodule deinit -f ioc-governance-security-detections-techniques
-rm -rf .git/modules/ioc-governance-security-detections-techniques
-# if a stale folder is left after the pull:
-rm -rf ioc-governance-security-detections-techniques
-git submodule update --init --recursive      # the two remaining submodules
-```
+1. Copy what you want to keep out of the old folder first. Git does not move untracked files, and the folder is deleted in step 3:
+   - `ioc-governance-security-detections-techniques/mad_attack_env/.env` to `mad_attack_env/.env` (git-ignored);
+   - generated runs under `ioc-governance-security-detections-techniques/mad_attack_env/output/` to `mad_attack_env/output/` (git-ignored);
+   - `ioc-governance-security-detections-techniques/library/.env` and `.sessions/` to `ioc-radar/.env` and `ioc-radar/.sessions/` (the batch tool now reads `ioc-radar/.env`; both are git-ignored).
+2. Update the branch: `git pull` (or check out the merged `main`). Git prints `warning: unable to rmdir 'ioc-governance-security-detections-techniques': Directory not empty` and leaves the old folder behind as an untracked directory. That is expected.
+3. Remove what is left:
 
-Local files that were untracked inside the old folder are not moved by git. Copy what you want to keep before the `rm`:
+   ```bash
+   rm -rf .git/modules/ioc-governance-security-detections-techniques
+   rm -rf ioc-governance-security-detections-techniques
+   git submodule sync
+   git submodule update --init --recursive      # the two remaining submodules
+   ```
 
-- `ioc-governance-security-detections-techniques/mad_attack_env/.env` to `mad_attack_env/.env` (git-ignored);
-- generated runs under `ioc-governance-security-detections-techniques/mad_attack_env/output/` to `mad_attack_env/output/` (git-ignored);
-- `ioc-governance-security-detections-techniques/library/.env` and `.sessions/` to `ioc-radar/.env` and `ioc-radar/.sessions/` (the batch tool now reads `ioc-radar/.env`; both are git-ignored).
-
-Then, in `ioc-radar/`, run `uv sync --frozen`. `make stack-experiment` installs the attack environment's `observability` extra itself. Rebuild the CE image (`make stack-up` does).
+   `git submodule deinit` is not needed here: after the pull the submodule is no longer in the tree and the command fails with `pathspec ... did not match any file(s) known to git`. If you prefer to run it, run it before the pull.
+4. In `ioc-radar/`, run `uv sync --frozen`. `make stack-experiment` installs the attack environment's `observability` extra itself. Rebuild the CE image (`make stack-up` does).

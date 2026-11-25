@@ -43,4 +43,4 @@ The service's network interfaces (`/health`, `/metrics`, `POST /callback`, `POST
 
 ## 5. Migration note for existing clones
 
-Documented in `docs/migrations/014-absorb-detector-attack-env.md`: pull, sync submodules, deinit the removed submodule, delete `.git/modules/ioc-governance-security-detections-techniques`, and move any local `mad_attack_env/output/` runs to the new folder (ignored by git).
+Documented in `docs/migrations/014-absorb-detector-attack-env.md` and tried on a real clone: copy untracked local files (`mad_attack_env/.env`, run output) out of the old folder, pull (git warns that it cannot remove the old folder), then delete `.git/modules/ioc-governance-security-detections-techniques` and the stale folder and update the remaining submodules. `git submodule deinit` is not needed after the pull.
