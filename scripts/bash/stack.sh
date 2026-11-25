@@ -365,7 +365,7 @@ DEFAULT_CE_ID="bbb8abd7-982b-4d07-908d-bc0204930d30"
 # needs every ${VAR:?} of the project in the env file, and an incomplete .env would make this lookup
 # fail (and, under pipefail, end the script) although the CE is running. Prints nothing when there is
 # no running CE or no registration line.
-STACK_PROJECT="ioc-governance-security-detections-ce"
+STACK_PROJECT="ioc-ce"
 
 registered_ce_id() {
   local cid
