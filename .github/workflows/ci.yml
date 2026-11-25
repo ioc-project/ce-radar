@@ -13,6 +13,10 @@ on:
       - '.gitmodules'
       - 'docs/migrations/**'
       - '.github/workflows/ci.yml'
+      - '**/*.py'
+      - '**/*.sh'
+      - '**/*.yml'
+      - '**/*.yaml'
   workflow_dispatch:
 
 permissions:
@@ -47,6 +51,15 @@ jobs:
       - uses: actions/checkout@v4
       - run: scripts/bash/test-check-no-old-name.sh
       - run: scripts/bash/check-no-old-name.sh
+
+  license-headers:
+    name: Copyright and SPDX header on every source file
+    runs-on:
+      group: ${{ vars.DEFAULT_ARC_RUNNERS }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/bash/test-check-license-headers.sh
+      - run: scripts/bash/check-license-headers.sh
 
   attack-env:
     name: mad_attack_env lint and test

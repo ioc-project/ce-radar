@@ -1,4 +1,4 @@
-.PHONY: help stack-setup stack-up ce-build stack-down stack-clean stack-experiment stack-store-query stack-mas-onboard test-stack ci ci-fix ci-md ci-yaml ci-py ci-json
+.PHONY: help stack-setup stack-up ce-build stack-down stack-clean stack-experiment stack-store-query stack-mas-onboard test-stack ci ci-fix ci-md ci-yaml ci-py ci-json ci-license
 
 TEMPLATE_DIR := .specify/templates/commands
 
@@ -65,7 +65,7 @@ $(ESLINT_JSON) sh -c 'cfg=$$(mktemp) && trap "rm -f $$cfg" EXIT && \
 endef
 
 ci: ## Run the lint checks the GitHub action runs (markdown, yaml, python, json); CHANGED=1 for changed files only
-	@fail=""; for t in ci-md ci-yaml ci-py ci-json; do \
+	@fail=""; for t in ci-md ci-yaml ci-py ci-json ci-license; do \
 		$(MAKE) --no-print-directory $$t || fail="$$fail $$t"; \
 	done; \
 	if [ -n "$$fail" ]; then echo "FAILED:$$fail"; exit 1; fi; echo "All lint checks passed."
@@ -88,6 +88,11 @@ ci-yaml:
 ci-py:
 	@echo "== python (ruff check)"
 	@$(if $(PY_FILES),$(RUFF) check --force-exclude --config $(LINTER_DIR)/.ruff.toml $(PY_FILES),echo "  no files")
+
+ci-license:
+	@echo "== license headers (Copyright (c) and SPDX in the first 4 lines)"
+	@scripts/bash/test-check-license-headers.sh >/dev/null
+	@scripts/bash/check-license-headers.sh
 
 ci-json:
 	@echo "== json (eslint + jsonc)"
