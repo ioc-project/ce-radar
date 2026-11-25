@@ -89,6 +89,16 @@ Every PR must run:
 
 Failed gates block merge. No exceptions without documented justification in the PR.
 
+## Gates added by feature 014
+
+| Gate | Where | What it protects |
+|------|-------|------------------|
+| Golden equivalence | `ioc-radar/tests/integration/test_golden_equivalence.py`, fixtures in `ioc-radar/tests/belief_rogue_detector/golden/` | The detector's results and saved state are byte-equal to what it produced before it moved into this repository; any change to a prompt, score, verdict or state field fails it |
+| Saved-state compatibility | `ioc-radar/tests/integration/test_state_compat.py` | A state saved by earlier code is resumed, and a state of an earlier protocol is discarded |
+| Detector suite | `ioc-radar/tests/belief_rogue_detector/` | The detector's own tests run in the normal RADAR run (`uv run pytest` in `ioc-radar/`) under the 80% coverage floor |
+| Attack environment CI job | `.github/workflows/ci.yml` (`attack-env`) | `ruff` and `pytest` for `mad_attack_env/` |
+| Reference check and its self-test | `scripts/bash/check-no-old-name.sh`, `scripts/bash/test-check-no-old-name.sh` | No tracked file outside `specs/`, `docs/migrations/` and the submodules uses the previous project name or points at the removed techniques repository |
+
 ## Agentic Testing Considerations
 
 When AI agents implement code:
