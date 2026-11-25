@@ -6,7 +6,7 @@
 #
 #   stack.sh setup   create missing local settings files from their templates
 #   stack.sh up      preflight checks, then start everything and wait until ready
-#   stack.sh build-ce  build only the CE image (ioc-ce-security-detections) with the stack's compose config
+#   stack.sh build-ce  build only the CE image (ioc-radar) with the stack's compose config
 #   stack.sh down    stop and remove containers and networks, keep stored data
 #   stack.sh clean   like down, and also remove stored data (named volumes)
 #   stack.sh experiment  run a mad_attack_env experiment against the running stack;
@@ -38,10 +38,10 @@ SUBMODULE_FILES="cognition-fabric|cognition-fabric/deploy/docker-compose.yml
 ioc-scaling-oxp|ioc-scaling-oxp/event-exporter/Dockerfile"
 
 # Services this repo depends on in the merged config; a submodule update could remove one.
-REQUIRED_SERVICES="oxp-api ioc-scale-db ioc-scale-cfn-svc ioc-scale-cf-mgmt-svc clickhouse-server otel-collector event-exporter ioc-ce-security-detections"
+REQUIRED_SERVICES="oxp-api ioc-scale-db ioc-scale-cfn-svc ioc-scale-cf-mgmt-svc clickhouse-server otel-collector event-exporter ioc-radar"
 
 # Published host ports and the service that publishes each (override with STACK_PORTS in tests).
-DEFAULT_PORTS="4317:otel-collector 4318:otel-collector 8123:clickhouse-server 9009:clickhouse-server 8081:oxp-api 4417:event-exporter 5672:rabbitmq 15672:rabbitmq 7474:neo4j 7687:neo4j 5456:ioc-scale-db 9000:ioc-scale-cf-mgmt-svc 9001:ioc-scale-cf-mgmt-plane-ui 9002:ioc-scale-cfn-svc 9003:ioc-scale-cfn-svc 9100:ioc-ce-security-detections 50051:ioc-ce-security-detections"
+DEFAULT_PORTS="4317:otel-collector 4318:otel-collector 8123:clickhouse-server 9009:clickhouse-server 8081:oxp-api 4417:event-exporter 5672:rabbitmq 15672:rabbitmq 7474:neo4j 7687:neo4j 5456:ioc-scale-db 9000:ioc-scale-cf-mgmt-svc 9001:ioc-scale-cf-mgmt-plane-ui 9002:ioc-scale-cfn-svc 9003:ioc-scale-cfn-svc 9100:ioc-radar 50051:ioc-radar"
 PORTS="${STACK_PORTS:-$DEFAULT_PORTS}"
 
 die() {
@@ -355,7 +355,7 @@ cmd_experiment() {
   esac
 }
 
-# Default ce_id without CFN: the same as the IOCCE_DEFAULT_CE_ID default in ioc-ce-security-detections
+# Default ce_id without CFN: the same as the IOCCE_DEFAULT_CE_ID default in ioc-radar
 # config.py. With IOCCE_CFN_URL set (the stack default) CFN issues the id at registration and the CE
 # logs it ("CE registered: ce_id=..."); that is read from the running CE's log, whatever the env file says.
 # IOCCE_CE_ID overrides both.
@@ -365,12 +365,12 @@ DEFAULT_CE_ID="bbb8abd7-982b-4d07-908d-bc0204930d30"
 # needs every ${VAR:?} of the project in the env file, and an incomplete .env would make this lookup
 # fail (and, under pipefail, end the script) although the CE is running. Prints nothing when there is
 # no running CE or no registration line.
-STACK_PROJECT="ioc-governance-security-detections-ce"
+STACK_PROJECT="ioc-ce"
 
 registered_ce_id() {
   local cid
   cid="$(docker ps -q --filter "label=com.docker.compose.project=$STACK_PROJECT" \
-    --filter "label=com.docker.compose.service=ioc-ce-security-detections" 2>/dev/null | head -n 1)" || true
+    --filter "label=com.docker.compose.service=ioc-radar" 2>/dev/null | head -n 1)" || true
   [ -n "$cid" ] || return 0
   { docker logs "$cid" 2>&1 || true; } |
     sed -n 's/.*CE registered: ce_id=\([^ ]*\).*/\1/p' | tail -n 1
@@ -379,13 +379,13 @@ registered_ce_id() {
 cmd_store_query() {
   [ -n "${SESSION_ID:-}" ] || die "SESSION_ID is required, e.g.: make stack-store-query SESSION_ID=<session id>"
   # The store identifies an item by namespace and key: the kind of item is in the namespace
-  # (ioc.ce.security-detections.<kind>) and the key is the session id.
+  # (ioc.ce.radar.<kind>) and the key is the session id.
   local item="${STORE_ITEM:-output}"
   case "$item" in
     input | state | output | history) ;;
     *) die "STORE_ITEM must be input, state, output or history (got '$item')" ;;
   esac
-  local namespace="ioc.ce.security-detections.$item"
+  local namespace="ioc.ce.radar.$item"
   local oxp_url="${OXP_URL:-http://localhost:8081}"
   local ce_id="${IOCCE_CE_ID:-}"
   # The running CE's log is the truth: it may be registered with CFN although the env file does
@@ -486,7 +486,7 @@ cmd_build_ce() {
   check_submodules
   check_registry_credentials
   check_compose_version
-  compose build ioc-ce-security-detections
+  compose build ioc-radar
 }
 
 cmd_down() {

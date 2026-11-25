@@ -122,7 +122,7 @@ print("exporter_rules=" + str((os.environ["ROOT"] + "/deploy/event-exporter-rule
 col = svcs.get("otel-collector", {})
 cmounts = [(v.get("source"), v.get("target")) for v in col.get("volumes", [])]
 print("collector_config=" + str((os.environ["ROOT"] + "/deploy/otel-collector-config.yaml", "/etc/otel-collector-config.yaml") in cmounts) + ":" + str(len(cmounts)))
-ce = svcs.get("ioc-ce-security-detections", {}).get("environment", {})
+ce = svcs.get("ioc-radar", {}).get("environment", {})
 print("ce_port=" + str(ce.get("IOCCE_PORT")))
 print("ce_oxp=" + str(ce.get("IOCCE_OXP_API_BASE_URL")))
 print("ce_cfn=" + str(ce.get("IOCCE_CFN_URL")))
@@ -148,7 +148,7 @@ test_11_config_wiring() {
   services="$(fact services)"
   local s
   for s in oxp-api ioc-scale-db ioc-scale-cfn-svc ioc-scale-cf-mgmt-svc otel-collector clickhouse-server \
-    event-exporter rabbitmq neo4j norm ioc-ce-security-detections; do
+    event-exporter rabbitmq neo4j norm ioc-radar; do
     assert_contains "service present: $s" ",$services," ",$s,"
   done
   assert_eq "each host port has one publisher" "True" "$(fact ports_unique)"
@@ -157,7 +157,7 @@ test_11_config_wiring() {
   assert_eq "CE listens on 9100" "9100" "$(fact ce_port)"
   assert_eq "CE checks the OXP API on the compose network" "http://oxp-api:8000" "$(fact ce_oxp)"
   assert_eq "CE registers with CFN on the compose network" "http://ioc-scale-cfn-svc:9002" "$(fact ce_cfn)"
-  assert_eq "CFN reaches the CE by service name" "ioc-ce-security-detections" "$(fact ce_host)"
+  assert_eq "CFN reaches the CE by service name" "ioc-radar" "$(fact ce_host)"
   assert_eq "exporter database is default" "default" "$(fact db_event-exporter)"
   assert_eq "analytics API database is default" "default" "$(fact db_oxp-api)"
 }
@@ -174,7 +174,7 @@ test_12a_replaced_services_not_started() {
 
 test_12_rules_contract() {
   local f="$ROOT/deploy/event-exporter-rules.yaml" url rules urls bad
-  url="http://ioc-ce-security-detections:9100/callback"
+  url="http://ioc-radar:9100/callback"
   assert_file "rules file exists" "$f"
   [ -f "$f" ] || return
   rules="$(grep -c '^ *- rule:' "$f")"
@@ -229,7 +229,7 @@ print("tool_ids_empty=" + str(all(n.get("tool_ids") == [] for n in g["nodes"] if
 
 # --- stack.sh tests: a fixture with a stubbed `docker` on PATH ---
 
-ALL_SERVICES="oxp-api ioc-scale-db ioc-scale-cfn-svc ioc-scale-cf-mgmt-svc event-exporter otel-collector clickhouse-server ioc-ce-security-detections rabbitmq neo4j"
+ALL_SERVICES="oxp-api ioc-scale-db ioc-scale-cfn-svc ioc-scale-cf-mgmt-svc event-exporter otel-collector clickhouse-server ioc-radar rabbitmq neo4j"
 
 # Records every call in $FIXTURE/docker.log; behaviour is steered by STUB_* variables.
 write_docker_stub() {
@@ -241,7 +241,7 @@ echo "$*" >>"$STUB_LOG"
   *" compose "*) echo "error while interpolating: required variable is missing a value" >&2; exit 1 ;;
 esac
 case " $* " in
-  *" ps -q --filter "*label=com.docker.compose.service=ioc-ce-security-detections*) printf '%s' "${STUB_CE_CONTAINER-ce-container}"; exit 0 ;;
+  *" ps -q --filter "*label=com.docker.compose.service=ioc-radar*) printf '%s' "${STUB_CE_CONTAINER-ce-container}"; exit 0 ;;
   *" compose version "*) echo "${STUB_COMPOSE_VERSION:-2.30.0}"; exit 0 ;;
   *" config --services"*) for s in ${STUB_SERVICES}; do echo "$s"; done; exit 0 ;;
   *" info "*) echo "${STUB_MEM_BYTES:-17179869184}"; exit 0 ;;
@@ -261,7 +261,7 @@ new_stack_fixture() {
   cp "$ROOT/scripts/bash/stack.sh" "$FIXTURE/scripts/bash/stack.sh" 2>/dev/null
   cp "$ROOT/.env.example" "$FIXTURE/.env.example"
   cp "$ROOT/.env.example" "$FIXTURE/.env"
-  mkdir -p "$FIXTURE/cognition-fabric/deploy" "$FIXTURE/ioc-scaling-oxp/event-exporter" "$FIXTURE/ioc-ce-security-detections"
+  mkdir -p "$FIXTURE/cognition-fabric/deploy" "$FIXTURE/ioc-scaling-oxp/event-exporter" "$FIXTURE/ioc-radar"
   : >"$FIXTURE/cognition-fabric/deploy/docker-compose.yml"
   : >"$FIXTURE/ioc-scaling-oxp/event-exporter/Dockerfile"
   printf 'OPENAI_API_KEY=test-key\nAI_GATEWAY_API_KEY=test-key\nAI_GATEWAY_BASE_URL=https://gateway.example.test/v1\nNEXTAUTH_SECRET=test-secret\n' >"$FIXTURE/cognition-fabric/.env"
@@ -314,18 +314,18 @@ test_21_up_occupied_port() {
   new_stack_fixture
   hold_port
   local port="$HOLD_PORT"
-  run_stack up "STACK_PORTS=$port:ioc-ce-security-detections"
+  run_stack up "STACK_PORTS=$port:ioc-radar"
   release_port
   assert_nonzero "occupied port is rejected" "$RC"
   assert_contains "message names the port" "$OUT" "$port"
-  assert_contains "message names the service" "$OUT" "ioc-ce-security-detections"
+  assert_contains "message names the service" "$OUT" "ioc-radar"
   assert_not_contains "no container started" "$(docker_calls)" " up "
   cleanup_fixture
 }
 
 test_22_up_free_ports_start_stack() {
   new_stack_fixture
-  run_stack up "STACK_PORTS=59999:ioc-ce-security-detections"
+  run_stack up "STACK_PORTS=59999:ioc-radar"
   assert_eq "up succeeds with free ports" "0" "$RC"
   assert_contains "up waits for readiness" "$(docker_calls)" "up -d --build --wait --wait-timeout 600"
   assert_contains "endpoint table has CE health" "$OUT" "http://localhost:9100/health"
@@ -337,7 +337,7 @@ test_23_up_running_stack_skips_port_check() {
   new_stack_fixture
   hold_port
   local port="$HOLD_PORT"
-  run_stack up "STACK_PORTS=$port:ioc-ce-security-detections" "STUB_PS_Q=abc123"
+  run_stack up "STACK_PORTS=$port:ioc-radar" "STUB_PS_Q=abc123"
   release_port
   assert_eq "re-running up on a running stack is allowed" "0" "$RC"
 
@@ -365,7 +365,7 @@ test_25_up_service_not_ready() {
 
 test_26_up_missing_service_after_submodule_update() {
   new_stack_fixture
-  run_stack up "STACK_PORTS=59999:x" "STUB_SERVICES=oxp-api ioc-scale-db ioc-scale-cfn-svc ioc-scale-cf-mgmt-svc otel-collector clickhouse-server ioc-ce-security-detections"
+  run_stack up "STACK_PORTS=59999:x" "STUB_SERVICES=oxp-api ioc-scale-db ioc-scale-cfn-svc ioc-scale-cf-mgmt-svc otel-collector clickhouse-server ioc-radar"
   assert_nonzero "missing service fails" "$RC"
   assert_contains "names the missing service" "$OUT" "event-exporter"
   assert_contains "says a submodule update removed it" "$OUT" "submodule"
@@ -668,10 +668,10 @@ test_60_store_query() {
   local log
   log="$(cat "$FIXTURE/tool.log")"
   assert_contains "asks the OXP API" "$log" "http://localhost:8081/api/v1/cognition-store/store"
-  assert_contains "queries the output namespace by default" "$log" "namespace=ioc.ce.security-detections.output"
+  assert_contains "queries the output namespace by default" "$log" "namespace=ioc.ce.radar.output"
   assert_contains "the key is the session id" "$log" "key=s 1"
   assert_not_contains "the kind is not in the key" "$log" "key=output"
-  assert_contains "an unknown or empty result says nothing is stored for the session and item" "$OUT" "nothing stored for session s 1 in ioc.ce.security-detections.output"
+  assert_contains "an unknown or empty result says nothing is stored for the session and item" "$OUT" "nothing stored for session s 1 in ioc.ce.radar.output"
   assert_contains "uses the CFN-issued ce_id" "$log" "ce_id=22222222-2222-2222-2222-222222222222"
   assert_contains "filters on the session" "$log" "metadata.session_id=s 1"
 
@@ -679,7 +679,7 @@ test_60_store_query() {
   for kind in input state output history; do
     run_stack store-query "FIXTURE_LOG=$FIXTURE/tool.log" SESSION_ID=x IOCCE_CE_ID=11111111-1111-1111-1111-111111111111 "STORE_ITEM=$kind"
     assert_eq "STORE_ITEM=$kind succeeds" "0" "$RC"
-    assert_contains "STORE_ITEM=$kind queries its namespace" "$(tail -n 1 "$FIXTURE/tool.log")" "namespace=ioc.ce.security-detections.$kind"
+    assert_contains "STORE_ITEM=$kind queries its namespace" "$(tail -n 1 "$FIXTURE/tool.log")" "namespace=ioc.ce.radar.$kind"
     assert_contains "STORE_ITEM=$kind keeps the session id as key" "$(tail -n 1 "$FIXTURE/tool.log")" "key=x"
   done
   run_stack store-query "FIXTURE_LOG=$FIXTURE/tool.log" SESSION_ID=x IOCCE_CE_ID=11111111-1111-1111-1111-111111111111 STORE_ITEM=outputs
@@ -710,7 +710,7 @@ test_60_store_query() {
   assert_eq "query succeeds although compose fails" "0" "$RC"
   assert_contains "uses the id read from the CE container" "$(cat "$FIXTURE/tool.log")" "ce_id=44444444-4444-4444-4444-444444444444"
   assert_eq "the lookup does not run docker compose" "0" "$(docker_calls | grep -c '^compose ' || true)"
-  assert_contains "the CE container is found by its compose labels" "$(docker_calls)" "label=com.docker.compose.service=ioc-ce-security-detections"
+  assert_contains "the CE container is found by its compose labels" "$(docker_calls)" "label=com.docker.compose.service=ioc-radar"
   sed -i.bak 's/^IOCCE_CFN_URL=.*/IOCCE_CFN_URL=http:\/\/cfn.test:9002/' "$FIXTURE/.env"
   run_stack store-query "FIXTURE_LOG=$FIXTURE/tool.log" SESSION_ID=x STUB_COMPOSE_FAIL=1 STUB_CE_CONTAINER=
   assert_nonzero "no running CE container and CFN configured fails" "$RC"

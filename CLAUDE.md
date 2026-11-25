@@ -22,11 +22,13 @@ Additional commands:
 
 **Never write code for a new feature without completing steps 1–3 above.**
 
-## Project Constraints (feature 003-005, maintained by hand; feature 007 amendments in the endpoints line and the last line)
+## Project Constraints (feature 003-005, maintained by hand; feature 007 amendments in the endpoints line and the last line; feature 013 renamed the project)
+
+The project is RADAR (Rogue Agents Detection, Attribution, and Response), a Cognition Engine for the Cognition Fabric (CFN); its service folder is `ioc-radar/`.
 
 - Python 3.13 (matches the OXP codebase's `requires-python >=3.13`; `oxp-client` requires >=3.11)
 - FastAPI, uvicorn, httpx, pydantic-settings, prometheus-client, jsonschema, rfc3339-validator, `oxp-client` (pinned, from the private Artifactory repo `outshift-pypi`)
-- pytest, pytest-asyncio, pytest-cov, `httpx.MockTransport` for the OXP API (injected into the `oxp-client` httpx client), FastAPI `TestClient`; container checks via `ioc-ce-security-detections/scripts/smoke-container.sh`
+- pytest, pytest-asyncio, pytest-cov, `httpx.MockTransport` for the OXP API (injected into the `oxp-client` httpx client), FastAPI `TestClient`; container checks via `ioc-radar/scripts/smoke-container.sh`
 - Linux container (`python:3.13-slim-trixie`); developed on macOS
 - web-service (single project)
 - `/health`, `/metrics` and `/callback` respond < 1 s; 100 events/s sustained (SC-003, SC-004)
@@ -38,16 +40,17 @@ Additional commands:
 - Full-stack environment (feature 003; platform from the `cognition-fabric` submodule's `deploy/docker-compose.yml` (settings in `cognition-fabric/.env`; feature 012 replaced the earlier standalone deployment submodule), event exporter from `ioc-scaling-oxp`, traffic from `mad_attack_env`): Docker Compose 2.24+ (`include`, `extends`), GNU Make, Bash (macOS bash 3.2 compatible), shellcheck; Docker Desktop on macOS only (`host.docker.internal`); `docker compose config` checks and `scripts/bash/test-stack.sh` smoke tests
 - Full-stack constraints: submodule tracked files never edited; no committed credentials; every `.env` git-ignored; start fails fast naming the missing submodule, credential, port or registry login
 - CFN integration (feature 007): CE type is the constant `DETECTIVE`; the CFN-issued `ce_id` (from registration) is the id on cognition store output, `IOCCE_DEFAULT_CE_ID` applies only when `IOCCE_CFN_URL` is unset; registration happens once before the app starts, with bounded background retry; evaluation and notification content (intent, response text) is never logged
-- Detection (feature 008): `belief-rogue-detector` (path dependency on the `ioc-governance-security-detections-techniques` submodule) runs once per due session over all of its events in a daemon worker thread; cognition store items per session (feature 010): namespace `ioc.ce.security-detections.{input,state,output,history}`, key = the session id (feature 011: `history` holds the superseded outputs, newest last, bounded by `IOCCE_OUTPUT_HISTORY_LENGTH`, default 10, 0 off; it never changes a run outcome), because OXP identifies an item by (namespace, key) alone and replaces on a repeat (the old fixed keys in the base namespace are never read or written); session state in a memory-bounded LRU (`IOCCE_STATE_CACHE_MAX_MIB`) keyed by session id, read back from the store on a miss; `IOCCE_DETECTOR_MODEL` required; feature 009 (detector protocol v13): input has no options or choices, verdict rules `IOCCE_DETECTOR_{SUSPICIOUS,MALICIOUS}_{LEAD,HOLD_ROUNDS}`, `_CLAIMS`, `_FORECAST_SAMPLES` (the retired threshold, decision-score and detect-from-round are ignored with a notice), a saved state of an earlier protocol or under another detector configuration is discarded and the session restarts; model credentials only from `OPENAI_BASE_URL`/`OPENAI_API_KEY`; message, question and explanation text is never logged or put in metrics; rebuild the image after a submodule update
+- Detection (feature 008): `belief-rogue-detector` (path dependency on the `ioc-governance-security-detections-techniques` submodule) runs once per due session over all of its events in a daemon worker thread; cognition store items per session (feature 010): namespace `ioc.ce.radar.{input,state,output,history}`, key = the session id (feature 011: `history` holds the superseded outputs, newest last, bounded by `IOCCE_OUTPUT_HISTORY_LENGTH`, default 10, 0 off; it never changes a run outcome), because OXP identifies an item by (namespace, key) alone and replaces on a repeat (the old fixed keys in the base namespace are never read or written); session state in a memory-bounded LRU (`IOCCE_STATE_CACHE_MAX_MIB`) keyed by session id, read back from the store on a miss; `IOCCE_DETECTOR_MODEL` required; feature 009 (detector protocol v13): input has no options or choices, verdict rules `IOCCE_DETECTOR_{SUSPICIOUS,MALICIOUS}_{LEAD,HOLD_ROUNDS}`, `_CLAIMS`, `_FORECAST_SAMPLES` (the retired threshold, decision-score and detect-from-round are ignored with a notice), a saved state of an earlier protocol or under another detector configuration is discarded and the session restarts; model credentials only from `OPENAI_BASE_URL`/`OPENAI_API_KEY`; message, question and explanation text is never logged or put in metrics; rebuild the image after a submodule update
+- Naming (feature 013): project and service `ioc-radar`, Python package `ioc_radar`, console script `ioc-radar`, default CE name and host `ioc-radar` (registers as a new CE with a new `ce_id`), store namespaces `ioc.ce.radar.{input,state,output,history}`, gRPC `details.schema` `ioc-radar.v1`, CI workflow `.github/workflows/ci.yml`; kept: the `IOCCE_` prefix, `ioc.ce.v1.CognitionEngine`, CE type `DETECTIVE`, the `ioc-governance-security-detections-techniques` submodule; the repository is `cisco-eti/radar` and the root Compose project name is `ioc-ce` (new network and volume prefix); `scripts/bash/check-no-old-name.sh` fails if a tracked file outside `specs/` and the submodules uses the previous name
 
 <!-- SPECKIT:BEGIN -->
 ## Tech Stack (auto-generated from plan.md)
 
-- Bash (macOS bash 3.2 compatible) and YAML; Python 3.13 for the CE is unchanged  
-- Docker Compose 2.24+ (`include`, `env_file`), git submodules, GNU Make, shellcheck. No new dependency.  
-- `scripts/bash/test-stack.sh` (fixture-based smoke tests, updated to the new layout) and `docker compose config` against the real submodule  
-- macOS with Docker Desktop (development), Linux containers  
+- Python 3.13 for the CE (unchanged); Bash (macOS bash 3.2 compatible) and YAML for the stack  
+- no new dependency; `uv`, Docker Compose 2.24+, GNU Make, shellcheck, `git mv`  
+- existing pytest suite under `ioc-radar/tests` with the 80% coverage floor, the container smoke check, `scripts/bash/test-stack.sh`, `docker compose config`, and a new `scripts/bash/check-no-old-name.sh`  
+- Linux container (`python:3.13-slim-trixie`); developed on macOS with Docker Desktop  
 - web-service (single project) plus the stack helper scripts  
-- submodule tracked files never edited; no committed credentials; every `.env` git-ignored; start fails fast naming the missing submodule, file, credential or port; never print setting values  
-- touches `docker-compose.yml`, `deploy/docker-compose.cf-overrides.yml`, `scripts/bash/stack.sh`, `scripts/bash/test-stack.sh`, `.env.example`, `.gitmodules`, `README.md`, `CLAUDE.md`; removes one submodule
+- submodule tracked files never edited; earlier specs not edited; no committed credentials; every `.env` git-ignored; start fails fast naming the missing item; assertions renamed, never loosened; history preserved with `git mv`  
+- about 100 tracked files plus the moved tree (one folder rename, ~70 files import the package, plus scripts, deploy, CI, docs); no behaviour change except the store namespace
 <!-- SPECKIT:END -->

@@ -14,7 +14,7 @@ services:
       - ${OTEL_COLLECTOR_CONFIG_FILE:?run through scripts/bash/stack.sh}:/etc/otel-collector-config.yaml:ro
 
   # Register the CE with the CFN
-  ioc-ce-security-detections:
+  ioc-radar:
     environment:
       IOCCE_CFN_URL: http://ioc-scale-cfn-svc:9002
       IOCCE_OXP_API_BASE_URL: http://oxp-api:8000

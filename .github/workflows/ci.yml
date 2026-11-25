@@ -1,0 +1,55 @@
+---
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
+name: ci
+
+on:
+  pull_request:
+    branches: ['main']
+    paths:
+      - 'ioc-radar/**'
+      - '.github/workflows/ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: lint, type-check, test
+    runs-on:
+      group: ${{ vars.DEFAULT_ARC_RUNNERS }}
+    defaults:
+      run:
+        working-directory: ioc-radar
+    env:
+      # oxp-client is installed from the private registry (repo outshift-pypi).
+      UV_INDEX_OUTSHIFT_PYPI_USERNAME: ${{ secrets.ARTIFACTORY_USERNAME }}
+      UV_INDEX_OUTSHIFT_PYPI_PASSWORD: ${{ secrets.ARTIFACTORY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy
+      - run: uv run pytest --cov=ioc_radar --cov-fail-under=80
+
+  security:
+    name: dependency audit and secret scan
+    runs-on:
+      group: ${{ vars.DEFAULT_ARC_RUNNERS }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v5
+      # oxp-client is private: pip-audit reports it as skipped (not on PyPI) and exits 0;
+      # it is audited by the OXP repo's CI.
+      - name: pip-audit
+        working-directory: ioc-radar
+        run: uv export --frozen --no-dev --no-emit-project | uvx pip-audit --disable-pip --no-deps -r /dev/stdin
+      - name: gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
