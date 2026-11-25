@@ -1,12 +1,12 @@
 # IoC Governance — Security Detections (CE)
 
-Workspace for the Cognition Engine (CE) side of IoC governance security detections. It holds the service that receives runtime events from the OXP event exporter and watches the OXP API, plus the OXP and detection-research code it builds on, pulled in as git submodules.
+Workspace for RADAR (Rogue Agents Detection, Attribution, and Response), the Cognition Engine (CE) side of IoC governance security detections. Its service is `ioc-radar`. The workspace holds the service that receives runtime events from the OXP event exporter and watches the OXP API, plus the OXP and detection-research code it builds on, pulled in as git submodules.
 
 ## Repository layout
 
 | Path | What it is |
 |------|------------|
-| [`ioc-ce-security-detections/`](ioc-ce-security-detections/README.md) | The application in this repo: a FastAPI service (Python 3.13, uv). Dockerfile and docker-compose included. |
+| [`ioc-radar/`](ioc-radar/README.md) | The application in this repo: a FastAPI service (Python 3.13, uv). Dockerfile and docker-compose included. |
 | `ioc-scaling-oxp/` | Submodule: OXP (Observability & Explainability Platform). Supplies the event schema this service validates against, the Dockerfile it is modeled on, and the event exporter the full stack builds. Read only; not modified here. |
 | `ioc-governance-security-detections-techniques/` | Submodule: research workspace for multi-agent debates, adversarial-participant detection and detector evaluation. |
 | `cognition-fabric/` | Submodule: Cognition Fabric. Its `deploy/docker-compose.yml` is the basis of the full-stack environment (CFN, management plane, OXP API and workers, Postgres, RabbitMQ, Neo4j, ClickHouse, OTel collector). Read only; not modified here. |
@@ -28,7 +28,7 @@ The container build needs at least `ioc-scaling-oxp` checked out.
 
 ## The service
 
-`ioc-ce-security-detections` is a small HTTP service with three endpoints:
+`ioc-radar` is a small HTTP service with three endpoints:
 
 | Endpoint | Purpose |
 |----------|---------|
@@ -43,29 +43,29 @@ In the background it calls the OXP API's `/healthz` every 30 seconds by default.
 Local:
 
 ```bash
-cd ioc-ce-security-detections
+cd ioc-radar
 cp .env.example .env        # set IOCCE_OXP_API_BASE_URL
 uv sync
-uv run ioc-ce-security-detections
+uv run ioc-radar
 ```
 
 Container (builds from the repository root, so the schema is baked into the image):
 
 ```bash
-cd ioc-ce-security-detections
+cd ioc-radar
 export IOCCE_OXP_API_BASE_URL=http://host.docker.internal:8000
 docker compose up --build
 ```
 
 The event exporter's shipped config posts to `http://localhost:9100/callback`, while the service listens on 8080 by default. Run with `IOCCE_PORT=9100` to receive its events without changing the exporter.
 
-Configuration, status codes and container details are in the [service README](ioc-ce-security-detections/README.md).
+Configuration, status codes and container details are in the [service README](ioc-radar/README.md).
 
 ### Development
 
 ```bash
-cd ioc-ce-security-detections
-uv run pytest --cov=ioc_ce_security_detections
+cd ioc-radar
+uv run pytest --cov=ioc_radar
 uv run ruff check . && uv run ruff format --check .
 uv run mypy              # strict
 ./scripts/smoke-container.sh   # builds and exercises the container (needs Docker)
@@ -103,7 +103,7 @@ curl -s localhost:9100/health                                                   
 | `make stack-down` | Removes containers and networks; **keeps** stored data (the CF named volumes). |
 | `make stack-clean` | Same as `stack-down`, and **deletes** the stored data. |
 | `make stack-experiment` | Runs the `mad_attack_env` app of `ioc-governance-security-detections-techniques` with this repo's copy of the colluding config (`deploy/mad_attack_env/`: tracing on, run names end in `-otel`, prompt and reply text captured because the CE builds the detector input from it) so every service, including the CE, receives events. `EXPERIMENT_APP=colluding-hiddenbench` (default) or `colluding-mmlupro`. Real LLM calls, long; needs `uv sync --extra observability` there; traces go to the stack's collector on 4318. Prompts and replies are stored in the traces. |
-| `make stack-store-query SESSION_ID=<id>` | Shows the item the CE stored in the OXP cognition store for that session (`GET /api/v1/cognition-store/store`; namespace `ioc.ce.security-detections.<kind>`, key = the session id). `STORE_ITEM=output` (default), `input`, `state` or `history` (the superseded results, newest last) picks the kind; every session has its own items. The `ce_id` is the one CFN issued to the running CE (read from its log), or `IOCCE_DEFAULT_CE_ID` when `IOCCE_CFN_URL` is empty; `IOCCE_CE_ID` overrides both. `OXP_URL` (default `http://localhost:8081`) picks the API. Nothing is returned until the session has ended and been collected. |
+| `make stack-store-query SESSION_ID=<id>` | Shows the item the CE stored in the OXP cognition store for that session (`GET /api/v1/cognition-store/store`; namespace `ioc.ce.radar.<kind>`, key = the session id). `STORE_ITEM=output` (default), `input`, `state` or `history` (the superseded results, newest last) picks the kind; every session has its own items. The `ce_id` is the one CFN issued to the running CE (read from its log), or `IOCCE_DEFAULT_CE_ID` when `IOCCE_CFN_URL` is empty; `IOCCE_CE_ID` overrides both. `OXP_URL` (default `http://localhost:8081`) picks the API. Nothing is returned until the session has ended and been collected. |
 | `make stack-mas-onboard` | Registers a MAS declaration from `deploy/mas-onboarding/` with the management API (`ioc-scale-cf-mgmt-svc`, port 9000, no credentials needed locally). `MAS_FILE` picks the file (default: HiddenBench colluding), `MGMT_URL` and `WORKSPACE_ID` override the API and the workspace (default: the first one). A MAS with the same name already exists: the target fails unless `MAS_UPDATE=1`, which updates it. |
 | `make test-stack` | Runs the smoke tests for the scripts and the compose wiring (no Docker containers needed). |
 
@@ -119,11 +119,11 @@ curl -s localhost:9100/metrics | grep '^callback_events_total'       # counts pe
 
 **Troubleshooting**
 
-- *CE stopped or unreachable*: everything else keeps running. The exporter logs `callback to http://ioc-ce-security-detections:9100/callback failed: ... connection refused` (`docker compose logs event-exporter`) for each missed delivery.
+- *CE stopped or unreachable*: everything else keeps running. The exporter logs `callback to http://ioc-radar:9100/callback failed: ... connection refused` (`docker compose logs event-exporter`) for each missed delivery.
 - *Wrong or missing gateway credentials*: the platform, collector and CE still start; the OXP workers that call the model fail or restart. Fix the key and URL in `cognition-fabric/.env` and run `make stack-up` again.
 - *Image pull denied*: run `docker login ghcr.io`.
 - *`oxp-api` unreachable for a minute or two after start*: it waits for Neo4j, Postgres and ClickHouse; the CE health check turns `reachable` on its next 30 s cycle.
-- *CE not listed in CFN*: registration retries in the background (`docker compose logs ioc-ce-security-detections`); check that `ioc-scale-cfn-svc` is healthy.
+- *CE not listed in CFN*: registration retries in the background (`docker compose logs ioc-radar`); check that `ioc-scale-cfn-svc` is healthy.
 - Containers disappearing after a start: check Docker's memory limit (see prerequisites).
 
 **Migrating from the old layout** (the platform used to come from a standalone deployment submodule at the repo root, now removed; `cognition-fabric` replaces it)
@@ -132,6 +132,10 @@ curl -s localhost:9100/metrics | grep '^callback_events_total'       # counts pe
 2. Update the submodules: `git submodule update --init --recursive`. If a stale directory of the old submodule is left at the repo root, delete it; the stack ignores it.
 3. Run `make stack-setup`: it creates `cognition-fabric/.env` and `cognition-fabric/deploy/.secrets/`.
 4. Put the four values in `cognition-fabric/.env`, then run `make stack-up`.
+
+## Upgrading from the previous project name
+
+The project was renamed to `ioc-radar` (feature 013): folder, package, service, image, CE name, CI workflow and store namespaces (`ioc.ce.radar.*`). Stop the stack before updating, remove containers and images of the previous name, check that your `.env` does not still set `IOCCE_CE_HOST` or `IOCCE_CE_NAME` to it, and expect the CE to register under the new name with a new `ce_id`. Results stored under the previous namespaces are no longer read. The steps are in [`specs/013-rename-to-ioc-radar/quickstart.md`](specs/013-rename-to-ioc-radar/quickstart.md).
 
 ## Features
 
@@ -162,10 +166,9 @@ Conventions: [Conventional Commits](https://www.conventionalcommits.org/) with D
 
 | Workflow | Purpose |
 |----------|---------|
-| `ioc-ce-security-detections.yml` | Lint, type-check and test the service (coverage floor 80%) on changes under `ioc-ce-security-detections/`. |
+| `ci.yml` | Lint, type-check and test the service (coverage floor 80%) on changes under `ioc-radar/`. |
 | `generate-agent-files.yml` | Regenerates agent skill files when the spec-kit command templates change. |
 | `sync-template.yml`, `release.yml`, `verify-bootstrap.yml` | Template sync from `cisco-eti/repo-template`, tracked in `.specify/upstream.yml`. |
-| `ci.yaml` | Placeholder; its jobs are disabled. |
 
 ## Ownership
 

@@ -2,7 +2,7 @@
 # The platform comes from cognition-fabric/deploy (CFN, management plane, OXP API and workers, Postgres,
 # RabbitMQ, Neo4j, ClickHouse, OTel collector); start with `make stack-up`.
 # Not started from it: noa-trip-planner (profile full-mas) and the demo CE (profile demo-ce, see
-# deploy/docker-compose.cf-overrides.yml); mad_attack_env and ioc-ce-security-detections replace them.
+# deploy/docker-compose.cf-overrides.yml); mad_attack_env and ioc-radar replace them.
 name: ioc-governance-security-detections-ce
 
 include:
@@ -15,7 +15,7 @@ include:
       - cognition-fabric/.env
       - .env
   # CE service. Port and OXP API address come from .env (IOCCE_PORT, IOCCE_OXP_API_BASE_URL).
-  - ioc-ce-security-detections/docker-compose.yml
+  - ioc-radar/docker-compose.yml
 
 services:
   # Receives the collector's logs and POSTs matching events to the CE callback (deploy/event-exporter-rules.yaml).

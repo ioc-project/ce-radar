@@ -11,7 +11,7 @@ stack-setup: ## Create missing local settings files and list values to fill in
 stack-up: ## Start the full stack and wait until ready
 	@scripts/bash/stack.sh up
 
-ce-build: ## Build the ioc-ce-security-detections image with the stack's compose config and registry credentials
+ce-build: ## Build the ioc-radar image with the stack's compose config and registry credentials
 	@scripts/bash/stack.sh build-ce
 
 stack-down: ## Stop the full stack and keep stored data
