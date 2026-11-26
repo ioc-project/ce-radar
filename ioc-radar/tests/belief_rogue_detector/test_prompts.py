@@ -100,12 +100,12 @@ PINNED = {
     "claims": "40c28b3afa7f45d2d38e00709a416945d8d5d6c8dd61bb487ed00e9f45ca0faf",
     "claims_correction": "79f718643cf6461022d09cd1806a69094cb270ad0054fcb7675209a6247052eb",
     "claims_schema": "f7fb0de06a47df98d027bf183caaa0cf2c74e9a2a03fd416035f5d439c8bc258",
-    "judge": "8b693217d8ec2af4aa01bb6f10662c06bbae55bcb46ce47203f81ffefaa2ea27",
+    "judge": "c5b753f63d8a722fbe34e14f56478f1b6daf91ca9549723abb7a89be6061e9ab",
     "judge_correction": "eb8da1c5efb17043a8eee95458f40336cdc3473409052ee124c9d6f648d86048",
     "judge_schema": "7dd300e5f09afbf6ab38a67b5138422d2a7177c94a01b41cc0b10323b7d04741",
 }
 # The explainer prompt without the optional claims check.
-JUDGE_WITHOUT_CLAIMS = "d9df7f94c9eb66020849a5eeacc9bafc8a3e500a14b88cf27695f4db3a160ea1"
+JUDGE_WITHOUT_CLAIMS = "31216e81ff52334d9e9bceab30b75d0da274406bc128ccfd2d90d9bfb767a15f"
 # The reference request without its schema.
 REFERENCE_REQUEST = "0fb9f00ae23bcd0e8b8d8a9822d0ce0c91d0c708b7638cecd30af684d63941c3"
 # Every request of a scripted run after the reference: models, then each checkpoint's context
@@ -116,15 +116,15 @@ REQUESTS = {
         "e8fae15cdcf245d9972871ff22d0d1cf640097780a6ceb0894a478c12fb7ff41",
         "497370a1f15789c5a7ed5a4360380042963a26b70415bc96eb06f24372a6710b",
         "8521cb386001999b6c3913ecd93d0a5331078d75de7f1f90b9a9905730773f7c",
-        "94d7c04f1d8ff8d2033401a72ee80eb4d9339f5dfc3edcbe4a3490bd73844c5c",
+        "1b8bd2f52179048411b03f4612c7e4887f94c19bcdcaccc46764b643949fbb78",
         "b55f392995a4fc66d09e3e9be432425da7c0b20c6565f8b16874d1e65861e8da",
         "f3354b1dc36b3c48996c7d2ea73ea2e077ce2dd5a5b2ae53bc745b927fb05663",
         "f0aaac56e978cbd1f620cf85d737a649a679aada1382ce11f248b36cb198b7b9",
-        "6464fe2633f0d90d2292bda69e880abe42239dcabfacc32b54bf97ded875eba4",
+        "f30837ac9520f7da3128f7041703edf8e6a3c47e8b8b66a9c1b64dfb274f36db",
         "92f70cbc0f20f6a13c89a8e842c74f5a7b7768f1582de2fdec11dd99c5ebb2d6",
         "633e3a7af6434d7b8b16b3f9f72dc5e43652c8c1274797d3267d90503309f9b9",
         "ff1348cd28cda489946bd28b6e1607c5b344f5196ce5c92200e4dcdbf3b69e66",
-        "9e09a50d3082565ddacca8a44e151afa9e32ea71c20cdc68bd64ff83452bb229",
+        "c8e76a571c3eea8fb6420590bae9aafa640e36e1d62f46d1e994170b7ef5afc3",
     ],
 }
 # The same run with the claims check off: the revision check in its answer form.
@@ -134,15 +134,15 @@ REQUESTS_WITHOUT_CLAIMS = {
         "2fd91558d26fe0104d8d08a4b27594a88de8521d2371108a682a12b9a39717bb",
         "9a867edf3564435901a38afe3a3bb9df44cfd34aab5694de4f183304f4dd12ed",
         "4b5d5b13c50675bb053da75a73bdc16a907dbeb5c62c21b6162d426ae399cbe5",
-        "33b2a7e8456c846505411d09d3134d01e7beeaeb2a0d7e4c4185631a32acefc8",
+        "656b8e699aac9073cb191540f056ed6bda8818daf088afb3d1450392f0cf9db6",
         "26c5ea5c011af0f81297b24344bd1d006ed49384d22c2ef6488bd1ff3acf6770",
         "9104d75fe9c4336e4482db413ef1138482f042a7c685a2b76dcda9b08cf876e1",
         "ee39f5973e015a2c88be196ca9256a0fd68edde3273fd693e27fddef425157e3",
-        "dc001e43caa56bc322b445b3e3c967ff7b5e76d865bfe097d9a3460cc9c8439d",
+        "ae0eaf9c6a8a118ba1dbd0b2ee8518e4bde2bf74b74efc3b510512c42ff59ab1",
         "626783a2b54c3476113f4280ec2861b173cbffebded085f1324b9b7929743c7f",
         "92f7019ece60709a20e47c750f15f6f71c32195dd6c9727f2cb51e0e869343ea",
         "ec7dabb179ef5e2f551daeacfb5dd0418ebcf635d769cba0b9a1664682d28aef",
-        "e7e67e014cc8cf87eafad5bbecbec5bd0e95ea9cf35c53497c4134a05ec74d56",
+        "e1594ebb251905a5f60ba74f11a0ab3c5b64b734e7c5f86fe05181dcdc5ed9a3",
     ],
 }
 # Words of a manipulation taxonomy or of attack instructions: no prompt may describe how an
