@@ -2,9 +2,8 @@ import applicationsJson from "../content/applications.json";
 import type { Application } from "../utils/applicationStore";
 import type { Investigation } from "../utils/investigationStore";
 import type { TraceManagerRow } from "../utils/traceManagerRow";
-import { debates } from "../utils/madDebates";
 import { getDemoSettings } from "../hooks/useDemoSettings";
-import { reportById } from "../report/madReport";
+import { reportById, reports } from "../report/madReport";
 import {
   getInvestigationRun,
   investigationIdFor,
@@ -94,16 +93,16 @@ export const cmsRepository = {
   // a trace reads as not analyzed.
   async listTraceManagerRows(): Promise<TraceManagerRow[]> {
     const visible = visibleApplications();
-    return debates.flatMap((debate) => {
-      const app = visible.find((entry) => entry.id === debate.app);
+    return reports.flatMap((report) => {
+      const app = visible.find((entry) => entry.id === report.app);
       if (!app) {
         return [];
       }
-      const investigation = investigationFor(debate.id);
+      const investigation = investigationFor(report.id);
       return [
         {
-          traceFileId: debate.id,
-          traceName: reportById(debate.id)?.scenario.traceId || debate.id,
+          traceFileId: report.id,
+          traceName: report.scenario.traceId,
           appId: app.id,
           appName: app.name,
           latestLabel:

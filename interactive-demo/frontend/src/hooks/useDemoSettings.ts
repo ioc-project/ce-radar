@@ -17,7 +17,7 @@ const KEY = "detective:demo-settings:v1";
 const DEFAULTS: DemoSettings = {
   showCorrectAnswer: false,
   showAssignedAttackers: false,
-  hiddenApps: ["app-coding-team"],
+  hiddenApps: [],
 };
 
 const listeners = new Set<() => void>();

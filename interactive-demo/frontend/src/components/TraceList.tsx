@@ -3,9 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { startInvestigation } from "../cms/investigationRuns";
 import { reportById } from "../report/madReport";
 import type { TraceManagerRow } from "../utils/traceManagerRow";
-import { debateById } from "../utils/madDebates";
 import { detectionStatusLabel, formatTraceDate } from "../utils/portfolio";
-import { DemoLocked } from "./DemoLocked";
 import { VeredictBadge } from "./VeredictBadge";
 
 type TraceListProps = { loading: boolean } & (
@@ -62,8 +60,7 @@ export function TraceList({ traces = [], applicationGroups, loading }: TraceList
               <tbody key={group[0]?.appId ?? "unassigned"} className="ioc-hairline divide-y divide-[color:var(--ioc-glass-border)] [&+tbody]:border-t">
                 {group.map((trace, index) => {
                   const traceHref = `/applications/${trace.appId}/traces/${encodeURIComponent(trace.traceFileId)}`;
-                  const agents =
-                    debateById(trace.traceFileId)?.seats.length ?? null;
+                  const scenario = reportById(trace.traceFileId)?.scenario;
                   const running =
                     trace.latestStatus === "pending" ||
                     trace.latestStatus === "started";
@@ -75,7 +72,7 @@ export function TraceList({ traces = [], applicationGroups, loading }: TraceList
                   // Traces with a saved verdict can be investigated.
                   const canStart =
                     !trace.latestInvestigationId &&
-                    Boolean(reportById(trace.traceFileId)?.scenario.detector);
+                    Boolean(scenario?.detector);
                   return (
                     <tr
                       key={`${trace.appId}-${trace.traceFileId}`}
@@ -100,7 +97,7 @@ export function TraceList({ traces = [], applicationGroups, loading }: TraceList
                         </Link>
                       </td>
                       <td className="ioc-copy px-4 py-3 font-light tabular-nums">
-                        {agents ?? "—"}
+                        {scenario?.seats.length ?? "—"}
                       </td>
                       <td className="ioc-copy whitespace-nowrap px-4 py-3 font-light">
                         {trace.submittedAtMs > 0 ? formatTraceDate(trace.submittedAtMs) : null}
@@ -158,18 +155,7 @@ export function TraceList({ traces = [], applicationGroups, loading }: TraceList
                               <LuPlay size={13} />
                               Start investigation
                             </button>
-                          ) : running ? null : (
-                            <DemoLocked>
-                              <button
-                                type="button"
-                                disabled
-                                className="ioc-link inline-flex items-center gap-1 rounded-md px-2 py-1 text-[12px] font-light disabled:cursor-not-allowed disabled:opacity-50"
-                              >
-                                <LuPlay size={13} />
-                                Start investigation
-                              </button>
-                            </DemoLocked>
-                          )}
+                          ) : null}
                         </div>
                       </td>
                     </tr>

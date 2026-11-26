@@ -9,12 +9,9 @@ import { TraceList } from "../components/TraceList";
 import { useApplications } from "../hooks/useApplications";
 import { useInvestigations } from "../hooks/useInvestigations";
 import { useTraceManager } from "../hooks/useTraceManager";
-import { debateById, minAgentsForApp, type DebateSeat } from "../utils/madDebates";
+import { reportById, type DebateSeat } from "../report/madReport";
 import { describeModel } from "../utils/modelBadge";
-import {
-  getApplicationInventory,
-  getApplicationPurpose,
-} from "../utils/portfolio";
+import { getApplicationInventory } from "../utils/portfolio";
 
 export function ApplicationDetail() {
   const { id } = useParams<{ id: string }>();
@@ -28,14 +25,10 @@ export function ApplicationDetail() {
     () => traces.filter((trace) => trace.appId === id),
     [traces, id],
   );
-  const inventory = application
-    ? getApplicationInventory(application)
-    : { agents: 0 };
-  const copy = application ? getApplicationPurpose(application) : null;
-  const minAgents = id ? minAgentsForApp(id) : 0;
-  const agentRange = minAgents < inventory.agents ? `${minAgents}–${inventory.agents}` : undefined;
+  const { agents, minAgents } = getApplicationInventory(application?.id);
+  const agentRange = minAgents < agents ? `${minAgents}–${agents}` : undefined;
   const largestTeam = appTraces.reduce<DebateSeat[]>((largest, trace) => {
-    const seats = debateById(trace.traceFileId)?.seats;
+    const seats = reportById(trace.traceFileId)?.scenario.seats;
     return seats && seats.length > largest.length ? seats : largest;
   }, []);
   const completedInvestigations = investigations.filter(
@@ -73,7 +66,7 @@ export function ApplicationDetail() {
               Applications
             </button>
             <h1 className="ioc-title text-3xl">{application?.name ?? "Application"}</h1>
-            <p className="ioc-copy mt-3 text-[15px]">{copy?.purpose}</p>
+            <p className="ioc-copy mt-3 text-[15px]">{application?.description}</p>
           </div>
           {largestTeam.length ? (
             <figure className="ioc-application-agent-star w-full max-w-[17rem] self-center">
@@ -81,7 +74,6 @@ export function ApplicationDetail() {
                 seats={largestTeam}
                 ariaLabel={largestTeam.map((seat) =>
                   `${seat.name}${seat.model ? `, ${describeModel(seat.model).name}` : ""}`).join(". ")}
-                star
                 showModelNames
               />
             </figure>
@@ -91,7 +83,7 @@ export function ApplicationDetail() {
         <div className="relative z-10 grid grid-cols-2 gap-3 sm:grid-cols-3">
           <StatWidget
             label="Agents per trace"
-            value={inventory.agents}
+            value={agents}
             formattedValue={agentRange}
             description="Agent counts across this application’s recorded traces."
           />

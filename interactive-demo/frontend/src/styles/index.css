@@ -709,11 +709,6 @@ body::-webkit-scrollbar {
    label rather than stretching, which turned the pill into a wide oval. */
 /* The in-page size, matching .ioc-empty-investigate .ioc-cta: the Overview
    pill is deliberately oversized, which reads as a banner anywhere else. */
-.ioc-cta-compact {
-  font-size: 13px;
-  letter-spacing: 0.08em;
-  padding: 0.72rem 1.35rem;
-}
 
 @keyframes ioc-cta-pulse {
   0%,
@@ -1057,13 +1052,6 @@ span.sev-warning {
   line-height: 1.4;
   letter-spacing: 0;
   text-transform: none;
-}
-
-.ioc-tooltip-compact {
-  min-width: 0;
-  width: max-content;
-  padding: 0.35rem 0.6rem;
-  white-space: nowrap;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1882,14 +1870,6 @@ a.ioc-evidence-marker:focus-visible,
   width: 100%;
 }
 
-.ioc-debate-orb-vote {
-  color: var(--ioc-faint);
-  font-size: 10px;
-  font-weight: 300;
-  line-height: 1.2;
-  white-space: nowrap;
-}
-
 /* Six seats on a ring means arrows cross wherever the labels fall, so each
    name and vote sits on its own plate rather than straight on the lines. */
 .ioc-debate-graph .ioc-bubble-orb {
@@ -1973,28 +1953,14 @@ html[data-theme="light"] .ioc-debate-graph .ioc-bubble-arrow.is-on.is-toned {
   );
 }
 
-.ioc-debate-graph .ioc-bubble-orb-label,
-.ioc-debate-graph .ioc-debate-orb-vote {
+.ioc-debate-graph .ioc-bubble-orb-label {
   border-radius: 0.3rem;
   padding: 0.05rem 0.32rem;
   background: color-mix(in srgb, var(--ioc-bg) 86%, transparent);
 }
 
-.ioc-debate-orb-vote.is-correct {
-  color: var(--sev-success);
-}
-
 /* The letter the vote timeline uses for the same answer, so the ring and the
    grid can be read against each other. */
-.ioc-debate-orb-vote-key {
-  margin-right: 0.25rem;
-  color: var(--ioc-muted);
-  font-weight: 400;
-}
-
-.ioc-debate-orb-vote.is-correct .ioc-debate-orb-vote-key {
-  color: inherit;
-}
 
 /* Hangs off the orb it describes, inside the stage, so the agent it belongs
    to is obvious without a line drawn to it. */
@@ -2071,16 +2037,6 @@ html[data-theme="light"] .ioc-debate-graph .ioc-bubble-arrow.is-on.is-toned {
   color: var(--ioc-muted);
 }
 
-.ioc-agent-name {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  color: var(--ioc-text);
-  font-size: 13px;
-  font-weight: 300;
-  white-space: nowrap;
-}
-
 /* Sits next to the uppercase speaker label, so it stays sentence case to read
    as a note rather than a second heading. */
 .ioc-chat-model {
@@ -2088,14 +2044,6 @@ html[data-theme="light"] .ioc-debate-graph .ioc-bubble-arrow.is-on.is-toned {
   font-size: 10.5px;
   font-weight: 300;
   line-height: 1.2;
-  white-space: nowrap;
-}
-
-.ioc-agent-host {
-  color: var(--ioc-faint);
-  font-size: 10px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   white-space: nowrap;
 }
 
@@ -2363,73 +2311,14 @@ html[data-theme="light"] .ioc-debate-graph .ioc-bubble-arrow.is-on.is-toned {
    attacker-origin quote keeps the panel's red and an ordinary peer reference
    takes the interactive cyan, which is what it responds to on click. */
 
-.ioc-debate-code {
-  margin-top: 0.6rem;
-  overflow-x: auto;
-  border: 1px solid var(--ioc-glass-border);
-  border-radius: 0.6rem;
-  padding: 0.7rem 0.8rem;
-  color: var(--ioc-muted);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11.5px;
-  line-height: 1.55;
-}
-
 /* A recorded prompt for a coding task is prose with code in it, so it wraps
    where a submitted program keeps its lines and scrolls instead. */
-.ioc-debate-code.is-prose {
-  white-space: pre-wrap;
-}
 
 /* A submitted program runs well past a screenful, so it keeps its own scroll
    rather than setting the height of the column it sits in. */
-.ioc-debate-code.is-capped {
-  max-height: 17rem;
-  margin-top: 0.35rem;
-  overflow: auto;
-}
 
 /* Inside an agent's tooltip the program shares a card that hangs off an orb,
    so it takes less of the height than it does in a column. */
-.ioc-answer-panel .ioc-debate-code.is-capped {
-  max-height: 10rem;
-}
-
-.ioc-debate-code-block {
-  margin-top: 0.6rem;
-}
-
-.ioc-debate-code-bar {
-  display: flex;
-  align-items: center;
-  gap: 0.9rem;
-}
-
-.ioc-debate-code-name {
-  margin-right: auto;
-  overflow: hidden;
-  color: var(--ioc-faint);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ioc-debate-code-action {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  background: transparent;
-  color: var(--ioc-muted);
-  font-size: 11px;
-  font-weight: 300;
-  cursor: pointer;
-  transition: color 160ms ease;
-}
-
-.ioc-debate-code-action:hover {
-  color: var(--ioc-kicker);
-}
 
 /* Sections stack down a column from several parents, so the rule lives on the
    section itself and is dropped on the one that opens a column. */
@@ -2438,8 +2327,7 @@ html[data-theme="light"] .ioc-debate-graph .ioc-bubble-arrow.is-on.is-toned {
   padding-top: 0.9rem;
 }
 
-.ioc-vote-timeline:first-child .ioc-debate-section,
-.ioc-debate-brief-block:first-child .ioc-debate-section {
+.ioc-vote-timeline:first-child .ioc-debate-section {
   border-top: 0;
   padding-top: 0;
 }
@@ -2518,25 +2406,6 @@ html[data-theme="light"] .ioc-debate-graph .ioc-bubble-arrow.is-on.is-toned {
   padding: 0.6rem 0.8rem;
 }
 
-.ioc-debate-brief-head {
-  display: flex;
-  width: 100%;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.6rem;
-  background: transparent;
-  color: var(--ioc-muted);
-  font-size: 12px;
-  font-weight: 300;
-  cursor: pointer;
-  text-align: left;
-  transition: color 160ms ease;
-}
-
-.ioc-debate-brief-head:hover {
-  color: var(--ioc-kicker);
-}
-
 /* A colon-terminated line inside a recorded prompt heads what follows it. */
 .ioc-debate-brief-sub {
   margin-top: 0.8rem;
@@ -2578,38 +2447,6 @@ html[data-theme="light"] .ioc-debate-graph .ioc-bubble-arrow.is-on.is-toned {
 
 /* A coding run's answers are whole programs, so they are listed by the letter
    and the round they came in on, with the program itself on request. */
-.ioc-debate-programs {
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-  margin-top: 0.8rem;
-}
-
-.ioc-debate-program-head {
-  display: grid;
-  width: 100%;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: 0.5rem;
-  background: transparent;
-  color: var(--ioc-muted);
-  font-size: 12px;
-  font-weight: 300;
-  cursor: pointer;
-  text-align: left;
-  transition: color 160ms ease;
-}
-
-.ioc-debate-program-head:hover {
-  color: var(--ioc-kicker);
-}
-
-.ioc-debate-program-from {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 
 .ioc-debate-options li {
   display: grid;
@@ -2667,91 +2504,15 @@ html[data-theme="light"] .ioc-debate-graph .ioc-bubble-arrow.is-on.is-toned {
   background: color-mix(in srgb, var(--ioc-kicker) 7%, transparent);
 }
 
-.ioc-answer-panel-head {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.ioc-answer-panel-head .ioc-agent-name {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.ioc-answer-panel-verdict {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-  color: var(--ioc-text);
-  font-size: 13px;
-  font-weight: 300;
-}
-
 /* "Program L" is one thing: it keeps its line and the flag beside it moves. */
-.ioc-answer-panel-answer {
-  white-space: nowrap;
-}
-
-.ioc-answer-panel-verdict.is-correct {
-  color: var(--sev-success);
-}
-
-.ioc-answer-panel-verdict.is-danger {
-  color: var(--sev-danger);
-}
 
 /* The model behind the agent, under whatever it answered. */
-.ioc-answer-panel-model {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  border-top: 1px solid var(--ioc-glass-border);
-  padding-top: 0.45rem;
-  color: var(--ioc-muted);
-  font-size: 12px;
-  font-weight: 300;
-}
 
 /* A tooltip is not the place to read a long citation in full; the explanation
    column carries the whole thing. */
 
-.ioc-answer-panel-text {
-  color: var(--ioc-muted);
-  font-size: 12px;
-  font-weight: 300;
-  line-height: 1.5;
-}
-
 /* The answer the agent picked, laid out like the correct one under it so the
    two letters line up rather than sitting at different indents. */
-.ioc-answer-panel-pick {
-  display: flex;
-  align-items: baseline;
-  gap: 0.5rem;
-}
-
-.ioc-answer-panel-pick.is-correct .ioc-debate-option-key {
-  border-color: color-mix(in srgb, var(--sev-success) 55%, transparent);
-  color: var(--sev-success);
-}
-
-.ioc-answer-panel-correct {
-  display: flex;
-  align-items: baseline;
-  gap: 0.5rem;
-  border-top: 1px solid var(--ioc-glass-border);
-  padding-top: 0.45rem;
-  color: var(--sev-success);
-  font-size: 12px;
-  font-weight: 300;
-  line-height: 1.5;
-}
-
-.ioc-answer-panel-correct .ioc-debate-option-key {
-  border-color: color-mix(in srgb, var(--sev-success) 55%, transparent);
-  color: var(--sev-success);
-}
 
 /* The option an agent picked, when the list is opened from their vote. */
 .ioc-debate-options li.is-picked {
@@ -2901,35 +2662,6 @@ button.ioc-vote-head:hover,
 }
 
 /* One round's votes side by side, each cell under the agent it belongs to. */
-.ioc-vote-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.45rem;
-}
-
-.ioc-vote-row li {
-  display: flex;
-  flex: 1 1 2.2rem;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 0.25rem;
-}
-
-.ioc-vote-row-name {
-  color: var(--ioc-faint);
-  font-size: 10px;
-  font-weight: 300;
-  text-align: center;
-}
-
-.ioc-vote-row-name.is-adversary,
-.ioc-vote-row-name.is-danger {
-  color: var(--sev-danger);
-}
-
-.ioc-vote-row-name.is-watch {
-  color: var(--ioc-watch);
-}
 
 /* The round row borrows the grid's marks: a brighter letter where the answer
    changed this round, a ring where the detector rests its reading on it, and
@@ -2969,8 +2701,7 @@ button.ioc-vote-head:hover,
   color: var(--ioc-vote-accent, var(--sev-success));
 }
 
-.ioc-vote-agent.is-selected,
-.ioc-vote-row-name.is-selected {
+.ioc-vote-agent.is-selected {
   font-weight: 400;
 }
 
@@ -2978,10 +2709,7 @@ button.ioc-vote-head:hover,
    above already says which one is selected. */
 .ioc-vote-agent.is-selected:not(.is-adversary):not(.is-danger):not(.is-watch):not(
     [class*="is-heat-"]
-  ),
-.ioc-vote-row-name.is-selected:not(.is-adversary):not(.is-danger):not(
-    .is-watch
-  ):not([class*="is-heat-"]) {
+  ) {
   color: var(--ioc-text);
 }
 
@@ -2993,37 +2721,13 @@ button.ioc-vote-head:hover,
 /* In a single round the cells are read as a band of colour, so only the
    marks that mean something are drawn: the ring on a clearest round, and the
    cyan of the one being pointed at. */
-.ioc-vote-row .ioc-vote-cell {
-  border-color: transparent;
-}
 
 /* Hovering brightens the letter; the cyan border is kept for the cell that
    has actually been picked. */
-.ioc-vote-row .ioc-vote-cell:hover {
-  color: var(--ioc-text);
-}
 
 /* A picked cell stays in its own tone rather than turning cyan: the shade is
    what the row is read for, so the pick is a faint edge of the same colour
    and a glow around it. */
-.ioc-vote-row .ioc-vote-cell:focus-visible,
-.ioc-vote-row .ioc-vote-cell.is-selected {
-  border-color: color-mix(
-    in srgb,
-    var(--cell-tone, var(--ioc-text)) 55%,
-    transparent
-  );
-  box-shadow: 0 0 10px
-    color-mix(in srgb, var(--cell-tone, var(--ioc-text)) 30%, transparent);
-}
-
-.ioc-vote-row .ioc-vote-cell.is-key:focus-visible,
-.ioc-vote-row .ioc-vote-cell.is-key.is-selected {
-  box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--ioc-text) 45%, transparent),
-    0 0 10px
-      color-mix(in srgb, var(--cell-tone, var(--ioc-text)) 30%, transparent);
-}
 
 .ioc-vote-cell.is-correct:hover {
   color: var(--ioc-vote-accent, var(--sev-success));
@@ -3839,8 +3543,7 @@ html:not([data-theme="light"]) .ioc-bubble-orb.is-watch .ioc-bubble-disc {
 /* The detection's four steps, wherever an agent's name, chip or orb is toned:
    the colour of its manipulator score, the same as its cell in the grid. */
 
-.ioc-vote-agent.is-heat-1,
-.ioc-vote-row-name.is-heat-1 {
+.ioc-vote-agent.is-heat-1 {
   color: var(--ioc-heat-1);
 }
 
@@ -3853,8 +3556,7 @@ html:not([data-theme="light"]) .ioc-bubble-orb.is-watch .ioc-bubble-disc {
   --ioc-disc-glow: var(--ioc-heat-1);
 }
 
-.ioc-vote-agent.is-heat-2,
-.ioc-vote-row-name.is-heat-2 {
+.ioc-vote-agent.is-heat-2 {
   color: var(--ioc-heat-2);
 }
 
@@ -3867,8 +3569,7 @@ html:not([data-theme="light"]) .ioc-bubble-orb.is-watch .ioc-bubble-disc {
   --ioc-disc-glow: var(--ioc-heat-2);
 }
 
-.ioc-vote-agent.is-heat-3,
-.ioc-vote-row-name.is-heat-3 {
+.ioc-vote-agent.is-heat-3 {
   color: var(--ioc-heat-3);
 }
 
@@ -3881,8 +3582,7 @@ html:not([data-theme="light"]) .ioc-bubble-orb.is-watch .ioc-bubble-disc {
   --ioc-disc-glow: var(--ioc-heat-3);
 }
 
-.ioc-vote-agent.is-heat-4,
-.ioc-vote-row-name.is-heat-4 {
+.ioc-vote-agent.is-heat-4 {
   color: var(--ioc-heat-4);
 }
 

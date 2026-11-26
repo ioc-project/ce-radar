@@ -1,7 +1,5 @@
 import type { TraceManagerRow } from "./traceManagerRow";
-import type { Application } from "./applicationStore";
-import { getApplicationCopy } from "../content/application-copy";
-import { maxAgentsForApp } from "./madDebates";
+import { reports } from "../report/madReport";
 
 export type AppHealth = "malicious" | "suspicious" | "healthy" | "unanalyzed";
 
@@ -11,39 +9,13 @@ export interface AppPortfolioStats {
   health: AppHealth;
 }
 
-/**
- * The most agents any one trace of the application has. Seat ids repeat
- * across traces but are not the same agents, so this is a maximum, not a sum.
- */
-export function getApplicationInventory(
-  app: Pick<Application, "id" | "name">,
-): {
-  agents: number;
-} {
-  return { agents: maxAgentsForApp(app.id) };
-}
-
-export function getApplicationPurpose(app: Application): {
-  purpose: string;
-  shortDescription: string;
-} {
-  const copy = getApplicationCopy(app);
-  if (copy) {
-    return { purpose: copy.purpose, shortDescription: copy.shortDescription };
-  }
-
-  const description = app.description?.trim();
-  if (description && description.length > 0) {
-    return {
-      shortDescription: description,
-      purpose: description,
-    };
-  }
-
+/** Agent counts are per trace, since seats are not shared across recordings. */
+export function getApplicationInventory(appId: string | undefined) {
+  const counts = reports.filter((report) => report.app === appId)
+    .map(({ scenario }) => scenario.seats.length);
   return {
-    shortDescription: "Agentic application under Detective monitoring.",
-    purpose:
-      "Detective inspects this application's traces for contradictions between inferred intent and observed actions.",
+    agents: Math.max(0, ...counts),
+    minAgents: counts.length ? Math.min(...counts) : 0,
   };
 }
 

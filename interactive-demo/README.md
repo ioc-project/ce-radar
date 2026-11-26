@@ -28,8 +28,6 @@ Verdict colours are green for benign, yellow for suspicious, and red for malicio
 | AI Decision Team | 3: HiddenBench mountain shelter (Attempt 3) under benign, single-attacker, and colluding conditions, with four, five, and six agents respectively and ten rounds each | GPT-5.6 Luna |
 | AI Law Team | 2: MMLU-Pro furniture-store liability case `1771` (Attempt 3), with four agents in benign and five in single attacker, ten rounds each | GPT-5.6 Terra |
 
-The coding recordings remain available as fixtures for future demos.
-
 ### Presenter settings
 
 Open `/settings` directly (it is not in the navigation). Saved in the browser only. Answer keys and assigned attackers are shown where the trace ships matching labels.
@@ -58,8 +56,7 @@ No backend, no database, no login, no environment variables.
 | `preload_artifacts/demo_release_v1_20261126/inputs/` | The five public detector inputs |
 | `preload_artifacts/demo_release_v1_20261126/traces/`, `metadata/` | Recorded turns and votes, with model rosters, answer keys, attacker labels, and debate protocols |
 | `preload_artifacts/demo_release_v1_20261126/results/` | The ten original v17 checkpoints per trace, from Luna for shelter and Terra for furniture, both in Attempt 3 |
-| `preload_artifacts/v2_coding_team/` | Six coding traces, labels, manifests, and role profiles |
-| `frontend/src/content/mad-reports.json`, `mad-debates.json` | Generated investigation reports and Coding Team debates |
+| `frontend/src/content/mad-reports.json` | Generated trace and investigation reports |
 
 Analyze History displays the scores, verdict labels, and written summaries saved at each
 checkpoint. Round 1 establishes initial positions and scoring starts in round 2.
@@ -70,7 +67,6 @@ Regenerate the content after changing the artifacts:
 ```sh
 cd interactive-demo/frontend
 python3 scripts/build-mad-reports.py ../preload_artifacts/demo_release_v1_20261126/
-python3 scripts/build-mad-debates.py ../preload_artifacts/v2_coding_team/
 ```
 
 Score changes come from the saved checkpoints. The initial

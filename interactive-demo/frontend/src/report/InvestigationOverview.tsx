@@ -131,7 +131,6 @@ export function InvestigationOverview({
             <div className="ioc-investigation-agent-graph">
               <DebateAgentGraph
                 seats={scenario.seats}
-                star
                 orbTones={orbTones}
                 orbLabels={Object.fromEntries(
                   agents.map(({ id, name, detector }) => [

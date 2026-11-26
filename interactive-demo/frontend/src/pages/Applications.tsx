@@ -12,7 +12,6 @@ import {
   formatTraceDate,
   getAppPortfolioStats,
   getApplicationInventory,
-  getApplicationPurpose,
 } from "../utils/portfolio";
 
 export function Applications() {
@@ -31,8 +30,7 @@ export function Applications() {
         .map((app) => {
           const appTraces = traces.filter((trace) => trace.appId === app.id);
           const stats = getAppPortfolioStats(appTraces);
-          const copy = getApplicationPurpose(app);
-          const inventory = getApplicationInventory(app);
+          const inventory = getApplicationInventory(app.id);
           // Newest first, so the head of the list is the run to report on.
           const appInvestigations = completedInvestigations
             .filter((investigation) => investigation.applicationId === app.id)
@@ -44,7 +42,6 @@ export function Applications() {
           return {
             app,
             stats,
-            copy,
             inventory,
             investigationCount: appInvestigations.length,
             lastInvestigation: appInvestigations[0],
@@ -104,7 +101,6 @@ export function Applications() {
               ({
                 app,
                 stats,
-                copy,
                 inventory,
                 investigationCount,
                 lastInvestigation,
@@ -120,9 +116,6 @@ export function Applications() {
                       <h2 className="ioc-fg text-[18px] font-light tracking-tight">
                         {app.name}
                       </h2>
-                      {copy.shortDescription !== copy.purpose ? (
-                        <p className="ioc-copy mt-1 text-[13px]">{copy.shortDescription}</p>
-                      ) : null}
                     </div>
                     <div className="flex shrink-0 flex-col items-end gap-2">
                       {stats.pendingTraces ? (
@@ -146,7 +139,7 @@ export function Applications() {
 
                 <div className="flex flex-1 flex-col px-5 py-4">
                   <p className="ioc-kicker">Description</p>
-                  <p className="ioc-copy mt-2 text-[13px]">{copy.purpose}</p>
+                  <p className="ioc-copy mt-2 text-[13px]">{app.description}</p>
 
                   {/* Pushed down so the counter rows line up across cards,
                       whatever length the descriptions above them run to. */}

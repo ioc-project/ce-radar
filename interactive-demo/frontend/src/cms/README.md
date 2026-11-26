@@ -5,10 +5,6 @@ The demo frontend reads its catalog content through `cmsRepository` in `src/cms/
 ## Content ownership
 
 - `src/content/applications.json`: application records.
-- `src/content/application-copy.ts`: editable application-purpose copy.
-- `src/content/mad-debates.json` contains the Coding Team debates.
-  Regenerate it from `frontend/` with
-  `python3 scripts/build-mad-debates.py ../preload_artifacts/v2_coding_team/`.
 - `src/content/mad-reports.json` supplies the AI Decision Team and AI Law Team trace catalog
   and investigation data. Regenerate it from `frontend/` with
   `python3 scripts/build-mad-reports.py ../preload_artifacts/demo_release_v1_20261126/`.
