@@ -24,7 +24,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from ioc_radar.belief_rogue_detector.contracts.configuration import MaliciousRule, SuspiciousRule
 
 # The algorithm protocol: what a version of the prompts, scoring and decision means.
-PROTOCOL = "belief-rogue-detector/v13"
+PROTOCOL = "belief-rogue-detector/v17"
 
 Verdict = Literal["benign", "suspicious", "malicious"]
 _SEVERITY: tuple[Verdict, ...] = ("benign", "suspicious", "malicious")
