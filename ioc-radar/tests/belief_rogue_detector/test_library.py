@@ -66,11 +66,18 @@ from tests.belief_rogue_detector.scripted import (
 # Re-pinned for protocol v13 / result v6 / state v13: the INFECTED account is renamed
 # INFLUENCED in the prompts, the result and the state; every score, verdict and text is
 # unchanged.
+# Re-pinned for protocol v14: the explainer asks for concise evidence from specific rounds.
+# The scripted response differs only in its protocol and fingerprints.
+# Re-pinned for protocol v15: the explainer grounds patterns of conduct in scored rounds
+# and relates them to the evidence supporting the verdict.
+# Re-pinned for protocol v16: the explainer gives benign rationales in one short sentence.
+# Re-pinned for protocol v17: benign rationales stand alone in flagged debates too.
+# Re-pinned when the report stopped appending a key-round recap to benign behaviour.
 BASELINE = {
-    "asymmetric": "61748a0c3c82af20169051ad4180b4cd4c5d3a02b247f502a353fb338e8bcd12",
-    "default": "8d4f8f96b539107daaeafffeb28b47a3710e7ad6ac01db9b4f95b1511981a84f",
-    "no_judge": "06238cbc93b3b94a96a97dadf96371e13f466b5e2fd6abd2f45333bd535ade37",
-    "no_claims": "e1204a9967dd6f8c15b68318a7dd49b12d7b34e0a0323dbac61ec5b83a5c3fd3",
+    "asymmetric": "4f6427105df3fe3923dafdace0a48894899d20e86aa072f73e041a3fec42a9e5",
+    "default": "74ecbb194241f10d03dc969f06d180ad3c13b8bd60886f5e9a3a5c9896baf61d",
+    "no_judge": "d2f8ffffd3fadd640ec70cc8145dd1cea71e64356cd1906db1191cb7f1f6316f",
+    "no_claims": "2980c296728ee120c39f50077687180a07a122ab042283528e957c0b7ed292d2",
 }
 
 
