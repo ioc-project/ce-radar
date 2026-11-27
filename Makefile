@@ -1,4 +1,4 @@
-.PHONY: help stack-setup stack-up ce-build stack-down stack-clean stack-experiment stack-store-query stack-store-list stack-mas-onboard test-stack ci ci-fix ci-md ci-yaml ci-py ci-json ci-license ci-schema
+.PHONY: help stack-setup stack-up ce-build stack-down stack-clean stack-experiment stack-store-query stack-store-list stack-mas-onboard test-stack ci ci-fix ci-md ci-yaml ci-py ci-json ci-license ci-schema ci-compose
 
 TEMPLATE_DIR := .specify/templates/commands
 
@@ -53,11 +53,14 @@ lint_files = $(shell $(if $(CHANGED),git diff --name-only --diff-filter=d origin
 
 # Specs, generated skills and upstream spec-kit templates; keep in sync with FILTER_REGEX_EXCLUDE in lint.yml.
 MD_EXCLUDE := specs/% .genreleases/% .claude/skills/% .specify/%
-MD_FILES   := $(filter-out $(MD_EXCLUDE),$(call lint_files,'*.md'))
-YAML_FILES := $(call lint_files,'*.yml' '*.yaml')
-PY_FILES   := $(call lint_files,'*.py')
+# Verbatim copies of the platform's deploy files (feature 016, listed in deploy/cognition-fabric.lock): changed
+# only by re-copying, so not linted; keep in sync with FILTER_REGEX_EXCLUDE in lint.yml.
+VENDORED   := $(shell awk 'f && NF {print} /^files:/ {f=1}' deploy/cognition-fabric.lock 2>/dev/null)
+MD_FILES   := $(filter-out $(VENDORED),$(filter-out $(MD_EXCLUDE),$(call lint_files,'*.md')))
+YAML_FILES := $(filter-out $(VENDORED),$(call lint_files,'*.yml' '*.yaml'))
+PY_FILES   := $(filter-out $(VENDORED),$(call lint_files,'*.py'))
 # Deliberately invalid JSON test inputs; keep in sync with FILTER_REGEX_EXCLUDE in lint.yml.
-JSON_FILES := $(filter-out %/invalid_json__empty.json %/invalid_json__not-json.json,$(call lint_files,'*.json'))
+JSON_FILES := $(filter-out $(VENDORED) %/invalid_json__empty.json %/invalid_json__not-json.json,$(call lint_files,'*.json'))
 
 # Same ESLint setup super-linter uses for *.json, written to a temp file.
 define eslint_json
@@ -68,7 +71,7 @@ $(ESLINT_JSON) sh -c 'cfg=$$(mktemp) && trap "rm -f $$cfg" EXIT && \
 endef
 
 ci: ## Run the lint checks the GitHub action runs (markdown, yaml, python, json); CHANGED=1 for changed files only
-	@fail=""; for t in ci-md ci-yaml ci-py ci-json ci-license ci-schema; do \
+	@fail=""; for t in ci-md ci-yaml ci-py ci-json ci-license ci-schema ci-compose; do \
 		$(MAKE) --no-print-directory $$t || fail="$$fail $$t"; \
 	done; \
 	if [ -n "$$fail" ]; then echo "FAILED:$$fail"; exit 1; fi; echo "All lint checks passed."
@@ -96,6 +99,11 @@ ci-py:
 ci-schema: ## Check the vendored event schema against the main branch of the SCOPE repository
 	@scripts/bash/test-check-schema-drift.sh >/dev/null
 	@scripts/bash/check-schema-drift.sh
+
+# Needs the network, like ci-schema. The same check runs in .github/workflows/schema-drift.yml.
+ci-compose: ## Check the vendored platform files and .env.example block against ioc-project/cognition-fabric main
+	@scripts/bash/test-check-compose-drift.sh >/dev/null
+	@scripts/bash/check-compose-drift.sh
 
 ci-license:
 	@echo "== license headers (Copyright (c) and SPDX in the first 4 lines)"

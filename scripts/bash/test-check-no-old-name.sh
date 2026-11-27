@@ -103,11 +103,11 @@ run_check
 assert_rc 0 "a mention under docs/migrations/ is ignored"
 cleanup
 
-# (f) the other submodules are not checked
+# (f) no path is excluded as a submodule any more (feature 016): only locked vendored files are skipped
 new_repo
 printf '%s\n' "$TECHNIQUES" >"$TMP/cognition-fabric/file.md"
 run_check
-assert_rc 0 "a mention inside another submodule is ignored"
+assert_rc 1 "a mention under the former submodule path is checked like any other file"
 cleanup
 
 # (g) a folder next to docs/migrations is not exempt
@@ -189,6 +189,17 @@ printf '%s\n' "$OXP" >"$TMP/specs/old.md"
 printf '%s\n' "$OLD_SUB" >"$TMP/docs/migrations/note.md"
 run_check
 assert_rc 0 "specs/ and docs/migrations/ are excluded for the new names"
+cleanup
+
+# (l) files listed in deploy/cognition-fabric.lock are verbatim upstream copies and are skipped; others fail
+new_repo
+printf 'source=x\ncommit=y\ntemplate=.env.example\nfiles:\ndeploy/docker-compose.yml\n' >"$TMP/deploy/cognition-fabric.lock"
+printf 'service: %s-api\n' "$OXP" >"$TMP/deploy/docker-compose.yml"
+run_check
+assert_rc 0 "a retired name in a locked vendored file passes"
+printf 'service: %s-api\n' "$OXP" >"$TMP/deploy/own.yml"
+run_check
+assert_rc 1 "the same name in an unlocked file fails"
 cleanup
 
 echo

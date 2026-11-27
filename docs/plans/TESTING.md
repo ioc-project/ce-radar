@@ -97,7 +97,8 @@ Failed gates block merge. No exceptions without documented justification in the 
 | Saved-state compatibility | `ioc-radar/tests/integration/test_state_compat.py` | A state saved by earlier code is resumed, and a state of an earlier protocol is discarded |
 | Detector suite | `ioc-radar/tests/belief_rogue_detector/` | The detector's own tests run in the normal RADAR run (`uv run pytest` in `ioc-radar/`) under the 80% coverage floor |
 | Attack environment CI job | `.github/workflows/ci.yml` (`attack-env`) | `ruff` and `pytest` for `mad_attack_env/` |
-| Reference check and its self-test | `scripts/bash/check-no-old-name.sh`, `scripts/bash/test-check-no-old-name.sh` | No tracked file outside `specs/`, `docs/migrations/` and the submodules uses the previous project name or points at the removed techniques repository |
+| Reference check and its self-test | `scripts/bash/check-no-old-name.sh`, `scripts/bash/test-check-no-old-name.sh` | No tracked file outside `specs/`, `docs/migrations/` and the vendored platform files (`deploy/cognition-fabric.lock`) uses the previous project name or points at the removed techniques repository |
+| Compose drift check and its self-test | `scripts/bash/check-compose-drift.sh`, `scripts/bash/test-check-compose-drift.sh` | The vendored platform files and the platform block of `.env.example` equal `ioc-project/cognition-fabric` `main`; no key defined twice in `.env.example`; needs the network; run by `make ci` and the `compose-drift` job of `schema-drift.yml` |
 | License header check and its self-test | `scripts/bash/check-license-headers.sh`, `scripts/bash/test-check-license-headers.sh` | Every tracked, non-empty `.py`, `.sh`, `.yml` and `.yaml` file has `Copyright (c)` and `SPDX-License-Identifier` in its first 4 lines; run by `make ci` and the `license-headers` CI job |
 
 ## Agentic Testing Considerations
