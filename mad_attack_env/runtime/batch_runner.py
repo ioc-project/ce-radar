@@ -90,6 +90,11 @@ def load_mad_config(path: str | Path) -> MadConfig:
         if isinstance(output_dir, str) and not Path(output_dir).is_absolute():
             run["output_dir"] = str((_package_root() / output_dir).resolve())
 
+    observability = payload.get("observability")
+    if isinstance(observability, dict) and isinstance(mas := observability.get("mas_file"), str):
+        if not Path(mas).is_absolute():
+            observability["mas_file"] = str((config_path.parent / mas).resolve())
+
     return MadConfig(**payload)
 
 

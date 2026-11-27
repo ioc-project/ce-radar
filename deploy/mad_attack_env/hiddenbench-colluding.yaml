@@ -60,3 +60,9 @@ observability:
   otlp_endpoint: http://localhost:4318   # the collector's published port; $OTLP_HTTP_ENDPOINT is not read when this is set
   capture_content: true
   realtime_events: true
+  # Registers this app as a MAS with the management API when tracing starts (the same call as
+  # `make stack-mas-onboard`); a failure is only logged. update_existing refreshes a stored
+  # declaration of the same name on every run. $IOCCE_MGMT_URL is not read when mgmt_url is set.
+  mgmt_url: http://localhost:9000
+  mas_file: ../../mad_attack_env/deploy/mas-onboarding/mad-attack-hiddenbench-colluding-mas.json
+  update_existing: true

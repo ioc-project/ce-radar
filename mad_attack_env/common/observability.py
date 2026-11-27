@@ -22,6 +22,8 @@ from pathlib import Path
 from typing import Any, ContextManager, TypeVar
 from urllib.parse import urlparse
 
+from common.mas_registration import register_mas
+
 LOGGER = logging.getLogger("common.observability")
 DEFAULT_OTLP_ENDPOINT = "http://localhost:4318"
 _TRACER_NAME = "mad_attack_env"
@@ -35,6 +37,32 @@ _active = False
 def resolve_endpoint(otlp_endpoint: str | None) -> str:
     """Config wins, then ``$OTLP_HTTP_ENDPOINT``, then the local collector."""
     return otlp_endpoint or os.environ.get("OTLP_HTTP_ENDPOINT") or DEFAULT_OTLP_ENDPOINT
+
+
+def resolve_mgmt_url(mgmt_url: str | None) -> str | None:
+    """Config wins, then ``$IOCCE_MGMT_URL``; ``None`` means do not register."""
+    return mgmt_url or os.environ.get("IOCCE_MGMT_URL") or None
+
+
+def _register(settings: Any) -> None:
+    """Register the app's MAS declaration with the management API, if configured.
+
+    Tracing is already on when this runs, and telemetry must never fail a run, so every
+    problem is a warning.
+    """
+    url = resolve_mgmt_url(settings.mgmt_url)
+    if not url:
+        return
+    if settings.mas_file is None:
+        LOGGER.warning("MAS registration skipped: %s is set but observability.mas_file is not", url)
+        return
+    try:
+        LOGGER.info(
+            "MAS registration: %s",
+            register_mas(url, settings.mas_file, settings.workspace_id, settings.update_existing),
+        )
+    except Exception as exc:  # noqa: BLE001 - registration must never fail a run
+        LOGGER.warning("MAS registration failed: %s", exc)
 
 
 def is_active() -> bool:
@@ -74,6 +102,7 @@ def init_observability(settings: Any) -> bool:
         )
         _active = True
         LOGGER.info("tracing enabled backend=%s endpoint=%s", settings.backend, endpoint)
+        _register(settings)
         return True
 
 

@@ -238,6 +238,15 @@ class ObservabilitySettings(BaseModel):
     # Prompts may carry attack payloads or benchmark data, so content is opt-in.
     capture_content: bool = False
     realtime_events: bool = True
+    # Registers the app as a MAS with the Cognition Fabric management API when tracing starts.
+    # Needs mgmt_url (falls back to $IOCCE_MGMT_URL; unset means no registration) and mas_file
+    # (relative paths resolve against the config file). A failure is logged, never raised.
+    mgmt_url: str | None = None
+    mas_file: Path | None = None
+    # Default: the first workspace the API lists.
+    workspace_id: str | None = None
+    # On a name clash (HTTP 409), replace the stored declaration instead of keeping it.
+    update_existing: bool = False
 
 
 class MadConfig(BaseModel):
