@@ -221,7 +221,7 @@ export function StatCounter({
       {body}
       <div
         role="tooltip"
-        className="ioc-tooltip pointer-events-none invisible absolute left-0 top-full z-30 mt-2 w-max max-w-[15rem] opacity-0 transition-opacity group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100"
+        className="ioc-tooltip pointer-events-none invisible absolute right-0 top-full z-30 mt-2 w-max max-w-[min(15rem,calc(100vw-2rem))] opacity-0 transition-opacity group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100"
       >
         <p className="ioc-copy text-[12px] font-light leading-5">
           {description}

@@ -1,17 +1,24 @@
 import { LuLoaderCircle, LuPlay } from "react-icons/lu";
 import { Link, useNavigate } from "react-router-dom";
-import { startInvestigation } from "../cms/investigationRuns";
 import { reportById } from "../report/madReport";
 import type { TraceManagerRow } from "../utils/traceManagerRow";
 import { detectionStatusLabel, formatTraceDate } from "../utils/portfolio";
 import { VeredictBadge } from "./VeredictBadge";
 
-type TraceListProps = { loading: boolean } & (
+type TraceListProps = {
+  loading: boolean;
+  onStartInvestigation?: (trace: TraceManagerRow) => void;
+} & (
   | { traces: readonly TraceManagerRow[]; applicationGroups?: never }
   | { traces?: never; applicationGroups: readonly (readonly TraceManagerRow[])[] }
 );
 
-export function TraceList({ traces = [], applicationGroups, loading }: TraceListProps) {
+export function TraceList({
+  traces = [],
+  applicationGroups,
+  loading,
+  onStartInvestigation,
+}: TraceListProps) {
   const navigate = useNavigate();
   const showApplication = applicationGroups !== undefined;
   const groups = applicationGroups ?? (traces.length > 0 ? [traces] : []);
@@ -35,19 +42,17 @@ export function TraceList({ traces = [], applicationGroups, loading }: TraceList
           </p>
         </div>
       ) : (
-        <div className="overflow-x-auto">
-          <table className={`w-full text-[13px] ${showApplication ? "min-w-[1160px]" : "min-w-[1040px]"}`}>
+        <div>
+          <table className="w-full text-[13px]">
             <thead>
               <tr className="ioc-hairline border-b">
                 {[
                   ...(showApplication ? ["Application"] : []),
                   "Trace",
                   "Agents",
-                  "Generation Date",
                   "Investigation Date",
                   "Investigation Status",
                   "Latest verdict",
-                  "Trace preview",
                 ].map((heading) => (
                   <th key={heading} className="ioc-th">
                     {heading}
@@ -59,16 +64,14 @@ export function TraceList({ traces = [], applicationGroups, loading }: TraceList
             {groups.map((group) => (
               <tbody key={group[0]?.appId ?? "unassigned"} className="ioc-hairline divide-y divide-[color:var(--ioc-glass-border)] [&+tbody]:border-t">
                 {group.map((trace, index) => {
-                  const traceHref = `/applications/${trace.appId}/traces/${encodeURIComponent(trace.traceFileId)}`;
                   const scenario = reportById(trace.traceFileId)?.scenario;
                   const running =
                     trace.latestStatus === "pending" ||
                     trace.latestStatus === "started";
-                  // The report opens only once the run has completed.
-                  const reportPath =
+                  const openHref =
                     trace.latestInvestigationId && !running
                       ? `/investigations/${trace.latestInvestigationId}`
-                      : null;
+                      : `/applications/${trace.appId}/traces/${encodeURIComponent(trace.traceFileId)}`;
                   // Traces with a saved verdict can be investigated.
                   const canStart =
                     !trace.latestInvestigationId &&
@@ -76,14 +79,17 @@ export function TraceList({ traces = [], applicationGroups, loading }: TraceList
                   return (
                     <tr
                       key={`${trace.appId}-${trace.traceFileId}`}
+                      data-tour="trace-row"
+                      data-tour-app={trace.appId}
+                      data-tour-trace={trace.traceFileId}
                       className="ioc-click-row"
-                      onClick={() => navigate(traceHref)}
+                      onClick={() => navigate(openHref)}
                     >
                       {showApplication && index === 0 ? (
                         <th
                           scope="rowgroup"
                           rowSpan={group.length}
-                          className="ioc-hairline ioc-fg whitespace-nowrap border-r px-4 py-3.5 text-left align-top text-sm font-light"
+                          className="ioc-hairline ioc-fg wrap-break-word border-r px-4 py-3.5 text-left align-top text-sm font-light"
                         >
                           {trace.appName ?? "—"}
                         </th>
@@ -92,17 +98,14 @@ export function TraceList({ traces = [], applicationGroups, loading }: TraceList
                         className={`ioc-fg max-w-[280px] px-4 py-3 font-light ${trace.traceName === trace.traceFileId ? "truncate" : "wrap-break-word"}`}
                         title={trace.traceName}
                       >
-                        <Link to={traceHref} onClick={(event) => event.stopPropagation()} className="ioc-link">
+                        <Link to={openHref} onClick={(event) => event.stopPropagation()} className="ioc-link">
                           {trace.traceName}
                         </Link>
                       </td>
                       <td className="ioc-copy px-4 py-3 font-light tabular-nums">
                         {scenario?.seats.length ?? "—"}
                       </td>
-                      <td className="ioc-copy whitespace-nowrap px-4 py-3 font-light">
-                        {trace.submittedAtMs > 0 ? formatTraceDate(trace.submittedAtMs) : null}
-                      </td>
-                      <td className="ioc-copy whitespace-nowrap px-4 py-3 font-light">
+                      <td className="ioc-copy px-4 py-3 font-light">
                         {formatTraceDate(trace.latestAnalyzedAtMs)}
                       </td>
                       <td
@@ -125,30 +128,13 @@ export function TraceList({ traces = [], applicationGroups, loading }: TraceList
                         {trace.latestLabel ? <VeredictBadge verdict={trace.latestLabel} /> : "—"}
                       </td>
                       <td className="px-4 py-3">
-                        <Link
-                          to={traceHref}
-                          onClick={(event) => event.stopPropagation()}
-                          className="ioc-btn-ghost inline-flex whitespace-nowrap rounded-md px-2 py-1 text-[12px] font-light"
-                        >
-                          View trace
-                        </Link>
-                      </td>
-                      <td className="px-4 py-3">
                         <div className="flex justify-end gap-1">
-                          {reportPath ? (
-                            <Link
-                              to={reportPath}
-                              onClick={(event) => event.stopPropagation()}
-                              className="ioc-btn-ghost inline-flex whitespace-nowrap rounded-md px-2 py-1 text-[12px] font-light"
-                            >
-                              View investigation
-                            </Link>
-                          ) : canStart ? (
+                          {canStart && onStartInvestigation ? (
                             <button
                               type="button"
                               onClick={(event) => {
                                 event.stopPropagation();
-                                void startInvestigation(trace.traceFileId);
+                                onStartInvestigation(trace);
                               }}
                               className="ioc-link inline-flex items-center gap-1 rounded-md px-2 py-1 text-[12px] font-light hover:bg-[color:var(--ioc-row-hover)]"
                             >

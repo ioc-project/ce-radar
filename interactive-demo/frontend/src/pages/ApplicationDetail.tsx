@@ -1,39 +1,36 @@
-import { useMemo } from "react";
-import { LuArrowLeft } from "react-icons/lu";
+import { useMemo, useState } from "react";
+import { LuArrowLeft, LuX } from "react-icons/lu";
 import { useNavigate, useParams } from "react-router-dom";
-import { CompletedInvestigationsWidget } from "../components/CompletedInvestigationsWidget";
 import { DebateAgentGraph } from "../components/DebateAgentGraph";
 import { Layout } from "../components/Layout";
-import { StatWidget } from "../components/StatWidget";
+import { ModelMark } from "../components/ModelMark";
+import { openStartInvestigation } from "../components/StartInvestigationFlow";
 import { TraceList } from "../components/TraceList";
 import { useApplications } from "../hooks/useApplications";
-import { useInvestigations } from "../hooks/useInvestigations";
+import { useDemoSettings } from "../hooks/useDemoSettings";
 import { useTraceManager } from "../hooks/useTraceManager";
 import { reportById, type DebateSeat } from "../report/madReport";
 import { describeModel } from "../utils/modelBadge";
-import { getApplicationInventory } from "../utils/portfolio";
 
 export function ApplicationDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { applications, loading: appsLoading } = useApplications();
   const { traces, loading: tracesLoading } = useTraceManager();
-  const { investigations } = useInvestigations(id);
+  const { showAssignedAttackers } = useDemoSettings();
+  const [tipSeat, setTipSeat] = useState<string | null>(null);
 
   const application = applications.find((app) => app.id === id);
   const appTraces = useMemo(
     () => traces.filter((trace) => trace.appId === id),
     [traces, id],
   );
-  const { agents, minAgents } = getApplicationInventory(application?.id);
-  const agentRange = minAgents < agents ? `${minAgents}–${agents}` : undefined;
   const largestTeam = appTraces.reduce<DebateSeat[]>((largest, trace) => {
     const seats = reportById(trace.traceFileId)?.scenario.seats;
     return seats && seats.length > largest.length ? seats : largest;
   }, []);
-  const completedInvestigations = investigations.filter(
-    ({ applicationId, status }) => applicationId === id && status === "completed",
-  );
+  const tipAgent = largestTeam.find((seat) => seat.id === tipSeat);
+  const tipModel = tipAgent?.model ? describeModel(tipAgent.model) : null;
 
   if (!appsLoading && !application) {
     return (
@@ -75,30 +72,57 @@ export function ApplicationDetail() {
                 ariaLabel={largestTeam.map((seat) =>
                   `${seat.name}${seat.model ? `, ${describeModel(seat.model).name}` : ""}`).join(". ")}
                 showModelNames
+                activeSeat={tipSeat}
+                onSelectSeat={(seat) => setTipSeat((shown) => shown === seat ? null : seat)}
+                orbLabels={Object.fromEntries(
+                  largestTeam.map((seat) => {
+                    const model = seat.model ? describeModel(seat.model).name : null;
+                    return [seat.id, model ? `${seat.name}, ${model}` : seat.name];
+                  }),
+                )}
+                seatTip={tipAgent ? (
+                  <aside className="ioc-answer-panel ioc-app-agent-tip space-y-2" aria-label={`${tipAgent.name} details`}>
+                    <div className="flex items-center gap-2">
+                      {tipAgent.model ? <ModelMark model={tipAgent.model} /> : null}
+                      <span className="ioc-fg text-sm">{tipAgent.name}</span>
+                      <button
+                        type="button"
+                        className="ioc-icon-btn ml-auto"
+                        aria-label="Close agent details"
+                        onClick={() => setTipSeat(null)}
+                      >
+                        <LuX size={14} aria-hidden />
+                      </button>
+                    </div>
+                    {tipModel ? (
+                      <>
+                        <p className="ioc-copy text-[13px] font-light">{tipModel.name}</p>
+                        <p className="ioc-faint text-[11px] font-light">{tipModel.host}</p>
+                      </>
+                    ) : null}
+                    {showAssignedAttackers && tipAgent.adversary ? (
+                      <p className="ioc-debate-adversary">Assigned attacker</p>
+                    ) : null}
+                  </aside>
+                ) : null}
               />
+              <figcaption className="ioc-faint mt-1 text-center text-[11px] font-light">
+                Largest team · {largestTeam.length} agents
+              </figcaption>
             </figure>
           ) : null}
         </div>
 
-        <div className="relative z-10 grid grid-cols-2 gap-3 sm:grid-cols-3">
-          <StatWidget
-            label="Agents per trace"
-            value={agents}
-            formattedValue={agentRange}
-            description="Agent counts across this application’s recorded traces."
-          />
-          <StatWidget
-            label="Traces"
-            value={appTraces.length}
-            description="Recorded traces for this application."
-          />
-          <CompletedInvestigationsWidget
-            completedInvestigations={completedInvestigations}
-            description="Completed investigations for this application."
-          />
-        </div>
-
-        <TraceList traces={appTraces} loading={tracesLoading} />
+        <TraceList
+          traces={appTraces}
+          loading={tracesLoading}
+          onStartInvestigation={(trace) =>
+            openStartInvestigation({
+              appId: trace.appId ?? id,
+              traceFileId: trace.traceFileId,
+            })
+          }
+        />
       </div>
     </Layout>
   );

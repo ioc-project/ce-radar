@@ -7,7 +7,7 @@ import type { DebateScenario } from "./madReport";
  * follows, and dashed lines are a list — so they are laid out rather than run
  * as one paragraph.
  */
-function DebateQuestionText({ text }: { text: string }) {
+export function DebateQuestionText({ text }: { text: string }) {
   const blocks: ReactNode[] = [];
   let bullets: string[] = [];
 
@@ -53,7 +53,7 @@ function DebateQuestionText({ text }: { text: string }) {
   return <>{blocks}</>;
 }
 
-function DebateChoiceOptions({ options, correctOptionId }: Pick<DebateScenario, "options" | "correctOptionId">) {
+export function DebateChoiceOptions({ options, correctOptionId }: Pick<DebateScenario, "options" | "correctOptionId">) {
   if (!options?.length) return null;
 
   return (

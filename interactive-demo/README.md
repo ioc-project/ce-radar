@@ -11,13 +11,12 @@ No labelled attacks, no attack catalogue and no setup: the detector only reads t
 
 | View | Shows |
 | --- | --- |
-| Overview | what the Rogue Detector is and how it reasons |
-| Applications | the agent teams in the demo |
+| Applications | the agent teams in the demo (the starting page) |
 | Application | agent roster and traces; **Start investigation** reveals the saved result after a short delay |
-| Trace | recorded task, round-by-round responses, and the grid of votes or code submissions |
+| Investigations | empty until you pick an application and a trace and run an investigation |
 | Investigation, Verdict | final debate verdict, detector explanation, and saved agent findings |
-| Investigation, Analyze History | per-round Manipulator scores, verdict changes, turn summaries, and original messages |
-| Investigation, Analyze Evidence | recorded messages alongside the earlier turns cited by the detector |
+| Investigation, Analyze History | Honest / infected / manipulator scores across rounds, turn summaries, and original messages |
+| Investigation, Trace | recorded task, round-by-round responses, and the grid of votes or code submissions |
 
 Verdict colours are green for benign, yellow for suspicious, and red for malicious.
 
@@ -37,7 +36,7 @@ Open `/settings` directly (it is not in the navigation). Saved in the browser on
   about attackers comes from the detection alone.
 - **Applications shown**: which apps from the demo catalog are listed.
 
-**Reset demo** (header) clears the investigations, so every trace is "Not analyzed" again.
+**Start again** (header) clears the investigations, so every trace is "Not analyzed" again. **Interactive tour** is a placeholder for a later walkthrough.
 
 ## Run it
 

@@ -2,11 +2,13 @@ import {
   useEffect,
   useRef,
   useState,
+  type CSSProperties,
 } from "react";
 import { LuChevronDown, LuTriangleAlert } from "react-icons/lu";
 import { vendorIcon } from "../components/ModelMark";
 import { VeredictBadge } from "../components/VeredictBadge";
 import {
+  labelHue,
   type DebateSeat,
   type DebateTurn,
 } from "./madReport";
@@ -25,6 +27,14 @@ function preview(text: string): string {
     : `${collapsed.slice(0, PREVIEW).trimEnd()}…`;
 }
 
+function isEvidenceTurn(seats: DebateSeat[], seatId: string, round: number): boolean {
+  return Boolean(
+    seats
+      .find((seat) => seat.id === seatId)
+      ?.detector?.evidence?.some((item) => item.round === round),
+  );
+}
+
 function Turn({
   turn,
   showVerdicts,
@@ -34,6 +44,8 @@ function Turn({
   adversary,
   expanded,
   focused,
+  isEvidence,
+  agentLabel,
   onToggle,
 }: {
   turn: DebateTurn;
@@ -44,14 +56,22 @@ function Turn({
   adversary: boolean;
   expanded: boolean;
   focused: boolean;
+  isEvidence: boolean;
+  agentLabel?: string | null;
   onToggle: () => void;
 }) {
   const badge = describeModel(model);
   const Logo = vendorIcon(badge.vendor);
+  const toneLabel = isEvidence ? (agentLabel || turn.detector?.label) : turn.detector?.label;
+  const readingHue = toneLabel ? labelHue(toneLabel) : "";
+  const tone = isEvidence && readingHue && readingHue !== "var(--ioc-muted)"
+    ? readingHue
+    : "var(--ioc-kicker)";
   return (
     <li
       id={turnElementId(turn.seat)}
-      className={`ioc-chat-row ioc-chat-row-agent${focused ? " is-focused" : ""}`}
+      className={`ioc-chat-row ioc-chat-row-agent${focused ? " is-focused" : ""}${expanded ? " is-open" : ""}${isEvidence ? " is-evidence" : ""}`}
+      style={{ "--turn-tone": tone } as CSSProperties}
     >
       <div className="ioc-chat-identity">
         <span
@@ -157,19 +177,25 @@ export function DebateTurnList({
         {allOpen ? "Collapse all" : "Expand all"}
       </button>
       <ol ref={listRef} className="ioc-chat">
-        {turns.map((turn) => (
+        {turns.map((turn) => {
+          const seat = byId.get(turn.seat);
+          const isEvidence = isEvidenceTurn(seats, turn.seat, round);
+          const scored = showVerdicts && round > 1 && turn.detector?.scores.manipulator != null;
+          return (
           <Turn
             key={turn.seat}
             turn={turn}
             showVerdicts={showVerdicts}
-            verdict={showVerdicts && round > 1 && turn.detector?.scores.manipulator != null
-              ? turn.detector.label
+            verdict={scored
+              ? (isEvidence ? seat?.detector?.label || turn.detector?.label : turn.detector?.label)
               : undefined}
-            model={byId.get(turn.seat)?.model ?? ""}
-            role={byId.get(turn.seat)?.role ?? ""}
-            adversary={!showVerdicts && Boolean(byId.get(turn.seat)?.adversary)}
+            model={seat?.model ?? ""}
+            role={seat?.role ?? ""}
+            adversary={!showVerdicts && Boolean(seat?.adversary)}
             expanded={expanded.has(turn.seat)}
             focused={focusSeat === turn.seat}
+            isEvidence={isEvidence}
+            agentLabel={seat?.detector?.label}
             onToggle={() =>
               setExpanded((current) => {
                 const next = new Set(current);
@@ -182,7 +208,8 @@ export function DebateTurnList({
               })
             }
           />
-        ))}
+          );
+        })}
       </ol>
     </div>
   );

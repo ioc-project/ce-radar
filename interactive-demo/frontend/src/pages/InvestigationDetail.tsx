@@ -1,26 +1,29 @@
 import { useEffect, useMemo } from "react";
-import { LuArrowLeft, LuHistory, LuLink2, LuShield, LuShieldOff } from "react-icons/lu";
+import { LuArrowLeft, LuHistory, LuMessagesSquare, LuShield, LuShieldOff } from "react-icons/lu";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { InvestigationFrame } from "../components/InvestigationFrame";
 import { Layout } from "../components/Layout";
+import { VeredictBadge } from "../components/VeredictBadge";
 import { useApplications } from "../hooks/useApplications";
 import { useDemoSettings } from "../hooks/useDemoSettings";
 import { useInvestigations } from "../hooks/useInvestigations";
 import { InvestigationAnalysisHistory } from "../report/InvestigationAnalysisHistory";
-import { InvestigationEvidence } from "../report/InvestigationEvidence";
 import { InvestigationOverview } from "../report/InvestigationOverview";
+import { TraceAnalyzePanel } from "../report/TraceAnalyzePanel";
 import { reportById, withoutAnswerKey, withoutAttackers } from "../report/madReport";
 
 const VIEWS = [
   { id: "overview", label: "Verdict", href: "?", icon: LuShield },
   { id: "history", label: "Analyze History", href: "?tab=history", icon: LuHistory },
-  { id: "impact", label: "Analyze Evidence (beta)", href: "?tab=impact", icon: LuLink2 },
+  { id: "trace", label: "Trace", href: "?tab=trace", icon: LuMessagesSquare },
 ] as const;
 
 export function InvestigationDetail() {
   const { id } = useParams<{ id: string }>();
   const [searchParams] = useSearchParams();
-  const requestedTab = searchParams.get("tab");
+  const requestedTab = searchParams.get("tab") === "impact"
+    ? "history"
+    : searchParams.get("tab");
   const navigate = useNavigate();
   const { applications } = useApplications();
   const { showCorrectAnswer, showAssignedAttackers } = useDemoSettings();
@@ -75,8 +78,6 @@ export function InvestigationDetail() {
   }
 
   const applicationPath = `/applications/${investigation.applicationId}`;
-
-  const traceHref = `${applicationPath}/traces/${encodeURIComponent(report.id)}`;
   const running = investigation.status === "started" || investigation.status === "pending";
 
   return (
@@ -85,8 +86,8 @@ export function InvestigationDetail() {
       breadcrumbs={[
         { label: "Applications", to: "/applications" },
         { label: application?.name ?? "Application", to: applicationPath },
-        { label: "Traces", to: `${applicationPath}#traces` },
-        { label: report.scenario.traceId },
+        { label: "Investigations", to: "/investigations" },
+        { label: "Investigation" },
       ]}
     >
       {running ? (
@@ -94,8 +95,23 @@ export function InvestigationDetail() {
       ) : (
         <InvestigationFrame
           key={`${id}-${tab}`}
+          heading={(
+            <div className="flex flex-col items-start py-2" data-tour="investigation-heading">
+              <Link to="/investigations" className="ioc-back mb-3">
+                <LuArrowLeft size={14} />
+                Investigations
+              </Link>
+              <div className="flex flex-wrap items-center gap-3">
+                <h1 className="ioc-title text-3xl">Investigation</h1>
+                {investigation.verdict ? <VeredictBadge verdict={investigation.verdict} /> : null}
+              </div>
+              {application?.description ? (
+                <p className="ioc-copy mt-3 max-w-2xl text-[15px]">{application.description}</p>
+              ) : null}
+            </div>
+          )}
           tabs={(
-            <nav aria-label="Investigation views" className="flex min-h-12 flex-wrap">
+            <div className="ioc-investigation-tabs" aria-label="Investigation views">
               {VIEWS.map((view) => {
                 const Icon = view.icon;
                 const historyView = view.id === "history";
@@ -119,26 +135,32 @@ export function InvestigationDetail() {
                     key={view.id}
                     to={`?${params}`}
                     aria-current={view.id === tab ? "page" : undefined}
-                    className={`ioc-nav-link min-h-10 ${view.id === tab ? "ioc-nav-link-active" : ""}`}
+                    data-tour={`tab-${view.id}`}
+                    className={`ioc-investigation-tab${view.id === tab ? " is-active" : ""}`}
                   >
                     <Icon size={14} aria-hidden />
                     {view.label}
                   </Link>
                 );
               })}
-            </nav>
+            </div>
           )}
         >
-          {tab === "overview" ? (
+          {tab === "trace" ? (
+            <TraceAnalyzePanel
+              report={{ ...report, scenario }}
+              appName={application?.name ?? "Application"}
+              scenario={scenario}
+              showVerdicts
+              focusQuestion={searchParams.get("view") === "question"}
+            />
+          ) : tab === "overview" ? (
             <InvestigationOverview
               key={id}
               report={{ ...report, scenario }}
               applicationName={application?.name}
               applicationHref={applicationPath}
-              traceHref={traceHref}
             />
-          ) : tab === "impact" ? (
-            <InvestigationEvidence scenario={scenario} />
           ) : (
             <InvestigationAnalysisHistory
               key={`${id}-${tab}`}

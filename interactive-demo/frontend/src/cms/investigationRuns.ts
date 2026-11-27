@@ -4,11 +4,33 @@ import { queryKeys } from "../query/keys";
 /**
  * Investigations the presenter has started, kept in this browser. A run shows
  * as investigating for RUN_DURATION_MS, then reveals the trace's saved
- * prediction through the repository. "Reset demo"
+ * prediction through the repository. "Start again"
  * clears them, so every trace is "Not analyzed" again.
  */
 const KEY = "detective:investigation-runs:v1";
 const RUN_DURATION_MS = 5000;
+
+export const INVESTIGATION_STARTED_EVENT = "radar:investigation-started";
+export const INVESTIGATION_COMPLETED_EVENT = "radar:investigation-completed";
+
+export type InvestigationLifecycleDetail = {
+  traceFileId: string;
+  investigationId: string;
+};
+
+function announce(name: string, run: InvestigationRun): void {
+  if (typeof window === "undefined") {
+    return;
+  }
+  window.dispatchEvent(
+    new CustomEvent<InvestigationLifecycleDetail>(name, {
+      detail: {
+        traceFileId: run.traceFileId,
+        investigationId: investigationIdFor(run.traceFileId),
+      },
+    }),
+  );
+}
 
 export interface InvestigationRun {
   traceFileId: string;
@@ -82,7 +104,7 @@ function scheduleCompletion(run: InvestigationRun): void {
     setTimeout(
       () => {
         timers.delete(run.traceFileId);
-        void refresh();
+        void refresh().then(() => announce(INVESTIGATION_COMPLETED_EVENT, run));
       },
       Math.max(0, run.completedAt - Date.now()),
     ),
@@ -101,6 +123,7 @@ export async function startInvestigation(traceFileId: string): Promise<void> {
   };
   write({ ...runs, [traceFileId]: run });
   scheduleCompletion(run);
+  announce(INVESTIGATION_STARTED_EVENT, run);
   await refresh();
 }
 
@@ -122,4 +145,27 @@ export function resetInvestigationRuns(): void {
 /** The id the report of a trace's investigation is reached by. */
 export function investigationIdFor(traceFileId: string): string {
   return `inv-${traceFileId}`;
+}
+
+/**
+ * The interactive tour needs a finished investigation so the tabs exist.
+ * Reuses a completed run when one is already stored; otherwise writes a
+ * short completed run (within RUN_DURATION_MS) without the live wait.
+ */
+export async function ensureCompletedInvestigation(
+  traceFileId: string,
+): Promise<string> {
+  const current = getInvestigationRun(traceFileId);
+  if (current && !isInvestigationRunning(current)) {
+    return investigationIdFor(traceFileId);
+  }
+  const now = Date.now();
+  const run: InvestigationRun = {
+    traceFileId,
+    startedAt: now - 4000,
+    completedAt: now - 1000,
+  };
+  write({ ...read(), [traceFileId]: run });
+  await refresh();
+  return investigationIdFor(traceFileId);
 }

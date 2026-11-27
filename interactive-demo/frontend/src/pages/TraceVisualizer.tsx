@@ -1,6 +1,7 @@
-import { useNavigate, useParams } from "react-router-dom";
+import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { Layout } from "../components/Layout";
 import { useApplications } from "../hooks/useApplications";
+import { useTraceManager } from "../hooks/useTraceManager";
 import { reportById } from "../report/madReport";
 import { ReasoningTrace } from "./ReasoningTrace";
 
@@ -11,8 +12,12 @@ export function TraceVisualizer() {
   }>();
   const navigate = useNavigate();
   const { applications, loading } = useApplications();
+  const { traces } = useTraceManager();
   const application = applications.find((app) => app.id === id);
   const report = reportById(traceFileId);
+  const row = traces.find((trace) => trace.traceFileId === traceFileId);
+  const running =
+    row?.latestStatus === "pending" || row?.latestStatus === "started";
 
   if (!report || report.app !== id || (!loading && !application)) {
     return (
@@ -31,11 +36,21 @@ export function TraceVisualizer() {
     );
   }
 
+  if (row?.latestInvestigationId && !running) {
+    return (
+      <Navigate
+        to={`/investigations/${row.latestInvestigationId}`}
+        replace
+      />
+    );
+  }
+
   return (
     <ReasoningTrace
       key={report.id}
       report={report}
       appName={application?.name ?? "Application"}
+      appDescription={application?.description}
     />
   );
 }

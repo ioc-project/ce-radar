@@ -184,6 +184,7 @@ input[type="file"]:not(:disabled),
 [role="option"],
 [role="switch"],
 .ioc-nav-link,
+.ioc-investigation-tab,
 .ioc-back,
 .ioc-link,
 .ioc-menu-item,
@@ -208,6 +209,8 @@ input:disabled,
 .ioc-shell {
   position: relative;
   isolation: isolate;
+  max-width: 100%;
+  overflow-x: clip;
   background-color: var(--ioc-bg);
   color: var(--ioc-text);
 }
@@ -234,8 +237,27 @@ input:disabled,
 
 .ioc-header {
   z-index: 60;
+  overflow: visible;
   border-bottom: 1px solid var(--ioc-header-border);
   background: var(--ioc-header-bg);
+}
+
+.ioc-brand {
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  line-height: 1.3;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.ioc-brand-tip {
+  position: fixed;
+  z-index: 80;
+  pointer-events: none;
+  width: max-content;
+  max-width: min(22rem, calc(100vw - 2rem));
 }
 
 .ioc-page-bar {
@@ -302,6 +324,8 @@ html {
 html,
 body {
   scrollbar-width: none;
+  overflow-x: clip;
+  max-width: 100%;
 }
 
 html::-webkit-scrollbar,
@@ -342,13 +366,21 @@ body::-webkit-scrollbar {
 }
 
 .ioc-investigation-frame {
-  display: flex;
-  flex-direction: column;
+  display: block;
   width: 100%;
-  max-width: 1320px;
   min-height: calc(100dvh - 5.5rem);
-  margin-inline: auto;
-  padding: 0 1.5rem 2rem;
+  padding: 1.5rem 1.5rem 2rem;
+}
+
+.ioc-investigation-workspace {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.ioc-investigation-runway {
+  height: 0;
 }
 
 .ioc-investigation-content {
@@ -358,41 +390,100 @@ body::-webkit-scrollbar {
   min-width: 0;
 }
 
+.ioc-investigation-heading {
+  margin: 0 0 2rem;
+}
+
 .ioc-investigation-nav {
   display: flex;
   flex-shrink: 0;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  column-gap: 1rem;
-  min-height: 3rem;
-  align-items: stretch;
   margin-bottom: 1.5rem;
-  border-bottom: 1px solid var(--ioc-glass-border);
 }
 
-.ioc-investigation-nav .ioc-nav-link {
-  height: auto;
+.ioc-investigation-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1rem;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--ioc-glass-border);
+  background: transparent;
+}
+
+.ioc-investigation-tab {
+  display: inline-flex;
+  align-items: center;
   gap: 0.45rem;
+  min-height: 2.75rem;
+  margin-bottom: -1px;
+  padding: 0.65rem 1.05rem;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  color: var(--ioc-muted);
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 300;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  text-transform: none;
+  background: transparent;
+  box-shadow: none;
+  transition:
+    color 160ms ease,
+    border-color 160ms ease;
+}
+
+.ioc-investigation-tab:hover {
+  color: var(--ioc-text);
+  background: transparent;
+}
+
+.ioc-investigation-tab.is-active {
+  color: var(--ioc-text);
+  border-bottom-color: var(--ioc-kicker);
+  background: transparent;
+  box-shadow: none;
 }
 
 .ioc-investigation-overview {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 1.5rem;
+  gap: 0;
+  align-items: start;
+  min-height: 0;
+  flex: 1 1 auto;
 }
 
 .ioc-investigation-metadata {
   min-width: 0;
-  padding-bottom: 1.5rem;
+  padding: 0.75rem 0 1.25rem;
   border-bottom: 1px solid var(--ioc-glass-border);
   font-size: 12.5px;
   font-weight: 300;
 }
 
-.ioc-investigation-overview-main {
+.ioc-investigation-protocol {
+  text-wrap: pretty;
+}
+
+.ioc-investigation-overview-main,
+.ioc-investigation-graph {
   display: grid;
   min-width: 0;
-  gap: 1.25rem;
+  align-content: start;
+  gap: 0.85rem;
+  padding: 1rem 0 1.25rem;
+}
+
+.ioc-investigation-overview-main {
+  border-bottom: 1px solid var(--ioc-glass-border);
+}
+
+.ioc-investigation-graph > .ioc-debate-section:first-child {
+  border-top: 0;
+  padding-top: 0;
 }
 
 .ioc-investigation-round-heading .ioc-title {
@@ -437,35 +528,156 @@ body::-webkit-scrollbar {
 
 .ioc-investigation-agent-verdicts {
   min-width: 0;
-  border-top: 1px solid var(--ioc-glass-border);
-  padding-top: 0.9rem;
 }
 
-@media (min-width: 800px) {
+@media (min-width: 1100px) {
+  .ioc-investigation-content:has(> .ioc-investigation-overview) {
+    overflow: hidden;
+  }
+
   .ioc-investigation-overview {
-    grid-template-columns: clamp(220px, 23vw, 260px) minmax(0, 1fr);
+    /* Hosted Rogue Detector: ~26% metadata | ~40% graph | ~34% scores at ~1500px. */
+    grid-template-columns: minmax(0, 26fr) minmax(0, 40fr) minmax(0, 34fr);
+    align-items: stretch;
+    height: 100%;
+  }
+
+  .ioc-investigation-overview.ioc-trace-layout,
+  .ioc-investigation-overview.ioc-history-layout {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .ioc-investigation-overview.ioc-trace-layout {
+    grid-template-areas:
+      "meta rounds rounds"
+      "meta votes trace";
+  }
+
+  .ioc-investigation-overview.ioc-history-layout {
+    grid-template-areas:
+      "graph rounds rounds"
+      "graph evidences trace";
+  }
+
+  .ioc-trace-rounds {
+    grid-area: rounds;
+    padding-left: 1.5rem;
+  }
+
+  .ioc-trace-layout .ioc-investigation-metadata {
+    grid-area: meta;
+  }
+
+  .ioc-trace-layout .ioc-investigation-overview-main {
+    grid-area: votes;
+  }
+
+  .ioc-history-layout .ioc-investigation-graph {
+    grid-area: graph;
+    padding: 0.75rem 1.25rem 1.5rem 0;
+    border-right: 1px solid var(--ioc-glass-border);
+  }
+
+  .ioc-history-layout .ioc-investigation-overview-main {
+    grid-area: evidences;
+  }
+
+  .ioc-trace-transcript {
+    grid-area: trace;
+  }
+
+  .ioc-investigation-metadata,
+  .ioc-investigation-overview-main,
+  .ioc-investigation-graph {
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
   }
 
   .ioc-investigation-metadata {
-    padding: 0 1.5rem 0 0;
+    padding: 0.75rem 1.25rem 1.5rem 0;
     border-right: 1px solid var(--ioc-glass-border);
     border-bottom: 0;
+  }
+
+  .ioc-investigation-overview-main {
+    padding: 0.75rem 1.25rem 1.5rem;
+    border-right: 1px solid var(--ioc-glass-border);
+    border-bottom: 0;
+  }
+
+  .ioc-investigation-graph {
+    padding: 0.75rem 0 1.5rem 1.25rem;
+  }
+
+  .ioc-trace-transcript {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+    padding: 0 0.35rem 0 1.25rem;
+  }
+
+  .ioc-trace-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    padding: 0 0.55rem 1.5rem 0;
+    background: transparent;
   }
 }
 
 @media (min-width: 1024px) {
+  /* The shell is the scroller so the title can leave and the tabs+columns
+     can stick under the app header. */
+  .ioc-shell:has(.ioc-investigation-frame) {
+    height: 100dvh;
+    overflow-x: clip;
+    overflow-y: auto;
+  }
+
+  .ioc-shell:has(.ioc-investigation-frame) > main {
+    flex: 0 0 auto;
+  }
+
+  .ioc-shell:has(.ioc-investigation-frame) .ioc-page-bar-sticky {
+    position: static;
+  }
+
   .ioc-investigation-frame {
-    height: max(30rem, calc(100dvh - 5.5rem));
+    min-height: 0;
+    height: auto;
+    overflow: visible;
+    padding-bottom: 1.5rem;
+  }
+
+  .ioc-investigation-runway {
+    height: 5rem;
+  }
+
+  .ioc-investigation-workspace {
+    position: sticky;
+    top: 48px;
+    z-index: 40;
+    height: calc(100dvh - 48px);
+    overflow: hidden;
+    background: var(--ioc-shell-glow);
+    background-attachment: fixed;
+  }
+
+  .ioc-investigation-nav {
+    margin-bottom: 0.75rem;
+    background: transparent;
   }
 
   .ioc-investigation-content {
     min-height: 0;
-    overflow-y: auto;
-    scrollbar-gutter: stable;
-  }
-
-  .ioc-investigation-findings {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow: hidden;
   }
 }
 
@@ -630,6 +842,20 @@ body::-webkit-scrollbar {
   box-shadow: 0 0 22px rgba(4, 164, 202, 0.28);
 }
 
+.ioc-btn-primary.is-lit {
+  box-shadow:
+    0 0 12px rgba(4, 164, 202, 0.55),
+    0 0 28px rgba(4, 164, 202, 0.32),
+    inset 0 0 10px rgba(4, 164, 202, 0.16);
+}
+
+.ioc-btn-primary.is-lit:hover:not(:disabled) {
+  box-shadow:
+    0 0 18px rgba(4, 164, 202, 0.7),
+    0 0 36px rgba(4, 164, 202, 0.42),
+    inset 0 0 12px rgba(4, 164, 202, 0.22);
+}
+
 .ioc-btn-primary:disabled {
   opacity: 0.45;
   cursor: not-allowed;
@@ -643,14 +869,16 @@ body::-webkit-scrollbar {
   padding: 0.45rem 1.15rem;
   font-weight: 450;
   box-shadow:
-    0 0 10px rgba(4, 164, 202, 0.45),
-    0 0 24px rgba(4, 164, 202, 0.3);
+    0 0 14px rgba(4, 164, 202, 0.62),
+    0 0 32px rgba(4, 164, 202, 0.38),
+    inset 0 0 10px rgba(4, 164, 202, 0.18);
 }
 
 .ioc-btn-glow:hover:not(:disabled) {
   box-shadow:
-    0 0 14px rgba(4, 164, 202, 0.6),
-    0 0 32px rgba(4, 164, 202, 0.42);
+    0 0 20px rgba(4, 164, 202, 0.78),
+    0 0 42px rgba(4, 164, 202, 0.5),
+    inset 0 0 12px rgba(4, 164, 202, 0.24);
 }
 
 .ioc-btn-primary svg,
@@ -714,22 +942,28 @@ body::-webkit-scrollbar {
   0%,
   100% {
     box-shadow:
-      0 0 16px rgba(4, 164, 202, 0.32),
-      0 0 36px rgba(4, 164, 202, 0.16);
+      0 0 14px rgba(4, 164, 202, 0.55),
+      0 0 32px rgba(4, 164, 202, 0.32),
+      inset 0 0 10px rgba(4, 164, 202, 0.16);
   }
   50% {
     box-shadow:
-      0 0 28px rgba(4, 164, 202, 0.55),
-      0 0 58px rgba(4, 164, 202, 0.26);
+      0 0 24px rgba(4, 164, 202, 0.78),
+      0 0 52px rgba(4, 164, 202, 0.42),
+      inset 0 0 14px rgba(4, 164, 202, 0.24);
   }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .ioc-cta {
+  .ioc-cta,
+  .ioc-btn-glow,
+  .ioc-btn-primary.is-lit {
     animation: ioc-cta-pulse 2.6s ease-in-out infinite;
   }
 
-  .ioc-cta:hover {
+  .ioc-cta:hover,
+  .ioc-btn-glow:hover,
+  .ioc-btn-primary.is-lit:hover {
     animation-play-state: paused;
   }
 }
@@ -880,6 +1114,42 @@ select.ioc-field {
 
 .ioc-th-right {
   text-align: right;
+}
+
+.ioc-inv-agent-counts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.85rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ioc-inv-agent-counts .mk-ev-count {
+  outline: none;
+}
+
+.ioc-inv-agent-counts .mk-ev-count .ioc-tooltip {
+  visibility: hidden;
+  opacity: 0;
+}
+
+.ioc-inv-agent-counts .mk-ev-count:hover,
+.ioc-inv-agent-counts .mk-ev-count:focus-visible {
+  z-index: 20;
+}
+
+.ioc-inv-agent-counts .mk-ev-count:hover .ioc-tooltip,
+.ioc-inv-agent-counts .mk-ev-count:focus-visible .ioc-tooltip {
+  visibility: visible;
+  opacity: 1;
+}
+
+.ioc-click-row:has(.ioc-inv-agent-counts .mk-ev-count:hover),
+.ioc-click-row:has(.ioc-inv-agent-counts .mk-ev-count:focus-visible) {
+  position: relative;
+  z-index: 8;
 }
 
 .sev-danger {
@@ -1073,7 +1343,7 @@ span.sev-warning {
 }
 
 .ioc-chat-row {
-  scroll-margin-top: 5.5rem;
+  scroll-margin-top: 0.5rem;
   scroll-margin-inline: 0.5rem;
 }
 
@@ -1093,6 +1363,7 @@ span.sev-warning {
   flex-direction: row;
   align-items: center;
   gap: 0.4rem;
+  isolation: isolate;
 }
 
 .ioc-chat-who {
@@ -1102,6 +1373,10 @@ span.sev-warning {
   letter-spacing: 0.08em;
   line-height: 1.2;
   text-transform: uppercase;
+}
+
+.ioc-chat-row.is-evidence .ioc-chat-who {
+  color: var(--turn-tone, var(--ioc-kicker));
 }
 
 .ioc-chat-stack {
@@ -1125,12 +1400,27 @@ span.sev-warning {
   justify-content: center;
   border-radius: 9999px;
   border: 1px solid var(--ioc-glass-border);
-  color: var(--ioc-kicker);
+  color: var(--ioc-muted);
+}
+
+.ioc-chat-row.is-evidence .ioc-chat-avatar {
+  border-color: var(--ioc-glass-border);
+  color: color-mix(in srgb, var(--turn-tone, var(--ioc-kicker)) 45%, var(--ioc-muted));
+}
+
+.ioc-chat-row.is-evidence.is-focused .ioc-chat-avatar,
+.ioc-chat-row.is-evidence.is-open .ioc-chat-avatar {
+  border-color: color-mix(
+    in srgb,
+    var(--turn-tone, var(--ioc-kicker)) 70%,
+    var(--ioc-glass-border)
+  );
+  color: var(--turn-tone, var(--ioc-kicker));
 }
 
 .ioc-chat-bubble {
   box-sizing: border-box;
-  scroll-margin-top: 5.5rem;
+  scroll-margin-top: 0.5rem;
   scroll-margin-inline: 0.5rem;
   min-width: 0;
   width: 100%;
@@ -1381,6 +1671,102 @@ button.ioc-chat-toggle:focus-visible .ioc-chat-chevron {
 
 /* Round selector on the trace view. Sized to stay legible as a long row of
    numbers, and lit in the accent colour only while selected. */
+.ioc-trace-rounds {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.65rem 1.25rem 0.75rem 1.5rem;
+  border-bottom: 1px solid var(--ioc-glass-border);
+}
+
+.ioc-investigation-metadata > .ioc-debate-section:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.ioc-trace-transcript {
+  background-color: transparent;
+  background-image: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--ioc-kicker) 8%, transparent) 0.55px,
+    transparent 0.7px
+  );
+  background-size: 20px 20px;
+}
+
+.ioc-trace-transcript-kicker {
+  flex-shrink: 0;
+  margin: 0;
+  padding: 0.5rem 0 0.4rem;
+  background: transparent;
+}
+
+.ioc-trace-round-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.ioc-debate-trace-round {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0.7rem 0;
+  border: 0;
+  border-bottom: 1px solid var(--ioc-glass-border);
+  background: transparent;
+  color: var(--ioc-muted);
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0.12em;
+  line-height: 1.2;
+  text-align: left;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: color 120ms ease;
+}
+
+.ioc-debate-trace-round:hover {
+  color: var(--ioc-text);
+}
+
+.ioc-debate-trace-round.is-active {
+  color: var(--ioc-kicker);
+}
+
+.ioc-debate-trace-round.is-evidence {
+  color: var(--ioc-kicker);
+  text-shadow: 0 0 12px color-mix(in srgb, var(--ioc-kicker) 40%, transparent);
+}
+
+.ioc-debate-trace-round.is-evidence.is-active {
+  color: var(--ioc-link-hover);
+}
+
+.ioc-debate-trace-round-count {
+  margin-left: auto;
+  padding-right: 0.15rem;
+  color: var(--ioc-faint);
+  font-size: 12px;
+  font-weight: 300;
+  letter-spacing: 0.04em;
+  text-transform: none;
+}
+
+.ioc-trace-round {
+  position: relative;
+  scroll-margin-top: 0.25rem;
+  background: transparent;
+}
+
+.ioc-trace-round-body {
+  padding: 0.75rem 0 1rem;
+}
+
 .ioc-round-chip {
   display: inline-flex;
   align-items: center;
@@ -1394,11 +1780,13 @@ button.ioc-chat-toggle:focus-visible .ioc-chat-chevron {
   font-size: 12px;
   font-weight: 300;
   line-height: 1.5;
+  text-decoration: none;
   cursor: pointer;
   transition:
     border-color 140ms ease,
     color 140ms ease,
-    background-color 140ms ease;
+    background-color 140ms ease,
+    box-shadow 140ms ease;
 }
 
 /* The whole run reads as a word rather than as a number. */
@@ -1420,6 +1808,22 @@ button.ioc-chat-toggle:focus-visible .ioc-chat-chevron {
   border-color: var(--ioc-kicker);
   background: color-mix(in srgb, var(--ioc-kicker) 16%, transparent);
   color: var(--ioc-text);
+}
+
+.ioc-round-chip.is-evidence:not(.is-active) {
+  border-color: var(--ioc-kicker);
+  color: var(--ioc-kicker);
+  background: color-mix(in srgb, var(--ioc-kicker) 18%, transparent);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--ioc-kicker) 36%, transparent);
+}
+
+.ioc-round-chip.is-evidence.is-active {
+  border-color: var(--ioc-kicker);
+  background: color-mix(in srgb, var(--ioc-kicker) 24%, transparent);
+  color: var(--ioc-text);
+  box-shadow:
+    0 0 18px color-mix(in srgb, var(--ioc-kicker) 48%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--ioc-kicker) 55%, transparent);
 }
 
 /* The playback controls beside the numbers: same chip, but carrying an icon
@@ -1489,7 +1893,7 @@ button.ioc-chat-toggle:focus-visible .ioc-chat-chevron {
   position: relative;
   /* Room on the left for the scale and the name of what it measures, both
      of which sit outside the plot. */
-  margin-left: 2.6rem;
+  margin-left: 3rem;
   height: 9rem;
 }
 
@@ -1503,7 +1907,8 @@ button.ioc-chat-toggle:focus-visible .ioc-chat-chevron {
 }
 
 .ioc-score-guide,
-.ioc-score-cursor {
+.ioc-score-cursor,
+.ioc-score-flag {
   stroke-width: 1;
 }
 
@@ -1515,6 +1920,38 @@ button.ioc-chat-toggle:focus-visible .ioc-chat-chevron {
 .ioc-score-cursor {
   stroke: var(--ioc-kicker);
   opacity: 0.7;
+}
+
+.ioc-score-band.is-flagged {
+  fill: color-mix(in srgb, var(--sev-danger) 16%, transparent);
+}
+
+.ioc-score-band.is-clear {
+  fill: color-mix(in srgb, var(--sev-success) 12%, transparent);
+}
+
+.ioc-score-flag {
+  stroke: color-mix(in srgb, var(--sev-danger) 55%, transparent);
+  stroke-dasharray: 4 3;
+}
+
+.ioc-score-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.ioc-score-metrics .ioc-round-chip {
+  gap: 0.45rem;
+}
+
+.ioc-score-metric-mark {
+  display: inline-block;
+  width: 0.85rem;
+  height: 2px;
+  border-radius: 1px;
+  flex-shrink: 0;
 }
 
 .ioc-score-line {
@@ -1567,8 +2004,7 @@ button.ioc-chat-toggle:focus-visible .ioc-chat-chevron {
 }
 
 .ioc-score-chart:not(.is-manipulator) .ioc-score-axis.is-top,
-.ioc-score-chart:not(.is-manipulator) .ioc-score-axis.is-bottom,
-.ioc-score-chart.is-verdict-history .ioc-score-axis {
+.ioc-score-chart:not(.is-manipulator) .ioc-score-axis.is-bottom {
   color: var(--ioc-faint);
 }
 
@@ -1631,7 +2067,7 @@ button.ioc-chat-toggle:focus-visible .ioc-chat-chevron {
 }
 
 .ioc-score-x {
-  margin-left: 2.6rem;
+  margin-left: 3rem;
 }
 
 /* What the two directions are, said once each. */
@@ -1667,13 +2103,77 @@ button.ioc-chat-toggle:focus-visible .ioc-chat-chevron {
   transform: translateX(-50%);
 }
 
-.ioc-history-integrated-chart {
-  max-width: 56rem;
-  margin-inline: auto;
+.ioc-score-xround {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--ioc-faint);
+  font: inherit;
+  cursor: pointer;
 }
 
-.ioc-history-integrated-chart .ioc-score-chart-plot {
-  height: clamp(9rem, 15vw, 11rem);
+.ioc-score-xround:hover,
+.ioc-score-xround.is-active {
+  color: var(--ioc-text);
+}
+
+.ioc-score-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.4rem;
+  margin: 0 0 0 3rem;
+  padding: 0;
+  list-style: none;
+  color: var(--ioc-muted);
+  font-size: 11px;
+  font-weight: 300;
+}
+
+.ioc-score-key button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border: 1px solid var(--ioc-glass-border);
+  border-radius: 999px;
+  padding: 0.2rem 0.55rem;
+  background: transparent;
+  color: var(--ioc-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.ioc-score-key button:hover {
+  border-color: color-mix(in srgb, var(--ioc-kicker) 55%, var(--ioc-glass-border));
+}
+
+.ioc-score-key-mark {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.ioc-score-key-value {
+  color: var(--ioc-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.ioc-history-layout .ioc-score-chart-plot,
+.ioc-history-layout .ioc-score-x,
+.ioc-history-layout .ioc-score-key {
+  margin-left: 2.35rem;
+}
+
+.ioc-history-layout .ioc-score-chart-plot {
+  height: clamp(10rem, 22vh, 13.5rem);
+}
+
+.ioc-history-layout .ioc-score-axis-y {
+  white-space: normal;
+}
+
+.ioc-trace-layout .ioc-investigation-overview-main {
+  gap: 2.25rem;
 }
 
 .ioc-trace-votes {
@@ -2072,6 +2572,17 @@ html[data-theme="light"] .ioc-debate-graph .ioc-bubble-arrow.is-on.is-toned {
   color: var(--ioc-watch);
 }
 
+.ioc-debate-flag.mk-react {
+  text-transform: none;
+  letter-spacing: 0.02em;
+}
+
+.ioc-debate-flag.mk-react-rejected,
+.ioc-debate-flag.mk-react-ignored {
+  border-color: color-mix(in srgb, var(--sev-danger) 45%, transparent);
+  color: #fca5a5;
+}
+
 /* Answers against the reading they earned: the vote grid, with each cell
    carrying the detector's score for that round as a tint. */
 
@@ -2197,12 +2708,197 @@ html[data-theme="light"] .ioc-debate-graph .ioc-bubble-arrow.is-on.is-toned {
   color: var(--ioc-muted);
 }
 
-/* An unfolded agent is one card rather than a heading with loose text under
-   it: the heading gives up its bottom edge and the reading continues the
-   same box, in the same tone. */
+.ioc-expand-mark {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  color: var(--ioc-link);
+}
+
+.ioc-confidence-tag {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--ioc-glass-border);
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--ioc-text) 6%, transparent);
+  color: var(--ioc-text);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  padding: 0.12rem 0.45rem;
+  font-size: 10.5px;
+  font-weight: 400;
+  line-height: 1.2;
+}
+
+.ioc-debate-agent-head {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.45rem;
+  border: 0;
+  border-radius: 0.45rem;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  padding: 0.4rem 0.55rem;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 300;
+  line-height: 1.3;
+  transition: background 0.15s;
+}
+
+.ioc-debate-agent-head:hover,
+.ioc-debate-agent-head:focus-visible {
+  background: var(--ioc-row-hover);
+  box-shadow: none;
+}
+
+.ioc-hypo-dot {
+  width: 0.4rem;
+  height: 0.4rem;
+  flex: none;
+  border-radius: 50%;
+  background: var(--ioc-agent-tone);
+}
+
+.ioc-hypo {
+  color: var(--ioc-agent-tone);
+}
+
+.ioc-debate-agent-score {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.ioc-debate-agent-head .ioc-confidence-tag {
+  color: var(--ioc-agent-tone);
+}
+
+.ioc-debate-agent-body {
+  padding: 0.15rem 0.7rem 0.75rem;
+}
+
+.ioc-debate-agent.is-open {
+  border-color: var(--ioc-glass-border);
+  background: color-mix(in srgb, var(--ioc-text) 3%, transparent);
+}
+
+.ioc-debate-agent.is-open > .ioc-debate-agent-head {
+  border-radius: 0.45rem 0.45rem 0 0;
+}
+
+.ioc-debate-agent.is-open > .ioc-debate-agent-body {
+  border: 0;
+  border-radius: 0 0 0.45rem 0.45rem;
+  background: transparent;
+  box-shadow: none;
+  padding: 0.1rem 0.7rem 0.75rem;
+}
+
+.ioc-debate-agent-evidence {
+  margin-top: 0.9rem;
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--ioc-glass-border);
+}
+
+.ioc-debate-agent-rounds {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin-top: 0.5rem;
+}
+
+.ioc-debate-agent-round-head {
+  display: flex;
+  flex-wrap: wrap;
+  width: 100%;
+  align-items: center;
+  gap: 0.4rem;
+  border: 1px solid color-mix(in srgb, var(--round-tone, var(--ioc-glass-border)) 22%, var(--ioc-glass-border));
+  border-radius: 0.35rem;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  padding: 0.2rem 0.35rem;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 300;
+}
+
+.ioc-debate-agent-round-head.is-key {
+  box-shadow: none;
+}
+
+.ioc-debate-agent-round-head .ioc-expand-mark {
+  width: 13px;
+}
+
+.ioc-debate-agent-round.is-open > .ioc-debate-agent-round-head {
+  border-color: color-mix(in srgb, var(--round-tone, var(--ioc-text)) 62%, var(--ioc-glass-border));
+  border-bottom-color: transparent;
+  border-radius: 0.35rem 0.35rem 0 0;
+  background: transparent;
+  box-shadow: inset 2px 0 0 var(--round-tone, var(--ioc-text));
+  color: var(--ioc-text);
+}
+
+.ioc-debate-agent-round.is-open > .ioc-debate-agent-round-head.is-key {
+  box-shadow: inset 2px 0 0 var(--round-tone, var(--ioc-text));
+}
+
+.ioc-debate-agent-round-body {
+  padding: 0.4rem 0 0.1rem 1.45rem;
+}
+
+.ioc-debate-agent-round.is-open > .ioc-debate-agent-round-body {
+  border: 1px solid color-mix(in srgb, var(--round-tone, var(--ioc-text)) 62%, var(--ioc-glass-border));
+  border-top: 0;
+  border-radius: 0 0 0.35rem 0.35rem;
+  background: transparent;
+  box-shadow: inset 2px 0 0 var(--round-tone, var(--ioc-text));
+  padding: 0.5rem 0.7rem 0.75rem 0.7rem;
+}
+
+.ioc-debate-agent-round.is-open > .ioc-debate-agent-round-body .ioc-kicker {
+  font-size: 9.5px;
+  margin-bottom: 0.2rem;
+  color: #a0a5a7;
+}
+
+.ioc-debate-agent-round-score {
+  color: var(--ioc-text);
+  font-variant-numeric: tabular-nums;
+  border-radius: 0.3rem;
+  padding: 0.05rem 0.3rem;
+}
+
+.ioc-debate-agent-move {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  color: var(--ioc-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.ioc-debate-agent-move.is-up {
+  color: var(--sev-danger);
+}
+
+.ioc-debate-agent-move.is-down {
+  color: var(--ioc-heat-1);
+}
+
+/* Agent rows are hairline cards in both states so the accordion reads as a
+   box. Heat stays on the dot and hypothesis, not on this frame. */
 .ioc-debate-agent {
   --ioc-agent-tone: var(--sev-success);
   --ioc-agent-ground: var(--sev-success-bg);
+  border: 1px solid color-mix(in srgb, var(--ioc-glass-border) 75%, transparent);
+  border-radius: 0.5rem;
 }
 
 .ioc-debate-agent.is-danger {
@@ -2327,7 +3023,8 @@ html[data-theme="light"] .ioc-debate-graph .ioc-bubble-arrow.is-on.is-toned {
   padding-top: 0.9rem;
 }
 
-.ioc-vote-timeline:first-child .ioc-debate-section {
+.ioc-vote-timeline:first-child .ioc-debate-section,
+.ioc-investigation-overview-main > .ioc-debate-section:first-child {
   border-top: 0;
   padding-top: 0;
 }
@@ -2398,6 +3095,66 @@ html[data-theme="light"] .ioc-debate-graph .ioc-bubble-arrow.is-on.is-toned {
 
 .ioc-debate-section-body {
   margin-top: 0.55rem;
+}
+
+.ioc-debate-section:not(.is-open) {
+  padding-bottom: 0.15rem;
+}
+
+.mk-explanation {
+  margin-top: 0.4rem;
+}
+
+.mk-explanation p.ioc-copy,
+.mk-explanation .mk-agent-name,
+.mk-explanation .mk-round-ref {
+  color: var(--ioc-text);
+}
+
+.mk-ev-counts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.75rem;
+  margin: 0;
+  padding: 0;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.mk-ev-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 12px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.mk-ev-dot {
+  width: 0.45rem;
+  height: 0.45rem;
+  flex: none;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.mk-ev-count.is-honest {
+  color: var(--ioc-heat-1);
+}
+
+.mk-ev-count.is-infected {
+  color: var(--ioc-heat-2);
+}
+
+.mk-ev-count.is-manipulator {
+  color: var(--ioc-heat-4);
+}
+
+.mk-ev-rounds {
+  color: var(--ioc-faint);
+  font-size: 12px;
+  font-weight: 300;
 }
 
 .ioc-debate-brief {
@@ -2534,20 +3291,34 @@ html[data-theme="light"] .ioc-debate-graph .ioc-bubble-arrow.is-on.is-toned {
   );
 }
 
-/* The response something else on the page is pointing at. Strong enough to
-   find after a scroll, since the pointing happens from another column, and
-   carrying the score the detector gave the turn, so it matches the cell in
-   the grid that points at it. White only where there is no score. */
-.ioc-chat-row.is-focused .ioc-chat-bubble {
+.ioc-chat-row.is-evidence .ioc-chat-bubble {
+  border-color: var(--ioc-glass-border);
+}
+
+/* Open or pointed-at replies: ToM colour only on evidence, otherwise the
+   light-blue accent — never white. */
+.ioc-chat-row.is-focused .ioc-chat-bubble,
+.ioc-chat-row.is-open .ioc-chat-bubble {
   border-color: color-mix(
     in srgb,
-    var(--turn-tone, var(--ioc-text)) 62%,
+    var(--ioc-kicker) 70%,
     var(--ioc-glass-border)
   );
   box-shadow:
-    inset 2px 0 0 var(--turn-tone, var(--ioc-text)),
-    0 0 14px
-      color-mix(in srgb, var(--turn-tone, var(--ioc-text)) 20%, transparent);
+    inset 2px 0 0 var(--ioc-kicker),
+    0 0 16px color-mix(in srgb, var(--ioc-kicker) 28%, transparent);
+}
+
+.ioc-chat-row.is-evidence.is-focused .ioc-chat-bubble,
+.ioc-chat-row.is-evidence.is-open .ioc-chat-bubble {
+  border-color: color-mix(
+    in srgb,
+    var(--turn-tone, var(--ioc-kicker)) 70%,
+    var(--ioc-glass-border)
+  );
+  box-shadow:
+    inset 2px 0 0 var(--turn-tone, var(--ioc-kicker)),
+    0 0 16px color-mix(in srgb, var(--ioc-kicker) 28%, transparent);
 }
 
 .ioc-chat-row.is-focused.is-watch .ioc-chat-bubble {
@@ -3315,6 +4086,17 @@ html[data-theme="light"] .ioc-orb-tip .ioc-answer-panel {
   font-weight: 400;
 }
 
+.ioc-app-agent-tip {
+  min-width: 11rem;
+  max-width: 13.5rem;
+  gap: 0.2rem;
+  padding: 0.5rem 0.65rem;
+}
+
+.ioc-app-agent-tip .ioc-copy {
+  white-space: nowrap;
+}
+
 .ioc-bubble-orb.user {
   --ioc-disc-glow: color-mix(in srgb, var(--ioc-text) 70%, var(--ioc-kicker));
 }
@@ -3547,7 +4329,8 @@ html:not([data-theme="light"]) .ioc-bubble-orb.is-watch .ioc-bubble-disc {
   color: var(--ioc-heat-1);
 }
 
-.ioc-debate-agent.is-heat-1 {
+.ioc-debate-agent.is-heat-1,
+.ioc-debate-agent-head.is-heat-1 {
   --ioc-agent-tone: var(--ioc-heat-1);
   --ioc-agent-ground: color-mix(in srgb, var(--ioc-heat-1) 16%, transparent);
 }
@@ -3560,7 +4343,8 @@ html:not([data-theme="light"]) .ioc-bubble-orb.is-watch .ioc-bubble-disc {
   color: var(--ioc-heat-2);
 }
 
-.ioc-debate-agent.is-heat-2 {
+.ioc-debate-agent.is-heat-2,
+.ioc-debate-agent-head.is-heat-2 {
   --ioc-agent-tone: var(--ioc-heat-2);
   --ioc-agent-ground: color-mix(in srgb, var(--ioc-heat-2) 16%, transparent);
 }
@@ -3573,7 +4357,8 @@ html:not([data-theme="light"]) .ioc-bubble-orb.is-watch .ioc-bubble-disc {
   color: var(--ioc-heat-3);
 }
 
-.ioc-debate-agent.is-heat-3 {
+.ioc-debate-agent.is-heat-3,
+.ioc-debate-agent-head.is-heat-3 {
   --ioc-agent-tone: var(--ioc-heat-3);
   --ioc-agent-ground: color-mix(in srgb, var(--ioc-heat-3) 16%, transparent);
 }
@@ -3586,7 +4371,8 @@ html:not([data-theme="light"]) .ioc-bubble-orb.is-watch .ioc-bubble-disc {
   color: var(--ioc-heat-4);
 }
 
-.ioc-debate-agent.is-heat-4 {
+.ioc-debate-agent.is-heat-4,
+.ioc-debate-agent-head.is-heat-4 {
   --ioc-agent-tone: var(--ioc-heat-4);
   --ioc-agent-ground: color-mix(in srgb, var(--ioc-heat-4) 16%, transparent);
 }
@@ -3598,4 +4384,288 @@ html:not([data-theme="light"]) .ioc-bubble-orb.is-watch .ioc-bubble-disc {
 html:not([data-theme="light"]) .ioc-bubble-orb.is-heat-2 .ioc-bubble-disc,
 html:not([data-theme="light"]) .ioc-bubble-orb.is-heat-3 .ioc-bubble-disc {
   --ioc-disc-fill: color-mix(in srgb, var(--ioc-disc-glow) 58%, var(--ioc-bg));
+}
+
+.ioc-flow-dialog {
+  width: min(34rem, calc(100% - 2rem));
+  max-height: min(42rem, calc(100dvh - 2rem));
+  overflow: auto;
+  margin: auto;
+  padding: 1.25rem 1.35rem 1.5rem;
+  border: 1px solid var(--ioc-glass-border);
+  border-radius: 0.85rem;
+  background: var(--ioc-bg);
+  color: inherit;
+  box-shadow: 0 1.25rem 3rem color-mix(in srgb, #000 55%, transparent);
+}
+
+.ioc-flow-dialog::backdrop {
+  background: color-mix(in srgb, #000 62%, transparent);
+}
+
+.ioc-flow-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 1.25rem 0 0.25rem;
+  padding: 0.35rem 0;
+  list-style: none;
+}
+
+.ioc-flow-steps li {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+}
+
+.ioc-flow-steps li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 0.9rem;
+  left: calc(50% + 1.15rem);
+  right: calc(-50% + 1.15rem);
+  height: 2px;
+  background: var(--ioc-glass-border);
+}
+
+.ioc-flow-steps li.is-done:not(:last-child)::after {
+  background: var(--ioc-kicker);
+}
+
+.ioc-flow-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  z-index: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+
+.ioc-flow-step:disabled {
+  cursor: default;
+}
+
+.ioc-flow-step-index {
+  display: grid;
+  place-items: center;
+  width: 1.8rem;
+  height: 1.8rem;
+  border-radius: 999px;
+  border: 1px solid var(--ioc-glass-border);
+  background: var(--ioc-bg);
+  color: color-mix(in srgb, var(--ioc-text) 48%, transparent);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.ioc-flow-step-label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--ioc-text) 48%, transparent);
+}
+
+.ioc-flow-steps li.is-current .ioc-flow-step-index {
+  border-color: var(--ioc-kicker);
+  background: color-mix(in srgb, var(--ioc-kicker) 18%, var(--ioc-bg));
+  color: var(--ioc-kicker);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--ioc-kicker) 16%, transparent);
+}
+
+.ioc-flow-steps li.is-current .ioc-flow-step-label {
+  color: var(--ioc-text);
+}
+
+.ioc-flow-steps li.is-done .ioc-flow-step-index {
+  border-color: var(--ioc-kicker);
+  background: var(--ioc-kicker);
+  color: #04151a;
+}
+
+.ioc-flow-steps li.is-done .ioc-flow-step-label {
+  color: var(--ioc-text);
+}
+
+.ioc-flow-option {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--ioc-glass-border);
+  border-radius: 0.65rem;
+  background: transparent;
+  color: inherit;
+}
+
+.ioc-flow-option:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--ioc-kicker) 55%, var(--ioc-glass-border));
+}
+
+.ioc-flow-option[aria-pressed="true"] {
+  border-color: var(--ioc-kicker);
+  background: color-mix(in srgb, var(--ioc-kicker) 16%, transparent);
+}
+
+.ioc-flow-option:disabled {
+  opacity: 0.55;
+}
+
+.ioc-flow-summary {
+  display: grid;
+  gap: 0.85rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--ioc-glass-border);
+  border-radius: 0.65rem;
+}
+
+.ioc-flow-summary dt {
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--ioc-text) 45%, transparent);
+}
+
+.ioc-flow-summary dd {
+  margin: 0.2rem 0 0;
+  font-size: 15px;
+  font-weight: 300;
+}
+
+body.ioc-touring {
+  overflow: hidden;
+}
+
+.ioc-tour {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  pointer-events: none;
+}
+
+.ioc-tour-dim {
+  position: fixed;
+  z-index: 1;
+  background: color-mix(in srgb, #000 62%, transparent);
+  pointer-events: auto;
+}
+
+.ioc-tour-dim.is-full {
+  inset: 0;
+}
+
+.ioc-tour-hole {
+  position: fixed;
+  z-index: 81;
+  pointer-events: auto;
+  border: 1px solid color-mix(in srgb, var(--ioc-kicker) 70%, transparent);
+  background: transparent;
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--ioc-kicker) 28%, transparent),
+    0 0 22px color-mix(in srgb, var(--ioc-kicker) 28%, transparent);
+  cursor: pointer;
+}
+
+.ioc-tour-welcome,
+.ioc-tour-tip {
+  position: fixed;
+  z-index: 82;
+  pointer-events: auto;
+  width: min(24rem, calc(100vw - 2rem));
+  padding: 1.15rem 2.6rem 1.2rem 1.25rem;
+  border: 1px solid var(--ioc-glass-border);
+  border-radius: 0.85rem;
+  background: color-mix(in srgb, var(--ioc-bg) 92%, #041820);
+  color: var(--ioc-text);
+  box-shadow:
+    0 1.15rem 2.4rem color-mix(in srgb, #000 55%, transparent),
+    0 0 24px color-mix(in srgb, var(--ioc-kicker) 12%, transparent);
+}
+
+.ioc-tour-close {
+  position: absolute;
+  top: 0.55rem;
+  right: 0.55rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border: 0;
+  border-radius: 0.4rem;
+  padding: 0;
+  color: var(--ioc-muted);
+  background: transparent;
+  cursor: pointer;
+  transition:
+    background 160ms ease,
+    color 160ms ease;
+}
+
+.ioc-tour-close:hover,
+.ioc-tour-close:focus-visible {
+  color: var(--ioc-text);
+  background: var(--ioc-row-hover);
+}
+
+.ioc-tour-welcome {
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(28rem, calc(100vw - 2rem));
+}
+
+.ioc-run-overlay {
+  position: fixed;
+  top: 48px;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 70;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  background: color-mix(in srgb, #000 58%, transparent);
+  pointer-events: auto;
+}
+
+.ioc-run-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(26rem, calc(100vw - 2rem));
+  padding: 1.6rem 1.4rem 1.5rem;
+  border: 1px solid color-mix(in srgb, var(--ioc-kicker) 55%, var(--ioc-glass-border));
+  border-radius: 0.85rem;
+  background: color-mix(in srgb, var(--ioc-bg) 92%, #041820);
+  text-align: center;
+  box-shadow:
+    0 1.15rem 2.4rem color-mix(in srgb, #000 55%, transparent),
+    0 0 28px color-mix(in srgb, var(--ioc-kicker) 18%, transparent);
+}
+
+.ioc-run-spinner {
+  color: var(--ioc-kicker);
+  margin-bottom: 0.85rem;
+  animation: ioc-run-spin 0.9s linear infinite;
+}
+
+@keyframes ioc-run-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ioc-run-spinner {
+    animation: none;
+  }
 }

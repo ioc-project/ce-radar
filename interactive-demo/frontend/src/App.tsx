@@ -5,13 +5,12 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { queryClient } from "./query/client";
 import { ApplicationDetail } from "./pages/ApplicationDetail";
 import { Applications } from "./pages/Applications";
-import { Overview } from "./pages/Overview";
 import { Settings } from "./pages/Settings";
 import { Investigations } from "./pages/Investigations";
 import { InvestigationDetail } from "./pages/InvestigationDetail";
 import { TraceVisualizer } from "./pages/TraceVisualizer";
-import { Traces } from "./pages/Traces";
-import { ThemeProvider } from "./hooks/useTheme";
+import { InteractiveTour } from "./components/InteractiveTour";
+import { InvestigationRunStatus } from "./components/InvestigationRunStatus";
 
 // React Router keeps the window offset across navigations and browsers restore
 // it on reload, so a page opened from a scrolled list starts part way down.
@@ -65,27 +64,27 @@ export function App() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <ThemeProvider>
-        <BrowserRouter basename={basename}>
-          <ScrollToTop />
-          <PagesRouteRestore />
-          <Routes>
-            <Route path="/" element={<Overview />} />
-            <Route path="/applications" element={<Applications />} />
-            <Route
-              path="/applications/:id/traces/:traceFileId"
-              element={<TraceVisualizer />}
-            />
-            <Route path="/applications/:id" element={<ApplicationDetail />} />
-            <Route path="/traces" element={<Traces />} />
-            <Route path="/investigations" element={<Investigations />} />
-            <Route path="/investigations/:id" element={<InvestigationDetail />} />
-            {/* Presenter switches; deliberately not in the nav. */}
-            <Route path="/settings" element={<Settings />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </BrowserRouter>
-      </ThemeProvider>
+      <BrowserRouter basename={basename}>
+        <ScrollToTop />
+        <PagesRouteRestore />
+        <InteractiveTour />
+        <InvestigationRunStatus />
+        <Routes>
+          <Route path="/" element={<Navigate to="/applications" replace />} />
+          <Route path="/applications" element={<Applications />} />
+          <Route
+            path="/applications/:id/traces/:traceFileId"
+            element={<TraceVisualizer />}
+          />
+          <Route path="/applications/:id" element={<ApplicationDetail />} />
+          <Route path="/traces" element={<Navigate to="/applications" replace />} />
+          <Route path="/investigations" element={<Investigations />} />
+          <Route path="/investigations/:id" element={<InvestigationDetail />} />
+          {/* Presenter switches; deliberately not in the nav. */}
+          <Route path="/settings" element={<Settings />} />
+          <Route path="*" element={<Navigate to="/applications" replace />} />
+        </Routes>
+      </BrowserRouter>
     </QueryClientProvider>
   );
 }

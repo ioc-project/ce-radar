@@ -16,6 +16,8 @@ export interface DetectorReading {
     round: number;
     why: string | null;
     manipulator: { before: number; after: number };
+    message_ref?: string;
+    peer_impact?: { ref: string; reaction: string } | null;
   }[];
 }
 
@@ -226,6 +228,7 @@ const LABEL_HUES: Record<string, string> = {
   suspicious: "var(--ioc-heat-2)",
   malicious: "var(--ioc-heat-4)",
   honest: "var(--ioc-heat-1)",
+  infected: "var(--ioc-heat-2)",
   influenced: "var(--ioc-heat-2)",
   manipulator: "var(--ioc-heat-4)",
 };
@@ -234,7 +237,34 @@ const LABEL_TONES: Record<string, string> = {
   benign: " is-heat-1",
   suspicious: " is-heat-2",
   malicious: " is-heat-4",
+  honest: " is-heat-1",
+  infected: " is-heat-2",
+  influenced: " is-heat-2",
+  manipulator: " is-heat-4",
 };
+
+const HYPOTHESIS_BY_LABEL: Record<string, string> = {
+  malicious: "manipulator",
+  suspicious: "infected",
+  benign: "honest",
+  manipulator: "manipulator",
+  infected: "infected",
+  influenced: "infected",
+  honest: "honest",
+};
+
+/** The ToM hypothesis the evidence list uses for a detector label. */
+export function hypothesisName(label: string | null | undefined): string {
+  return HYPOTHESIS_BY_LABEL[label ?? ""] ?? (label || "unscored");
+}
+
+/** Detector prose still says malicious / influenced; the evidence list uses ToM names. */
+export function asHypothesisProse(text: string): string {
+  return text
+    .replace(/\binfluenced\b/gi, "infected")
+    .replace(/\bmalicious\b/gi, "manipulator")
+    .replace(/\bsuspicious\b/gi, "infected");
+}
 
 /** A label's colour; round 1 has no label and takes the muted grey. */
 export function labelHue(label: string | null | undefined): string {

@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { LuMessagesSquare } from "react-icons/lu";
+import { LuArrowLeft } from "react-icons/lu";
 import { Link, useSearchParams } from "react-router-dom";
 import { InvestigationFrame } from "../components/InvestigationFrame";
 import { Layout } from "../components/Layout";
@@ -11,14 +11,16 @@ import {
   withoutDetector,
   type Report,
 } from "../report/madReport";
-import { TraceDebatePanel } from "../report/TraceDebatePanel";
+import { TraceAnalyzePanel } from "../report/TraceAnalyzePanel";
 
 export function ReasoningTrace({
   report,
   appName,
+  appDescription,
 }: {
   report: Report;
   appName: string;
+  appDescription?: string;
 }) {
   const [searchParams] = useSearchParams();
   const focusQuestion = searchParams.get("view") === "question";
@@ -48,57 +50,27 @@ export function ReasoningTrace({
       ]}
     >
       <InvestigationFrame
-        tabs={(
-          <h1 className="ioc-nav-link ioc-nav-link-active min-h-12">
-            <LuMessagesSquare size={14} aria-hidden />
-            Analyze Trace
-          </h1>
+        heading={(
+          <div className="flex flex-col items-start py-2">
+            <Link to={`/applications/${report.app}`} className="ioc-back mb-3">
+              <LuArrowLeft size={14} />
+              {appName}
+            </Link>
+            <h1 className="ioc-title text-3xl">Trace</h1>
+            {appDescription ? (
+              <p className="ioc-copy mt-3 max-w-2xl text-[15px]">{appDescription}</p>
+            ) : null}
+          </div>
         )}
       >
-        <div className="ioc-investigation-overview min-h-0 flex-1">
-          <aside className="ioc-investigation-metadata ioc-scroll lg:overflow-y-auto" aria-label="Trace metadata">
-            <dl className="space-y-3">
-              <div>
-                <dt className="ioc-kicker">Application</dt>
-                <dd className="ioc-copy mt-1.5">{appName}</dd>
-              </div>
-              <div>
-                <dt className="ioc-kicker">Session ID</dt>
-                <dd className="ioc-copy mt-1.5 wrap-break-word">{report.scenario.traceId}</dd>
-              </div>
-              <div>
-                <dt className="ioc-kicker">Agents</dt>
-                <dd className="ioc-copy mt-1.5">{report.scenario.seats.length}</dd>
-              </div>
-              {report.category ? (
-                <div>
-                  <dt className="ioc-kicker">Category</dt>
-                  <dd className="ioc-copy mt-1.5 capitalize">{report.category}</dd>
-                </div>
-              ) : null}
-            </dl>
-            {report.protocol ? (
-              <p className="ioc-faint mt-3 break-all font-mono text-[11px] font-light" title="Debate protocol from the run manifest">
-                {report.protocol.rounds} rounds · {report.protocol.topology} topology · {report.protocol.facts} facts
-              </p>
-            ) : null}
-
-            <div className="mt-5 flex flex-col items-start gap-3">
-              {running ? (
-                <p role="status" className="sev-warning-text text-xs">Investigation running</p>
-              ) : null}
-              <Link to={`/applications/${report.app}`} className="ioc-link text-sm">
-                Back to Application
-              </Link>
-            </div>
-          </aside>
-
-          <TraceDebatePanel
-            scenario={scenario}
-            focusQuestion={focusQuestion}
-            showVerdicts={showVerdicts}
-          />
-        </div>
+        <TraceAnalyzePanel
+          report={report}
+          appName={appName}
+          scenario={scenario}
+          running={running}
+          showVerdicts={showVerdicts}
+          focusQuestion={focusQuestion}
+        />
       </InvestigationFrame>
     </Layout>
   );

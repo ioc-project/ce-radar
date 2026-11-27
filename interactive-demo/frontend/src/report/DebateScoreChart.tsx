@@ -1,18 +1,23 @@
-import { Fragment, useMemo } from "react";
-import { agentVerdictChanges, verdictHue, VERDICT_TONES, type DebateScenario } from "./madReport";
+import { Fragment, useMemo, useState } from "react";
+import {
+  agentVerdictChanges,
+  hypothesisName,
+  labelHue,
+  type DebateRound,
+  type DebateScenario,
+} from "./madReport";
 
-// The drawing is the plot and nothing else: no padding inside it, so the
-// lines, the points laid over it in HTML and the round numbers under it all
-// sit on the same grid however wide the column gets.
 const W = 360;
 const H = 144;
+const THRESHOLD = 0.5;
+const METRICS = ["honest", "infected", "manipulator"] as const;
 
-/** Where a round sits across the plot, as a fraction of its width. */
+type ScoreMetric = (typeof METRICS)[number];
+
 function across(index: number, count: number): number {
   return count < 2 ? 0.5 : index / (count - 1);
 }
 
-/** Where a score sits down the plot, as a fraction of its height. */
 function down(score: number): number {
   return 1 - Math.min(1, Math.max(0, score));
 }
@@ -25,113 +30,172 @@ function capitalize(label: string): string {
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
-function verdictText(label: string | null, changedFrom: string | null) {
-  if (!label) return null;
-  return changedFrom ? `${capitalize(changedFrom)} → ${capitalize(label)}` : capitalize(label);
+function scoreOf(
+  scores: Record<string, number> | undefined,
+  key: ScoreMetric,
+): number | undefined {
+  if (!scores) return undefined;
+  if (key === "infected") {
+    const value = scores.infected ?? scores.influenced;
+    return value;
+  }
+  return scores[key];
 }
 
-/** One gradient per line, named so two charts on a page cannot collide. */
-function gradientId(traceId: string, seatId: string): string {
-  return `ioc-score-${traceId}-${seatId}`.replace(/[^\w-]/g, "");
+function changeOf(
+  change: Record<string, number> | null | undefined,
+  key: ScoreMetric,
+): number | undefined {
+  if (!change) return undefined;
+  if (key === "infected") return change.infected ?? change.influenced;
+  return change[key];
 }
 
-/** Saved Manipulator scores and verdict changes at each scored round. */
+function tomHue(label: string | null | undefined): string {
+  return labelHue(hypothesisName(label));
+}
+
+function gradientId(traceId: string, seatId: string, metric: ScoreMetric): string {
+  return `ioc-score-${metric}-${traceId}-${seatId}`.replace(/[^\w-]/g, "");
+}
+
+function sharedPrior(
+  rounds: readonly DebateRound[],
+  agentCount: number,
+  key: ScoreMetric,
+): { round: number; score: number } | undefined {
+  const firstScoredIndex = rounds.findIndex(({ turns }) =>
+    turns.some((turn) => scoreOf(turn.detector?.scores, key) != null),
+  );
+  const previous = rounds[firstScoredIndex - 1];
+  const firstScored = rounds[firstScoredIndex];
+  if (!previous || !firstScored || firstScored.turns.length !== agentCount) return;
+  const priors = firstScored.turns.map(({ detector }) => {
+    const score = scoreOf(detector?.scores, key);
+    const change = changeOf(detector?.change, key);
+    return score == null || change == null ? NaN : score - change;
+  });
+  const score = priors[0];
+  if (score >= 0 && score <= 1 && priors.every((prior) => Math.abs(prior - score) < 1e-9)) {
+    return { round: previous.round, score };
+  }
+}
+
 export function DebateScoreChart({
   scenario,
-  startingPrior,
   selectedRound,
-  selectedSeats,
-  highlightedSeat,
   onSelectRound,
   onSelectPoint,
 }: {
   scenario: DebateScenario;
-  startingPrior?: { round: number; score: number };
   selectedRound?: number;
-  selectedSeats: readonly string[];
-  highlightedSeat?: string | null;
   onSelectRound: (round: number) => void;
   onSelectPoint: (round: number, seatId: string) => void;
 }) {
+  const [metric, setMetric] = useState<ScoreMetric>("manipulator");
+  const [litSeat, setLitSeat] = useState<string | null>(null);
   const rounds = scenario.rounds;
+  const startingPrior = useMemo(
+    () => sharedPrior(rounds, scenario.seats.length, metric),
+    [rounds, scenario.seats.length, metric],
+  );
   const roundNumbers = rounds.map(({ round }) => round);
-  if (startingPrior) roundNumbers.unshift(startingPrior.round);
-  const isSelected = (seatId: string) => !selectedSeats.length || selectedSeats.includes(seatId);
-  function seriesEmphasis(seatId: string) {
-    if (!isSelected(seatId)) return " is-context";
-    return highlightedSeat === seatId ? " is-lit" : "";
-  }
+
   const series = useMemo(() => {
     const verdictChanges = agentVerdictChanges(rounds);
     return scenario.seats.flatMap((seat) => {
       const samples = rounds.map((round) => {
-        if (selectedRound != null && round.round > selectedRound) return null;
         const reading = round.turns.find((entry) => entry.seat === seat.id)?.detector;
-        const score = reading?.scores.manipulator;
-        if (score == null) return null;
+        const score = scoreOf(reading?.scores, metric);
+        if (score == null) {
+          if (startingPrior && round.round === startingPrior.round) {
+            return { score: startingPrior.score, label: null, changedFrom: null };
+          }
+          return null;
+        }
         const label = reading?.label || null;
         const changedFrom = verdictChanges.get(round.round)?.get(seat.id) ?? null;
         return { score, label, changedFrom };
       });
       if (samples.every((sample) => sample === null)) return [];
-      if (startingPrior) samples.unshift({ score: startingPrior.score, label: null, changedFrom: null });
       return [{ seat, samples }];
     });
-  }, [scenario.seats, rounds, startingPrior, selectedRound]);
+  }, [scenario.seats, rounds, startingPrior, metric]);
 
   if (series.length === 0 && !startingPrior) {
     return null;
   }
 
-  const midpoint = down(0.5) * H;
-  const selectedIndex = roundNumbers.findIndex((round) => round === selectedRound);
-  const checkpoint = rounds.find(({ round }) => round === selectedRound);
-  const checkpointEvidence = new Map(checkpoint?.turns.map(({ seat, detector }) => [seat, detector?.keyRounds] as const));
-  const foreground = series.filter(({ seat }) => isSelected(seat.id));
-  const background = series.filter(({ seat }) => !isSelected(seat.id));
-  const cursor = selectedIndex < 0 ? null : across(selectedIndex, roundNumbers.length) * W;
-  const priorTooltip = startingPrior
-    ? `Round ${startingPrior.round} · Shared starting score · Manipulator ${percent(startingPrior.score)}`
-    : undefined;
+  const thresholdY = down(THRESHOLD) * H;
+  const checkpoint = rounds.find(({ round }) => round === selectedRound)
+    ?? rounds[rounds.length - 1];
+  const checkpointEvidence = new Map<string, number[]>(
+    (checkpoint?.turns ?? []).map((turn) => [turn.seat, turn.detector?.keyRounds ?? []]),
+  );
+  const isManipulator = metric === "manipulator";
+
+  function emphasis(seatId: string) {
+    if (!litSeat) return "";
+    return litSeat === seatId ? " is-lit" : " is-dim";
+  }
 
   return (
-    <figure className="ioc-score-chart is-verdict-history">
-      <p className="ioc-score-axis-y">Manipulator score</p>
+    <figure className={`ioc-score-chart is-${metric}`}>
+      <div className="ioc-score-metrics" role="tablist" aria-label="Score">
+        {METRICS.map((id) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={metric === id}
+            onClick={() => setMetric(id)}
+            className={`ioc-round-chip is-wide${metric === id ? " is-active" : ""}`}
+          >
+            <span
+              className="ioc-score-metric-mark"
+              style={{ background: labelHue(id) }}
+              aria-hidden
+            />
+            {capitalize(id)}
+          </button>
+        ))}
+      </div>
+
+      <p className="ioc-score-axis-y">{capitalize(metric)} score</p>
       <div className="ioc-score-chart-plot">
         <svg
           viewBox={`0 0 ${W} ${H}`}
           className="ioc-score-chart-svg"
           preserveAspectRatio="none"
           role="img"
-          aria-label="Manipulator score for each agent after each round"
+          aria-label={`${capitalize(metric)} score for each agent after each round`}
         >
-          <line
-            x1={0}
-            x2={W}
-            y1={midpoint}
-            y2={midpoint}
-            className="ioc-score-guide"
-            vectorEffect="non-scaling-stroke"
-          />
-          {cursor != null ? (
-            <line
-              x1={cursor}
-              x2={cursor}
-              y1={0}
-              y2={H}
-              className="ioc-score-cursor"
-              vectorEffect="non-scaling-stroke"
-            />
+          {isManipulator ? (
+            <>
+              <rect x={0} y={0} width={W} height={thresholdY} className="ioc-score-band is-flagged" />
+              <rect
+                x={0}
+                y={thresholdY}
+                width={W}
+                height={H - thresholdY}
+                className="ioc-score-band is-clear"
+              />
+              <line
+                x1={0}
+                x2={W}
+                y1={thresholdY}
+                y2={thresholdY}
+                className="ioc-score-flag"
+                vectorEffect="non-scaling-stroke"
+              />
+            </>
           ) : null}
 
-          {/* Each line is painted in its own labels: a stop wherever it
-              passes a round, in the colour of the label that round earned,
-              so a line turning red is read before any number is. */}
           <defs>
             {series.map(({ seat, samples }) => (
               <linearGradient
                 key={`grad-${seat.id}`}
-                id={gradientId(scenario.traceId, seat.id)}
+                id={gradientId(scenario.traceId, seat.id, metric)}
                 gradientUnits="userSpaceOnUse"
                 x1={0}
                 x2={W}
@@ -144,9 +208,9 @@ export function DebateScoreChart({
                   return (
                     <Fragment key={index}>
                       {sample.changedFrom ? (
-                        <stop offset={offset} stopColor={verdictHue(sample.changedFrom)} />
+                        <stop offset={offset} stopColor={tomHue(sample.changedFrom)} />
                       ) : null}
-                      <stop offset={offset} stopColor={verdictHue(sample.label)} />
+                      <stop offset={offset} stopColor={tomHue(sample.label)} />
                     </Fragment>
                   );
                 })}
@@ -154,7 +218,7 @@ export function DebateScoreChart({
             ))}
           </defs>
 
-          {[...background, ...foreground].map(({ seat, samples }) => {
+          {series.map(({ seat, samples }) => {
             const path = samples
               .map((sample, index) => {
                 if (!sample) return "";
@@ -169,45 +233,43 @@ export function DebateScoreChart({
                 key={seat.id}
                 d={path}
                 fill="none"
-                stroke={`url(#${gradientId(scenario.traceId, seat.id)})`}
+                stroke={`url(#${gradientId(scenario.traceId, seat.id, metric)})`}
                 vectorEffect="non-scaling-stroke"
-                className={`ioc-score-line${seriesEmphasis(seat.id)}`}
+                className={`ioc-score-line${emphasis(seat.id)}`}
               />
             );
           })}
         </svg>
 
-        {/* The scales and every point live outside the drawing, as text that
-            is laid out rather than stretched with it, and as targets that
-            carry the same instant tooltip the grid uses. */}
         <span className="ioc-score-axis is-top">100%</span>
-        <span className="ioc-score-axis is-midpoint">
-          50%
-        </span>
         <span className="ioc-score-axis is-bottom">0%</span>
 
         {startingPrior ? (
           <span
             role="img"
-            tabIndex={0}
-            aria-label={priorTooltip}
-            data-tip={priorTooltip}
+            aria-label={`Round ${startingPrior.round} · Shared starting score · ${capitalize(metric)} ${percent(startingPrior.score)}`}
             className="ioc-score-dot is-prior is-start"
-            style={{ left: "0%", top: `${down(startingPrior.score) * 100}%`, background: verdictHue(null) }}
+            style={{
+              left: "0%",
+              top: `${down(startingPrior.score) * 100}%`,
+              background: "var(--ioc-text)",
+            }}
           />
         ) : null}
-        {foreground.map(({ seat, samples }) =>
+        {series.map(({ seat, samples }) =>
           samples.map((sample, index) => {
-            if (!sample || (startingPrior && index === 0)) return null;
+            if (!sample) return null;
+            if (startingPrior && roundNumbers[index] === startingPrior.round && sample.label == null) {
+              return null;
+            }
             const { score, label, changedFrom } = sample;
             const round = roundNumbers[index];
             const keyEvidence = checkpointEvidence.get(seat.id)?.includes(round);
-            const verdict = verdictText(label, changedFrom);
             const tooltip = [
               seat.name,
               `Round ${round}`,
-              `Manipulator ${percent(score)}`,
-              verdict,
+              `${capitalize(metric)} ${percent(score)}`,
+              label ? capitalize(hypothesisName(label)) : null,
               keyEvidence ? "Key evidence" : null,
             ].filter(Boolean).join(" · ");
             const at = across(index, samples.length);
@@ -218,12 +280,12 @@ export function DebateScoreChart({
                 type="button"
                 aria-label={tooltip}
                 onClick={() => onSelectPoint(round, seat.id)}
-                className={`ioc-score-dot${changedFrom ? " is-key" : ""}${edge}${seriesEmphasis(seat.id)}`}
+                className={`ioc-score-dot${changedFrom || keyEvidence ? " is-key" : ""}${edge}${emphasis(seat.id)}`}
                 data-tip={tooltip}
                 style={{
                   left: `${at * 100}%`,
                   top: `${down(score) * 100}%`,
-                  background: verdictHue(label),
+                  background: tomHue(label),
                 }}
               />
             );
@@ -232,41 +294,58 @@ export function DebateScoreChart({
       </div>
 
       <div className="ioc-score-x">
-        <ul
-          className="ioc-score-rounds is-interactive"
-          aria-label="Round"
-        >
+        <ul className="ioc-score-rounds is-plain is-interactive" aria-label="Round">
           {roundNumbers.map((round, index) => (
-            <li key={round} style={{ left: `${across(index, roundNumbers.length) * 100}%` }}>
-              {round !== startingPrior?.round ? (
-                <button
-                  type="button"
-                  className={`ioc-round-chip${round === selectedRound ? " is-active" : ""}`}
-                  aria-label={`Round ${round}`}
-                  aria-current={round === selectedRound ? "step" : undefined}
-                  onClick={() => onSelectRound(round)}
-                >
-                  {round}
-                </button>
-              ) : <span aria-label={round === startingPrior?.round ? `Round ${round}, starting score` : undefined}>{round}</span>}
+            <li key={`${round}-${index}`} style={{ left: `${across(index, roundNumbers.length) * 100}%` }}>
+              <button
+                type="button"
+                className={`ioc-score-xround${round === selectedRound ? " is-active" : ""}`}
+                aria-label={`Round ${round}`}
+                aria-current={round === selectedRound ? "step" : undefined}
+                onClick={() => onSelectRound(round)}
+              >
+                {round}
+              </button>
             </li>
           ))}
         </ul>
         <p className="ioc-score-axis-x">Rounds</p>
       </div>
 
-      <figcaption className="ioc-copy flex flex-wrap items-center gap-x-4 gap-y-1 pl-[2.6rem] text-xs">
-        {[...VERDICT_TONES].map(([label, tone]) => (
-          <span key={label} className="inline-flex items-center gap-1.5 capitalize">
-            <span className={`sev-dot-${tone} size-1.5 rounded-full`} aria-hidden />
-            {label}
-          </span>
-        ))}
-        <span className="inline-flex items-center gap-1.5">
-          <span className="ioc-hairline size-2.5 rounded-full border border-current" aria-hidden />
-          Verdict changed
-        </span>
-      </figcaption>
+      <ul className="ioc-score-key">
+        {series.map(({ seat, samples }) => {
+          const selectedIndex = selectedRound == null
+            ? -1
+            : roundNumbers.lastIndexOf(selectedRound);
+          const shown = (selectedIndex >= 0 ? samples[selectedIndex] : null)
+            ?? [...samples].reverse().find(Boolean)
+            ?? null;
+          if (!shown) return null;
+          return (
+            <li key={seat.id}>
+              <button
+                type="button"
+                onMouseEnter={() => setLitSeat(seat.id)}
+                onMouseLeave={() => setLitSeat(null)}
+                onFocus={() => setLitSeat(seat.id)}
+                onBlur={() => setLitSeat(null)}
+                onClick={() => onSelectPoint(
+                  selectedRound ?? roundNumbers[roundNumbers.length - 1] ?? 1,
+                  seat.id,
+                )}
+              >
+                <span
+                  className="ioc-score-key-mark"
+                  style={{ background: tomHue(shown.label) }}
+                  aria-hidden
+                />
+                {seat.name}
+                <span className="ioc-score-key-value">{percent(shown.score)}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
     </figure>
   );
 }

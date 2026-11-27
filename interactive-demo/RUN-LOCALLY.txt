@@ -1,0 +1,14 @@
+Rogue Agent Detection — interactive demo (local only)
+=====================================================
+
+1. Extract this folder (do not open files from inside the zip preview).
+2. In a terminal:
+
+     cd interactive-demo/frontend
+     npm install
+     npm start
+
+3. Open http://localhost:8001 in your browser.
+
+No internet, no backend, no login. Nothing is published online.
+Need Node.js 20 or newer. Press Ctrl+C in the terminal to stop.

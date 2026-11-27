@@ -13,7 +13,13 @@ import { TechniqueBadge } from "../components/TechniqueBadge";
 import { VeredictBadge } from "../components/VeredictBadge";
 import { useInvestigations } from "../hooks/useInvestigations";
 import { useApplications } from "../hooks/useApplications";
-import { reportById, type DebateSeat } from "../report/madReport";
+import { percent } from "../report/DebateReadingEvidence";
+import {
+  byLabel,
+  hypothesisName,
+  reportById,
+  type DebateSeat,
+} from "../report/madReport";
 import type { Investigation } from "../utils/investigationStore";
 import { investigationMatchesListQuery } from "../utils/investigationFinding";
 import { formatTraceDate, formatTraceDisplayName } from "../utils/portfolio";
@@ -33,43 +39,57 @@ function VerdictCell({ inv }: { inv: Investigation }) {
   return <VeredictBadge verdict={inv.verdict} />;
 }
 
-function AgentVerdictCell({ seats }: { seats: DebateSeat[] }) {
-  const groups = ["malicious", "suspicious", "benign"].flatMap((verdict) => {
-    const names = seats.filter(({ detector }) => detector?.label === verdict).map(({ name }) => name);
-    return names.length ? [{ verdict, names }] : [];
-  });
+const TOM_KEYS = ["manipulator", "infected", "honest"] as const;
 
-  if (groups.length === 0) return "—";
+function AgentReadingsCell({ seats }: { seats: DebateSeat[] }) {
+  const rows = seats
+    .filter((seat) => seat.detector)
+    .sort((left, right) => byLabel(left, right) || (right.detector?.score ?? -1) - (left.detector?.score ?? -1));
+
+  if (!rows.length) return "—";
+
+  const groups = TOM_KEYS
+    .map((key) => ({
+      key,
+      seats: rows.filter((seat) => hypothesisName(seat.detector?.label) === key),
+    }))
+    .filter((group) => group.seats.length);
 
   return (
-    <ul className="space-y-1">
-      {groups.map(({ verdict, names }) => (
-        <li key={verdict} className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <VeredictBadge size="sm" verdict={verdict} />
-          <span>{names.join(", ")}</span>
-        </li>
-      ))}
+    <ul className="ioc-inv-agent-counts">
+      {groups.map(({ key, seats: group }) => {
+        const names = group.map((seat) => {
+          const score = seat.detector?.score;
+          return `${seat.name}${score != null ? ` ${percent(score)}` : ""}`;
+        });
+        return (
+          <li
+            key={key}
+            className={`mk-ev-count is-${key} relative z-0 hover:z-20 focus-visible:z-20`}
+            tabIndex={0}
+            aria-label={`${group.length} ${key}: ${names.join(", ")}`}
+          >
+            <span className="mk-ev-dot" aria-hidden />
+            {group.length} {key}
+            <div
+              role="tooltip"
+              className="ioc-tooltip pointer-events-none absolute right-0 top-full z-30 mt-2 w-max max-w-[min(16rem,calc(100vw-2rem))] transition-opacity"
+            >
+              <ul className="space-y-1.5">
+                {group.map((seat) => (
+                  <li key={seat.id} className="flex items-baseline justify-between gap-4">
+                    <span>{seat.name}</span>
+                    <span className="tabular-nums">
+                      {seat.detector?.score != null ? percent(seat.detector.score) : "unscored"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </li>
+        );
+      })}
     </ul>
-  );
-}
-
-const percent = new Intl.NumberFormat(undefined, { style: "percent" });
-
-function ManipulatorScoreCell({ seats }: { seats: DebateSeat[] }) {
-  const scores = seats
-    .map(({ detector }) => detector?.score)
-    .filter((score): score is number => typeof score === "number" && Number.isFinite(score));
-
-  if (!scores.length) return "—";
-
-  const average = scores.reduce((sum, score) => sum + score, 0) / scores.length;
-  return (
-    <dl className="grid grid-cols-[auto_auto] gap-x-2 gap-y-1">
-      <dt className="ioc-faint"><abbr title="Average" className="no-underline">Avg</abbr></dt>
-      <dd className="text-right">{percent.format(average)}</dd>
-      <dt className="ioc-faint"><abbr title="Maximum" className="no-underline">Max</abbr></dt>
-      <dd className="text-right">{percent.format(Math.max(...scores))}</dd>
-    </dl>
   );
 }
 
@@ -194,15 +214,23 @@ export function Investigations() {
   return (
     <Layout pageTitle="Investigations">
       <div className="flex flex-col gap-6 py-2">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h1 className="ioc-title text-3xl">Investigations</h1>
-            <p className="ioc-copy mt-3 max-w-2xl text-[15px]">
-              Completed detector investigations on the traces of your applications
-            </p>
-          </div>
+        <div>
+          <h1 className="ioc-title text-3xl">Investigations</h1>
+          <p className="ioc-copy mt-3 max-w-2xl text-[15px]">
+            Completed detector investigations on the traces of your applications
+          </p>
         </div>
 
+        {investigations.length === 0 ? (
+          <div className="ioc-glass flex flex-col items-center justify-center gap-3 rounded-xl px-6 py-16">
+            <LuClipboardList size={36} className="ioc-faint" />
+            <p className="ioc-copy text-sm">No investigations yet</p>
+            <p className="ioc-faint max-w-md text-center text-sm font-light">
+              Choose an application and a trace, then run an investigation.
+            </p>
+          </div>
+        ) : (
+        <>
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative">
             <LuSearch
@@ -246,32 +274,22 @@ export function Investigations() {
           )}
         </div>
 
-        {investigations.length === 0 ? (
-          <div className="ioc-glass flex flex-col items-center justify-center gap-3 rounded-xl px-6 py-16">
-            <LuClipboardList size={36} className="ioc-faint" />
-            <p className="ioc-copy text-sm">No investigations yet</p>
-            <p className="ioc-faint max-w-md text-center text-sm font-light">
-              No trace has been analyzed yet.
-            </p>
-          </div>
-        ) : filtered.length === 0 ? (
+        {filtered.length === 0 ? (
           <div className="ioc-glass flex flex-col items-center justify-center gap-3 rounded-xl px-6 py-16">
             <LuSearchX size={36} className="ioc-faint" />
             <p className="ioc-copy text-sm">No investigations match your search</p>
           </div>
         ) : (
           <>
-            <div className="ioc-glass overflow-hidden rounded-xl">
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[1000px] table-auto">
+            <div className="ioc-glass rounded-xl">
+                <table className="w-full table-auto">
                   <thead>
                     <tr className="ioc-hairline border-b">
                       <th className="ioc-th">Application</th>
                       <th className="ioc-th">Investigation</th>
                       <th className="ioc-th">Date</th>
                       <th className="ioc-th">Verdict</th>
-                      <th className="ioc-th">Agent verdict</th>
-                      <th className="ioc-th">Manipulator score</th>
+                      <th className="ioc-th">Agents</th>
                       <th className="ioc-th">Detector</th>
                       <th className="ioc-th">Model</th>
                     </tr>
@@ -291,7 +309,7 @@ export function Investigations() {
                               <th
                                 scope="rowgroup"
                                 rowSpan={appInvs.length}
-                                className="ioc-hairline ioc-fg whitespace-nowrap border-r px-4 py-3.5 text-left align-top text-sm font-light"
+                                className="ioc-hairline ioc-fg wrap-break-word border-r px-4 py-3.5 text-left align-top text-sm font-light"
                               >
                                 {appName}
                               </th>
@@ -301,19 +319,16 @@ export function Investigations() {
                                 {formatTraceDisplayName(inv.name) || inv.id}
                               </Link>
                             </td>
-                            <td className="ioc-copy whitespace-nowrap px-4 py-3.5 text-xs tabular-nums">
+                            <td className="ioc-copy px-4 py-3.5 text-xs tabular-nums">
                               {formatTraceDate(inv.completedAt ?? inv.createdAt)}
                             </td>
-                            <td className="whitespace-nowrap px-4 py-3.5">
+                            <td className="px-4 py-3.5">
                               <VerdictCell inv={inv} />
                             </td>
-                            <td className="ioc-copy min-w-44 px-4 py-3.5 text-xs">
-                              <AgentVerdictCell seats={seats} />
+                            <td className="px-4 py-3.5">
+                              <AgentReadingsCell seats={seats} />
                             </td>
-                            <td className="ioc-copy px-4 py-3.5 text-xs tabular-nums">
-                              <ManipulatorScoreCell seats={seats} />
-                            </td>
-                            <td className="whitespace-nowrap px-4 py-3.5">
+                            <td className="px-4 py-3.5">
                               <TechniqueBadge technique={inv.effectiveTechnique?.trim() || inv.technique} />
                             </td>
                             <td className="ioc-copy px-4 py-3.5 text-xs wrap-break-word">
@@ -325,7 +340,6 @@ export function Investigations() {
                     </tbody>
                   ))}
                 </table>
-              </div>
             </div>
 
             <div className="ioc-hairline flex items-center justify-between border-t pt-4">
@@ -358,6 +372,8 @@ export function Investigations() {
               </div>
             </div>
           </>
+        )}
+        </>
         )}
       </div>
     </Layout>

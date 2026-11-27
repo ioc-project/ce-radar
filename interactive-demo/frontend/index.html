@@ -4,14 +4,13 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/app-icon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Detective</title>
+    <title>Rogue Agents Detection, Attribution, and Response</title>
     <script>
       (function () {
         try {
-          var theme = localStorage.getItem("detective-theme");
-          if (theme !== "light") theme = "dark";
-          document.documentElement.dataset.theme = theme;
-          document.documentElement.style.colorScheme = theme;
+          document.documentElement.dataset.theme = "dark";
+          document.documentElement.style.colorScheme = "dark";
+          localStorage.setItem("detective-theme", "dark");
         } catch (e) {}
       })();
     </script>

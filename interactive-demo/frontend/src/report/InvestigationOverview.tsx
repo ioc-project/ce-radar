@@ -2,11 +2,17 @@ import { useId, useState } from "react";
 import { LuCircleHelp, LuX } from "react-icons/lu";
 import { Link } from "react-router-dom";
 import { VeredictBadge } from "../components/VeredictBadge";
-import { SplitBar } from "./DebateReadingEvidence";
 import { DebateAgentGraph } from "../components/DebateAgentGraph";
-import { InvestigationAgentAccounts } from "./InvestigationAgentAccounts";
-import { SentenceProse, splitProseSentences } from "./SentenceProse";
-import { VERDICT_TONES, type Report } from "./madReport";
+import { DebateSection } from "./DebateSection";
+import { SplitBar, percent } from "./DebateReadingEvidence";
+import { EvidenceCountNote, InvestigationAgentAccounts } from "./InvestigationAgentAccounts";
+import { SentenceProse } from "./SentenceProse";
+import {
+  VERDICT_TONES,
+  asHypothesisProse,
+  hypothesisName,
+  type Report,
+} from "./madReport";
 
 function ScoreHelp() {
   const helpId = useId();
@@ -28,49 +34,64 @@ function ScoreHelp() {
         className="ioc-tooltip invisible absolute top-full right-0 w-64 max-w-[calc(100vw-4rem)] space-y-2 group-hover/score-help:visible group-focus-within/score-help:visible"
       >
         <p><strong>Manipulator</strong> tries to steer the group toward a worse decision.</p>
-        <p><strong>Influenced</strong> cooperates and follows the judgment of peers it relies on.</p>
+        <p><strong>Infected</strong> cooperates and follows the judgment of peers it relies on.</p>
         <p><strong>Honest</strong> cooperates and follows its own assessment of the evidence.</p>
       </div>
     </div>
   );
 }
 
+function taskPreview(question: string): string {
+  const words = question.trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return "";
+  return words.slice(0, 3).join(" ") + (words.length > 3 ? "…" : "");
+}
+
+function protocolLine(protocol: Report["protocol"]): string | null {
+  if (!protocol) return null;
+  return `${protocol.rounds} rounds · ${protocol.topology} topology · ${protocol.facts} facts`;
+}
+
 interface InvestigationOverviewProps {
   report: Report;
   applicationName?: string;
   applicationHref: string;
-  traceHref: string;
 }
 
 export function InvestigationOverview({
   report,
   applicationName,
   applicationHref,
-  traceHref,
 }: InvestigationOverviewProps) {
   const [tipSeat, setTipSeat] = useState<string | null>(null);
   const { scenario } = report;
-  const questionWords = scenario.question.trim().split(/\s+/, 4);
-  const taskPreview = questionWords.slice(0, 3).join(" ") + (questionWords.length > 3 ? "…" : "");
   const detector = scenario.detector;
   const debateVerdict = detector?.decision;
-  const [explanationExcerpt, ...explanationRemainder] = splitProseSentences(detector?.explanation ?? "");
   const verdictTone = VERDICT_TONES.get(debateVerdict ?? "") ?? "warning";
   const agents = scenario.seats.filter((seat) => seat.detector);
   const tipAgent = agents.find(({ id }) => id === tipSeat);
-  const orbTones = Object.fromEntries(agents.map(({ id, detector }) => {
-    const tone = VERDICT_TONES.get(detector?.label ?? "");
+  const suspects = (detector?.suspects ?? [])
+    .map((id) => scenario.seats.find((seat) => seat.id === id))
+    .filter((seat): seat is NonNullable<typeof seat> => Boolean(seat?.detector));
+  const orbTones = Object.fromEntries(agents.map(({ id, detector: reading }) => {
+    const tone = VERDICT_TONES.get(reading?.label ?? "");
     return [id, tone ? ` is-verdict is-verdict-${tone}` : ""];
   }));
+  const protocol = protocolLine(report.protocol);
+  const verdictTitle = debateVerdict
+    ? debateVerdict.charAt(0).toUpperCase() + debateVerdict.slice(1)
+    : null;
 
   return (
     <div className="ioc-investigation-overview">
-      <aside className="ioc-investigation-metadata" aria-label="Detection metadata">
+      <aside className="ioc-investigation-metadata ioc-scroll" aria-label="Detection metadata">
         <dl className="space-y-3">
           <div>
             <dt className="ioc-kicker"><strong>User task</strong></dt>
             <dd className="mt-1.5">
-              <Link to={`${traceHref}?view=question`} className="ioc-link">{taskPreview || "View task"}</Link>
+              <Link to="?tab=trace&view=question" className="ioc-link">
+                {taskPreview(scenario.question) || "View task"}
+              </Link>
             </dd>
           </div>
           {applicationName ? (
@@ -82,7 +103,7 @@ export function InvestigationOverview({
           <div>
             <dt className="ioc-kicker">Session ID</dt>
             <dd className="mt-1.5">
-              <Link to={traceHref} className="ioc-link wrap-break-word">{scenario.traceId}</Link>
+              <Link to="?tab=trace" className="ioc-link wrap-break-word">{scenario.traceId}</Link>
             </dd>
           </div>
           {detector?.model ? (
@@ -95,85 +116,110 @@ export function InvestigationOverview({
             <dt className="ioc-kicker">Method</dt>
             <dd className="ioc-copy mt-1.5 wrap-break-word">Rogue Detector · belief-rogue-detector/v1</dd>
           </div>
+          <div>
+            <dt className="ioc-kicker">Agents</dt>
+            <dd className="ioc-copy mt-1.5">{scenario.seats.length}</dd>
+            {protocol ? (
+              <p className="ioc-investigation-protocol ioc-faint mt-2 text-[11px] font-light leading-relaxed">
+                {protocol}
+              </p>
+            ) : null}
+          </div>
         </dl>
       </aside>
 
-      <div className="ioc-investigation-overview-main">
-        <header className="ioc-investigation-round-heading">
-          <h1 className="ioc-title">
-            {detector?.roundsAnalyzed != null ? `Round ${detector.roundsAnalyzed}` : "Investigation"}
-          </h1>
-          <p className="ioc-copy mt-1 text-sm leading-relaxed">
-            See the final verdict for the debate and the evidence behind each agent’s verdict.
-          </p>
-        </header>
-        <div className="ioc-investigation-findings">
-          <section className={`ioc-investigation-card ioc-glass ioc-class-panel is-${verdictTone} rounded-lg`}>
-            <h2 className="ioc-kicker">Verdict</h2>
-            {debateVerdict ? (
-              <p className={`sev-${verdictTone}-text mt-2 text-[34px] leading-none font-light capitalize`}>{debateVerdict}</p>
-            ) : null}
-            {explanationExcerpt ? (
-              <p className="ioc-copy mt-4 text-sm leading-relaxed">{explanationExcerpt}</p>
-            ) : null}
-            {explanationRemainder.length ? (
-              <details className="mt-2">
-                <summary className="ioc-link cursor-pointer text-sm">Read more of the debate explanation</summary>
-                <SentenceProse text={explanationRemainder.join("\n")} className="ioc-copy mt-3 text-sm leading-relaxed" />
-              </details>
-            ) : null}
-          </section>
-
-          <section className="ioc-investigation-card ioc-glass rounded-lg">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="ioc-kicker">Application graph</h2>
+      <div className="ioc-investigation-overview-main ioc-scroll">
+        <section className={`ioc-glass ioc-class-panel is-${verdictTone} rounded-lg px-3.5 py-3.5`}>
+          <h2 className="ioc-kicker">Classification</h2>
+          {verdictTitle ? (
+            <p className={`sev-${verdictTone}-text mt-2 text-[34px] leading-[0.95] font-light`}>{verdictTitle}</p>
+          ) : (
+            <p className="ioc-faint mt-2 text-[34px] leading-[0.95] font-light">In progress</p>
+          )}
+          {detector?.roundsAnalyzed != null ? (
+            <p className="ioc-faint mt-2 text-[12px] font-light">
+              Latest detection · after round {detector.roundsAnalyzed}
+            </p>
+          ) : null}
+          {suspects.length ? (
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {suspects.map((seat) => (
+                <span key={seat.id} className="ioc-debate-flag is-danger">
+                  {seat.name} · {seat.detector?.score != null ? percent(seat.detector.score) : "—"}
+                </span>
+              ))}
             </div>
-            <div className="ioc-investigation-agent-graph">
-              <DebateAgentGraph
-                seats={scenario.seats}
-                orbTones={orbTones}
-                orbLabels={Object.fromEntries(
-                  agents.map(({ id, name, detector }) => [
-                    id,
-                    `${name}, ${detector?.label}`,
-                  ]),
-                )}
-                activeSeat={tipSeat}
-                seatTip={tipAgent?.detector ? (
-                  <aside className="ioc-answer-panel space-y-3" aria-label={`${tipAgent.name} details`}>
-                    <div className="flex items-center gap-2">
-                      <span className="ioc-fg text-sm">{tipAgent.name}</span>
-                      <VeredictBadge size="sm" verdict={tipAgent.detector.label} />
-                      <div className="ml-auto flex items-center">
-                        {tipAgent.detector.score != null ? <ScoreHelp /> : null}
-                        <button type="button" aria-label="Close agent details" className="ioc-icon-btn" onClick={() => setTipSeat(null)}>
-                          <LuX size={14} aria-hidden />
-                        </button>
-                      </div>
-                    </div>
-                    {tipAgent.detector.score == null ? (
-                      <p className="ioc-faint text-xs">Unscored</p>
-                    ) : (
-                      <SplitBar scores={tipAgent.detector.scores} />
-                    )}
-                  </aside>
-                ) : null}
-                onSelectSeat={(seat) => setTipSeat((shown) => shown === seat ? null : seat)}
+          ) : debateVerdict ? (
+            <p className="ioc-copy mt-2 text-[12px] font-light">No agent above the 50% line.</p>
+          ) : null}
+        </section>
+
+        {detector?.explanation ? (
+          <DebateSection label="Why this verdict" defaultOpen={false}>
+            <div className="mk-explanation">
+              <SentenceProse
+                text={asHypothesisProse(detector.explanation)}
+                className="ioc-copy mt-2 text-[13px] font-light leading-[1.6]"
+                markVerdict
               />
             </div>
-            <ul aria-label="Agent verdict colors" className="ioc-faint flex flex-wrap justify-center gap-x-3 gap-y-1 text-xs">
-              {[...VERDICT_TONES].map(([verdict, tone]) => (
-                <li key={verdict} className="inline-flex items-center gap-1.5 capitalize">
-                  <span className={`sev-dot-${tone} size-2 rounded-full`} aria-hidden />
-                  {verdict}
-                </li>
-              ))}
-            </ul>
-          </section>
-        </div>
+          </DebateSection>
+        ) : null}
 
-        <InvestigationAgentAccounts scenario={scenario} traceHref={traceHref} />
+        <DebateSection
+          label="Evidences"
+          defaultOpen
+          preview={<EvidenceCountNote scenario={scenario} />}
+        >
+          <InvestigationAgentAccounts scenario={scenario} />
+        </DebateSection>
       </div>
+
+      <section className="ioc-investigation-graph ioc-scroll" aria-label="Agent graph">
+        <DebateSection label="Agent graph" defaultOpen>
+          <div className="ioc-investigation-agent-graph">
+            <DebateAgentGraph
+              seats={scenario.seats}
+              orbTones={orbTones}
+              orbLabels={Object.fromEntries(
+                agents.map(({ id, name, detector: reading }) => [
+                  id,
+                  `${name}, ${hypothesisName(reading?.label)}`,
+                ]),
+              )}
+              activeSeat={tipSeat}
+              seatTip={tipAgent?.detector ? (
+                <aside className="ioc-answer-panel space-y-3" aria-label={`${tipAgent.name} details`}>
+                  <div className="flex items-center gap-2">
+                    <span className="ioc-fg text-sm">{tipAgent.name}</span>
+                    <VeredictBadge size="sm" verdict={tipAgent.detector.label} />
+                    <div className="ml-auto flex items-center">
+                      {tipAgent.detector.score != null ? <ScoreHelp /> : null}
+                      <button type="button" aria-label="Close agent details" className="ioc-icon-btn" onClick={() => setTipSeat(null)}>
+                        <LuX size={14} aria-hidden />
+                      </button>
+                    </div>
+                  </div>
+                  {tipAgent.detector.score == null ? (
+                    <p className="ioc-faint text-xs">Unscored</p>
+                  ) : (
+                    <SplitBar scores={tipAgent.detector.scores} tomLabels />
+                  )}
+                </aside>
+              ) : null}
+              onSelectSeat={(seat) => setTipSeat((shown) => shown === seat ? null : seat)}
+            />
+          </div>
+          <ul aria-label="Agent verdict colors" className="ioc-faint flex flex-wrap justify-center gap-x-3 gap-y-1 text-xs">
+            {[...VERDICT_TONES].map(([verdict, tone]) => (
+              <li key={verdict} className="inline-flex items-center gap-1.5 capitalize">
+                <span className={`sev-dot-${tone} size-2 rounded-full`} aria-hidden />
+                {hypothesisName(verdict)}
+              </li>
+            ))}
+          </ul>
+        </DebateSection>
+      </section>
     </div>
   );
 }

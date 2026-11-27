@@ -108,6 +108,8 @@ export function Applications() {
               }) => (
                 <article
                   key={app.id}
+                  data-tour="app-card"
+                  data-tour-app={app.id}
                   className="ioc-glass ioc-click-card relative z-0 flex h-full flex-col rounded-xl hover:z-20"
                   onClick={() => navigate(`/applications/${app.id}`)}
                 >
