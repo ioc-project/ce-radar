@@ -99,7 +99,7 @@ def kind_of(namespace: str) -> str:
 
 
 class FakeStore:
-    """The cognition store endpoints for ``httpx.MockTransport``, like the real OXP store.
+    """The cognition store endpoints for ``httpx.MockTransport``, like the real SCOPE store.
 
     An item is identified by ``(namespace, key)`` alone: a write to an existing pair replaces
     the item (``ce_id``, ``type``, ``value``, ``metadata``) and its timestamp, and keeps its

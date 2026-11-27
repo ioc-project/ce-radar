@@ -1,6 +1,6 @@
 #  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
 #  SPDX-License-Identifier: Apache-2.0
-"""Latest OXP check result held in memory."""
+"""Latest SCOPE check result held in memory."""
 
 from __future__ import annotations
 
@@ -10,12 +10,12 @@ from typing import Literal
 
 MAX_REASON_LENGTH = 200
 
-OxpStatus = Literal["reachable", "unreachable", "unknown"]
+ScopeStatus = Literal["reachable", "unreachable", "unknown"]
 
 
 @dataclass(frozen=True)
 class CheckResult:
-    """Outcome of a single OXP status check."""
+    """Outcome of a single SCOPE status check."""
 
     checked_at: datetime
     success: bool
@@ -37,7 +37,7 @@ class HealthState:
         self.latest = result
 
     @property
-    def oxp_status(self) -> OxpStatus:
+    def scope_status(self) -> ScopeStatus:
         if self.latest is None:
             return "unknown"
         return "reachable" if self.latest.success else "unreachable"

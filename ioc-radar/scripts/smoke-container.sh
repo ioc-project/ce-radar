@@ -2,13 +2,13 @@
 #  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
 #  SPDX-License-Identifier: Apache-2.0
 # Builds and runs the service with docker compose and checks the container scenarios of
-# specs/002-event-exporter-callback (User Story 5). Needs Docker and the ioc-scaling-oxp submodule.
+# specs/002-event-exporter-callback (User Story 5). Needs Docker and the scope submodule.
 # Uses its own compose project and port so it never touches a deployment you are running.
 set -euo pipefail
 
 APP="$(cd "$(dirname "$0")/.." && pwd)"
 ROOT="$(dirname "$APP")"
-SCHEMA="$ROOT/ioc-scaling-oxp/event-exporter/internal/otlp/realtime-client-event.schema.json"
+SCHEMA="$ROOT/scope/integrations/cognition-fabric/event-exporter/internal/otlp/realtime-client-event.schema.json"
 EVENTS="$APP/tests/fixtures/events"
 SVC=ioc-radar
 PORT="${SMOKE_PORT:-18080}"
@@ -18,7 +18,7 @@ URL="http://127.0.0.1:$PORT"
 export IOCCE_PORT="$PORT"
 export IOCCE_GRPC_PORT="$GRPC_PORT"
 export IOCCE_DETECTOR_MODEL="${IOCCE_DETECTOR_MODEL:-smoke-model}"
-export IOCCE_OXP_API_BASE_URL="${IOCCE_OXP_API_BASE_URL:-http://host.docker.internal:9}"
+export IOCCE_SCOPE_API_BASE_URL="${IOCCE_SCOPE_API_BASE_URL:-http://host.docker.internal:9}"
 COMPOSE=(docker compose -f "$APP/docker-compose.yml" -p iocce-smoke)
 
 pass() { echo "ok   - $1"; }
@@ -47,32 +47,13 @@ wait_for() { # wait_for <state> <timeout seconds>; prints elapsed seconds
   echo $((SECONDS - start))
 }
 
-# oxp-client is installed from the private registry at build time (repo outshift-pypi).
-ARTIFACTORY_USERNAME="${ARTIFACTORY_USERNAME:-${UV_INDEX_OUTSHIFT_PYPI_USERNAME:-}}"
-ARTIFACTORY_PASSWORD="${ARTIFACTORY_PASSWORD:-${UV_INDEX_OUTSHIFT_PYPI_PASSWORD:-}}"
-if [ -z "$ARTIFACTORY_USERNAME" ] || [ -z "$ARTIFACTORY_PASSWORD" ]; then # fall back to ~/.netrc
-  netrc_user="" netrc_pass=""
-  read -r netrc_user netrc_pass <<<"$(awk -v host="artifactory.devhub-cloud.cisco.com" '
-    { for (i = 1; i <= NF; i++) t[++n] = $i }
-    END { for (i = 1; i <= n; i++) {
-        if (t[i] == "machine") on = (t[i + 1] == host)
-        else if (on && t[i] == "login") l = t[i + 1]
-        else if (on && t[i] == "password") p = t[i + 1] }
-      if (l != "" && p != "") print l " " p }' "${NETRC:-$HOME/.netrc}" 2>/dev/null)" || true
-  ARTIFACTORY_USERNAME="${ARTIFACTORY_USERNAME:-$netrc_user}"
-  ARTIFACTORY_PASSWORD="${ARTIFACTORY_PASSWORD:-$netrc_pass}"
-fi
-[ -n "$ARTIFACTORY_USERNAME" ] && [ -n "$ARTIFACTORY_PASSWORD" ] ||
-  fail "registry credentials missing: add a ~/.netrc entry or set ARTIFACTORY_USERNAME and ARTIFACTORY_PASSWORD (registry artifactory.devhub-cloud.cisco.com, repo outshift-pypi)"
-export ARTIFACTORY_USERNAME ARTIFACTORY_PASSWORD
-
-[ -f "$SCHEMA" ] || fail "event schema missing: run 'git submodule update --init ioc-scaling-oxp'"
+[ -f "$SCHEMA" ] || fail "event schema missing: run 'git submodule update --init scope'"
 pass "event schema present"
 
-out="$(env -u IOCCE_OXP_API_BASE_URL docker compose -f "$APP/docker-compose.yml" --env-file /dev/null config 2>&1)" \
-  && fail "compose accepted a missing IOCCE_OXP_API_BASE_URL"
-grep -q IOCCE_OXP_API_BASE_URL <<<"$out" || fail "missing-variable error does not name the variable"
-pass "compose fails fast naming IOCCE_OXP_API_BASE_URL when it is unset"
+out="$(env -u IOCCE_SCOPE_API_BASE_URL docker compose -f "$APP/docker-compose.yml" --env-file /dev/null config 2>&1)" \
+  && fail "compose accepted a missing IOCCE_SCOPE_API_BASE_URL"
+grep -q IOCCE_SCOPE_API_BASE_URL <<<"$out" || fail "missing-variable error does not name the variable"
+pass "compose fails fast naming IOCCE_SCOPE_API_BASE_URL when it is unset"
 
 "${COMPOSE[@]}" up --build -d
 elapsed="$(wait_for healthy 60)"
@@ -151,11 +132,11 @@ worst=$(( retries * (interval + timeout) ))
 pass "health check fails when the service does not answer; worst-case detection ${worst}s (limit 180s)"
 
 set +e
-bad="$("${COMPOSE[@]}" run --rm -T -e IOCCE_OXP_API_BASE_URL=http://user:SmokeSecret@oxp.test "$SVC" 2>&1)"
+bad="$("${COMPOSE[@]}" run --rm -T -e IOCCE_SCOPE_API_BASE_URL=http://user:SmokeSecret@scope.test "$SVC" 2>&1)"
 code=$?
 set -e
 [ "$code" = 2 ] || fail "invalid URL exited $code, expected 2"
-grep -q IOCCE_OXP_API_BASE_URL <<<"$bad" || fail "config error does not name the setting"
+grep -q IOCCE_SCOPE_API_BASE_URL <<<"$bad" || fail "config error does not name the setting"
 ! grep -q SmokeSecret <<<"$bad" || fail "config error leaked the value"
 pass "invalid configuration exits 2 naming only the setting"
 

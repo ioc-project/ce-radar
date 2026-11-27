@@ -2,7 +2,7 @@
 #  SPDX-License-Identifier: Apache-2.0
 """Every session has its own input, state and output items (specs/010).
 
-The OXP store identifies an item by (namespace, key) and replaces an existing item on a
+The SCOPE store identifies an item by (namespace, key) and replaces an existing item on a
 repeated pair, whatever its owner or metadata. ``FakeStore`` does the same, so a CE that wrote
 fixed identities would lose all but the newest session here.
 """

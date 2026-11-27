@@ -27,7 +27,7 @@ class Context:
 
 
 def make_settings(**overrides) -> Settings:
-    return Settings(_env_file=None, oxp_api_base_url="http://oxp.test:8000", **overrides)
+    return Settings(_env_file=None, scope_api_base_url="http://scope.test:8000", **overrides)
 
 
 def make_request() -> ce_pb2.EvaluateRequest:

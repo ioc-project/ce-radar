@@ -1,11 +1,11 @@
 #  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
 #  SPDX-License-Identifier: Apache-2.0
-"""Session event collection: each round asks OXP, through ``oxp-client``, for the new events of
+"""Session event collection: each round asks SCOPE, through ``scope_api``, for the new events of
 every running session and stores them per session. When a session has events the detector has
 not covered, the detection service then runs over all of the session's events.
 
 A request resumes from the newest stored event of the session (``start_event_id``), so only new
-events are transferred. Every request that shows how OXP itself is doing also updates the health
+events are transferred. Every request that shows how SCOPE itself is doing also updates the health
 state.
 """
 
@@ -20,16 +20,12 @@ from datetime import UTC, datetime
 from typing import Any, Literal
 
 import httpx
-from oxp_client import Client
-from oxp_client.api.v1 import (
-    get_session_events_api_v1_realtime_sessions_session_id_events_get as session_events,
-)
-from oxp_client.models import RealtimeEventPage
-from oxp_client.types import UNSET
+from scope.models.realtime_events import RealtimeEventPage
 
 from ioc_radar.config import Settings
 from ioc_radar.detection.service import DetectionService
 from ioc_radar.metrics import Metrics
+from ioc_radar.scope_api import ScopeApi, ScopeStatusError
 from ioc_radar.sessions import SessionStore
 from ioc_radar.state import CheckResult, HealthState
 
@@ -54,8 +50,8 @@ class _SessionFailed(Exception):
         self.reason = reason
 
 
-class OxpChecker:
-    """Runs collection rounds sequentially, so they can never overlap, and owns the OXP client."""
+class ScopeChecker:
+    """Runs collection rounds sequentially, so they can never overlap, and owns the SCOPE client."""
 
     def __init__(
         self,
@@ -78,14 +74,12 @@ class OxpChecker:
         self._sleep = sleep
         self._task: asyncio.Task[None] | None = None
         self._timeout = settings.check_timeout_seconds
-        self.verify_tls = settings.oxp_verify_tls
-        self.client = Client(
-            base_url=settings.oxp_api_base_url.rstrip("/"),
-            timeout=httpx.Timeout(self._timeout),
-            verify_ssl=self.verify_tls,
-            follow_redirects=False,
-            raise_on_unexpected_status=False,
-            httpx_args={"transport": transport} if transport is not None else {},
+        self.verify_tls = settings.scope_verify_tls
+        self.client = ScopeApi(
+            settings.scope_api_base_url,
+            self._timeout,
+            verify_tls=self.verify_tls,
+            transport=transport,
         )
 
     async def run_round(self) -> RoundSummary:
@@ -123,8 +117,8 @@ class OxpChecker:
         """Page through one session until it has caught up; returns the events stored.
 
         An ended session counts as collected only when a request sent after it ended, and after
-        the assumed OXP indexing delay, has caught up, so every event produced up to its end
-        has been asked for once OXP could return it.
+        the assumed SCOPE indexing delay, has caught up, so every event produced up to its end
+        has been asked for once SCOPE could return it.
         """
         stored_total = 0
         while True:
@@ -133,7 +127,7 @@ class OxpChecker:
                 return stored_total
             sent_after_end = self._sessions.final_ready(session_id)
             page = await self._fetch(session_id, session.cursor)
-            if page is not None:  # None: OXP has nothing for this session yet
+            if page is not None:  # None: SCOPE has nothing for this session yet
                 events, skipped = _usable_events(page, session_id, session.cursor)
                 stored = self._sessions.add_events(session_id, events)
                 stored_total += stored
@@ -192,29 +186,24 @@ class OxpChecker:
             self._detection_failed = True
 
     async def _fetch(self, session_id: str, cursor: str | None) -> RealtimeEventPage | None:
-        """One request to OXP. Returns None for "nothing yet", raises ``_SessionFailed``."""
+        """One request to SCOPE. Returns None for "nothing yet", raises ``_SessionFailed``."""
         started = time.monotonic()
         page: RealtimeEventPage | None = None
-        reachable = True  # False only for failures that say OXP itself is not answering
+        reachable = True  # False only for failures that say SCOPE itself is not answering
         reason: str | None = None
         try:
             # httpx timeouts are per phase; this enforces a total deadline.
             async with asyncio.timeout(self._timeout):
-                response = await session_events.asyncio_detailed(
-                    session_id,
-                    client=self.client,
-                    limit=self._settings.events_page_size,
-                    start_event_id=cursor if cursor is not None else UNSET,
+                page = await self.client.get_session_events(
+                    session_id, limit=self._settings.events_page_size, start_event_id=cursor
                 )
-            status = response.status_code
-            if status == 200 and isinstance(response.parsed, RealtimeEventPage):
-                page = response.parsed
-            elif status == 404 and cursor is None:
-                pass  # a session OXP has not indexed yet
+        except ScopeStatusError as exc:
+            if exc.status_code == 404 and cursor is None:
+                pass  # a session SCOPE has not indexed yet
             else:
-                reason = f"HTTP {status}"
-                # A 4xx is about this session: OXP answered, so it is not "unreachable".
-                reachable = 400 <= status < 500
+                reason = f"HTTP {exc.status_code}"
+                # A 4xx is about this session: SCOPE answered, so it is not "unreachable".
+                reachable = 400 <= exc.status_code < 500
         except (TimeoutError, httpx.TimeoutException):
             reason, reachable = f"timeout after {self._timeout:g}s", False
         except httpx.HTTPError as exc:
@@ -238,7 +227,7 @@ class OxpChecker:
 
     def start(self) -> None:
         if self._task is None:
-            self._task = asyncio.create_task(self.run_forever(), name="oxp-checker")
+            self._task = asyncio.create_task(self.run_forever(), name="scope-checker")
 
     async def run_forever(self) -> None:
         while True:
@@ -266,7 +255,7 @@ class OxpChecker:
         await self.aclose()
 
     async def aclose(self) -> None:
-        await self.client.get_async_httpx_client().aclose()
+        await self.client.aclose()
 
 
 def _log_collected(session_id: str, events: list[dict[str, Any]]) -> None:
@@ -288,9 +277,9 @@ def _usable_events(
 ) -> tuple[list[dict[str, Any]], int]:
     """The events to store, in order, and how many were skipped as malformed.
 
-    The OXP bound is inclusive, so an event equal to the cursor comes back first and is dropped.
+    The SCOPE bound is inclusive, so an event equal to the cursor comes back first and is dropped.
     """
-    events = [item.to_dict() for item in page.events]
+    events = [dict(item) for item in page.events]
     if cursor is not None and events and events[0].get("event_id") == cursor:
         events = events[1:]
     if page.session_id != session_id:

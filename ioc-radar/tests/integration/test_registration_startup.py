@@ -21,7 +21,7 @@ IDENTITY = CeIdentity(ce_id=CE_ID, cfn_id=CFN_ID)
 @pytest.fixture
 def run_env(monkeypatch, tmp_path: Path):
     monkeypatch.chdir(tmp_path)  # no stray .env
-    monkeypatch.setenv("IOCCE_OXP_API_BASE_URL", "http://oxp.test:8000")
+    monkeypatch.setenv("IOCCE_SCOPE_API_BASE_URL", "http://scope.test:8000")
     monkeypatch.setenv("IOCCE_EVENT_SCHEMA_PATH", str(SCHEMA_PATH))
     return monkeypatch
 
@@ -104,7 +104,7 @@ async def test_unreachable_refusing_or_hanging_cfn_leaves_the_app_serving(reply)
         cfn = FakeCfn(post=[reply])
     settings = Settings(
         _env_file=None,
-        oxp_api_base_url="http://oxp.test:8000",
+        scope_api_base_url="http://scope.test:8000",
         cfn_url="http://cfn.test:9002",
         cfn_timeout_seconds=0.1,
     )
@@ -118,7 +118,7 @@ async def test_unreachable_refusing_or_hanging_cfn_leaves_the_app_serving(reply)
 def test_create_app_with_defaults_never_contacts_cfn():
     cfn = FakeCfn(post=[httpx.Response(201)])
     settings = Settings(
-        _env_file=None, oxp_api_base_url="http://oxp.test:8000", cfn_url="http://cfn.test:9002"
+        _env_file=None, scope_api_base_url="http://scope.test:8000", cfn_url="http://cfn.test:9002"
     )
     serves(create_app(settings, run_checker=False, cfn_transport=cfn.transport))
     assert cfn.requests == []

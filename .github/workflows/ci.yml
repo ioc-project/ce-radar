@@ -30,12 +30,13 @@ jobs:
     defaults:
       run:
         working-directory: ioc-radar
-    env:
-      # oxp-client is installed from the private registry (repo outshift-pypi).
-      UV_INDEX_OUTSHIFT_PYPI_USERNAME: ${{ secrets.ARTIFACTORY_USERNAME }}
-      UV_INDEX_OUTSHIFT_PYPI_PASSWORD: ${{ secrets.ARTIFACTORY_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
+      # The tests validate events against the schema in the scope submodule (a public repository,
+      # so no token is needed). Only that submodule is fetched.
+      - name: fetch the scope submodule
+        working-directory: ${{ github.workspace }}
+        run: git submodule update --init --depth 1 scope
       - uses: astral-sh/setup-uv@v5
       - run: uv sync --frozen
       - run: uv run ruff check .
@@ -84,8 +85,7 @@ jobs:
         with:
           fetch-depth: 0
       - uses: astral-sh/setup-uv@v5
-      # oxp-client is private: pip-audit reports it as skipped (not on PyPI) and exits 0;
-      # it is audited by the OXP repo's CI.
+      # Every locked dependency is public, so pip-audit covers the whole tree.
       - name: pip-audit
         working-directory: ioc-radar
         run: uv export --frozen --no-dev --no-emit-project | uvx pip-audit --disable-pip --no-deps -r /dev/stdin

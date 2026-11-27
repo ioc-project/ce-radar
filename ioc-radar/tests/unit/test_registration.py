@@ -16,7 +16,7 @@ SECRET = "s3cr3t-token"
 def make_settings(**overrides) -> Settings:
     values = {
         "_env_file": None,
-        "oxp_api_base_url": "http://oxp.test:8000",
+        "scope_api_base_url": "http://scope.test:8000",
         "cfn_url": "http://cfn.test:9002",
         "ce_host": "ce.test",
         "port": 8080,

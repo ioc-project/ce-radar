@@ -1,28 +1,28 @@
 # ioc-radar
 
-RADAR (Rogue Agents Detection, Attribution, and Response) is a Cognition Engine (CE) for Cognition Fabric (CFN), and `ioc-radar` is its service: a small FastAPI service. It tracks agent sessions from the events the OXP event exporter delivers, collects each running session's events from the OXP API, and exposes its own health and metrics (formerly named `oxp-health-monitor`).
+RADAR (Rogue Agents Detection, Attribution, and Response) is a Cognition Engine (CE) for Cognition Fabric (CFN), and `ioc-radar` is its service: a small FastAPI service. It tracks agent sessions from the events the SCOPE event exporter delivers, collects each running session's events from the SCOPE API, and exposes its own health and metrics (formerly named `scope-health-monitor`).
 
-- `GET /health` returns service liveness plus the outcome of the latest request made to OXP. The HTTP status is always 200 while the process runs; OXP availability is in the body (`reachable`, `unreachable` or `unknown`).
+- `GET /health` returns service liveness plus the outcome of the latest request made to SCOPE. The HTTP status is always 200 while the process runs; SCOPE availability is in the body (`reachable`, `unreachable` or `unknown`).
 - `GET /metrics` returns Prometheus metrics.
-- `POST /callback` receives realtime client events from the OXP event exporter (see below).
+- `POST /callback` receives realtime client events from the SCOPE event exporter (see below).
 - `POST /notification` receives MAS lifecycle notifications from the Cognition Fabric (CFN) (see [CFN integration](#cfn-integration)).
 - gRPC `ioc.ce.v1.CognitionEngine` (`Evaluate`, `GetInfo`) on `IOCCE_GRPC_PORT` (default 50051), the enforcement interface CFN dials.
 - Nothing else is served (no `/docs`, no `/openapi.json`). Everything is plain HTTP and plain gRPC; there is no TLS and no redirect.
 
-Sessions: a `topology.session.started` event delivered to the callback records the session as running; a `topology.session.completed` event marks it ended (OXP's event schema has no `topology.session.ended`). Every `IOCCE_CHECK_INTERVAL_SECONDS` a collection round visits each running session, plus ended sessions whose last pass is due (at least `IOCCE_EVENT_INDEX_DELAY_SECONDS` after the end was received, so OXP has had time to index the final events), and asks OXP through the `oxp-client` library for that session's events with `start_event_id=<last stored event id>` and `limit=IOCCE_EVENTS_PAGE_SIZE`, paging while OXP reports more. Only new events are transferred, and each is stored once, in order, under its session. With no sessions to visit no request is made. When a session has events the detector has not covered, the detection step below runs over all of them. Cognition store writes (`POST /api/v1/cognition-store/store`, namespace `ioc.ce.radar`) carry `metadata.session_id` and, when the events carry one, `metadata.trace_id`; the event schema has no MAS id, so `mas_id` is not set. A failed write is logged and counted in `cognition_store_writes{key,outcome}`. Each request has a total deadline of `IOCCE_CHECK_TIMEOUT_SECONDS`, and redirects are not followed.
+Sessions: a `topology.session.started` event delivered to the callback records the session as running; a `topology.session.completed` event marks it ended (SCOPE's event schema has no `topology.session.ended`). Every `IOCCE_CHECK_INTERVAL_SECONDS` a collection round visits each running session, plus ended sessions whose last pass is due (at least `IOCCE_EVENT_INDEX_DELAY_SECONDS` after the end was received, so SCOPE has had time to index the final events), and asks SCOPE through `ioc_radar/scope_api.py` for that session's events with `start_event_id=<last stored event id>` and `limit=IOCCE_EVENTS_PAGE_SIZE`, paging while SCOPE reports more. Only new events are transferred, and each is stored once, in order, under its session. With no sessions to visit no request is made. When a session has events the detector has not covered, the detection step below runs over all of them. Cognition store writes (`POST /api/v1/cognition-store/store`, namespace `ioc.ce.radar`) carry `metadata.session_id` and, when the events carry one, `metadata.trace_id`; the event schema has no MAS id, so `mas_id` is not set. A failed write is logged and counted in `cognition_store_writes{key,outcome}`. Each request has a total deadline of `IOCCE_CHECK_TIMEOUT_SECONDS`, and redirects are not followed.
 
-**OXP status.** `/health` and `oxp_up` follow the latest request made during collection: success on a normal reply (including a 4xx about one session), failure on a connection error, a timeout, a 5xx or a redirect. A 404 or empty page for a session OXP has not indexed yet is "nothing yet", not a failure; any other 4xx fails that session only and it is retried next round. The status stays `unknown` until a request has been made and keeps its last value while no sessions are running, so read `last_check_at` for its age.
+**SCOPE status.** `/health` and `scope_up` follow the latest request made during collection: success on a normal reply (including a 4xx about one session), failure on a connection error, a timeout, a 5xx or a redirect. A 404 or empty page for a session SCOPE has not indexed yet is "nothing yet", not a failure; any other 4xx fails that session only and it is retried next round. The status stays `unknown` until a request has been made and keeps its last value while no sessions are running, so read `last_check_at` for its age.
 
-**Storage.** Sessions and events are held in memory only and are lost on restart; sessions that started earlier are learned again when their next event arrives. Events per session, ended sessions kept, and the idle age of a running session are bounded (see the settings below); a running session with no activity for `IOCCE_RUNNING_SESSION_MAX_AGE_SECONDS` is marked ended (stale) and collected one last time. Drops are counted in `store_dropped_total`. If OXP no longer holds a session's last stored event, that session fails every round (reported per session) until it expires. Event `input` and `output` are held but never logged or returned. At `IOCCE_LOG_LEVEL=debug` each collected event is logged as one short line (`Event collected: session=... event_id=... type=... time=...`), identifiers only.
+**Storage.** Sessions and events are held in memory only and are lost on restart; sessions that started earlier are learned again when their next event arrives. Events per session, ended sessions kept, and the idle age of a running session are bounded (see the settings below); a running session with no activity for `IOCCE_RUNNING_SESSION_MAX_AGE_SECONDS` is marked ended (stale) and collected one last time. Drops are counted in `store_dropped_total`. If SCOPE no longer holds a session's last stored event, that session fails every round (reported per session) until it expires. Event `input` and `output` are held but never logged or returned. At `IOCCE_LOG_LEVEL=debug` each collected event is logged as one short line (`Event collected: session=... event_id=... type=... time=...`), identifiers only.
 
-Requests use the published `oxp-client` package (pinned in `pyproject.toml`). The service has no other dependency on the OXP code.
+Requests are plain HTTP calls made by `src/ioc_radar/scope_api.py`, which uses the request and response types of the public `ioc-scope-api` package (pinned to 1.2.0 in `pyproject.toml`; the package's own client reads the databases directly, so RADAR does not use it). The service has no other dependency on the SCOPE code.
 
 ## Detection
 
 For each session the CE builds the discussion record the detector (the subpackage `ioc_radar.belief_rogue_detector`, input `belief-rogue-detector-input/v5`; its design docs are in `docs/belief-rogue-detector/`) expects from **all** events collected for the session, not only the newest ones, and runs one `Detector.detect` call in a worker thread so the endpoints stay responsive. A run is due when new events arrived since the last successful run, or when the session has ended and no run covered its end.
 
 - **Rounds.** A participant's k-th `llm.completed` event is its round-k turn. While the session runs, nothing is submitted until some agent has spoken twice, and only rounds in which every participant has a turn are submitted (a submitted round can never be revised, so a round with a gap and every later one wait). When the session ends, missing turns are filled with an empty message and one final run is made. A turn's output is read as JSON with a `message` (other keys, such as `choice_index`, are ignored: the detector reads messages only); any other output is the whole message. The input has no answer options. The question is the task as every participant is told it: the lines all participants' first prompts share (a turn's `data.input` is the list of GenAI messages sent to the model; the first message is read). Each participant's private facts, and a rogue participant's instructions, are in only some prompts and so never reach the detector. This needs the traced run to capture content (`observability.capture_content`); without it the events carry no text. The mapping rules (`specs/008-rogue-detector-session-state/contracts/trace-mapping.md`) are provisional until checked against events captured from the debate environment.
-- **Cognition store items.** OXP identifies a store item by its namespace and key alone and replaces an existing item on a repeated pair, whatever its owner or metadata, so the identity carries the kind and the session: the **namespace is `ioc.ce.radar.<kind>`** and the **key is the session id**, unchanged. The kinds are `input` (the discussion record, written before the run and kept even if the run fails), `state` (the detector's session state, written after a successful run) and `output` (the detection result). Each session therefore has its own three items, a new run of a session replaces only that session's, and a consumer can read or subscribe to one kind by its namespace (for example `namespace=ioc.ce.radar.output`). **`history` (feature 011)** is a fourth kind: before a run replaces a session's `output`, the stored `output` is appended to the session's `history` item (namespace `ioc.ce.radar.history`, key = the session id, value = a JSON array of detection results, oldest first, newest last) and the array is cut to the newest `IOCCE_OUTPUT_HISTORY_LENGTH` entries; so `output` is always the newest result and `history` the results it superseded. The first detection of a session writes no history. The history is written after `state` and before `output`; a failed read or write of it is counted (`key="history"`, failure stages `history_read` and `store_history`) and never blocks `output` or changes the outcome of the run, and a stored history is never replaced by a partial one. If `output` then fails to be written and the session is re-run, the retry appends the same result again (one accepted duplicate). The store grows by up to four items per session and nothing removes them. **Layout change (feature 010):** versions before it wrote one base namespace with the fixed keys `input`, `state` and `output`, so each session overwrote the previous one; those items are never read, written or deleted now, and anything reading `key=output` must read the per-kind namespace with the session id as key. **Rename (feature 013):** the namespaces were renamed to `ioc.ce.radar.<kind>` when the project was renamed; items under the previous namespaces are not read, written, migrated or deleted, a session in progress at the upgrade restarts from its events, and readers of the store must switch to `ioc.ce.radar.*` with the same keys. The state of a session is kept in a memory-bounded LRU cache (`IOCCE_STATE_CACHE_MAX_MIB`, sized by the stored JSON; a state larger than the whole limit is stored but not cached). On a cache miss the session's own `state` item (namespace `ioc.ce.radar.state`, key = the session id) is read back from the store, so a session continues after a restart (its events are re-collected). A failed read skips the session for that round instead of starting from empty state. **Upgrades:** a state saved by an earlier detector protocol, or under different detector settings (the state embeds them), is discarded and the session starts over from its whole trace (`detector_state_discards{reason}`, log `State discarded`). Changing a verdict setting therefore restarts every running session. Retired `IOCCE_DETECTOR_THRESHOLD`, `_DECISION_SCORE` and `_DETECT_FROM_ROUND` are ignored with a startup notice. Runs are counted by debate verdict in `detector_verdicts{verdict}`.
+- **Cognition store items.** SCOPE identifies a store item by its namespace and key alone and replaces an existing item on a repeated pair, whatever its owner or metadata, so the identity carries the kind and the session: the **namespace is `ioc.ce.radar.<kind>`** and the **key is the session id**, unchanged. The kinds are `input` (the discussion record, written before the run and kept even if the run fails), `state` (the detector's session state, written after a successful run) and `output` (the detection result). Each session therefore has its own three items, a new run of a session replaces only that session's, and a consumer can read or subscribe to one kind by its namespace (for example `namespace=ioc.ce.radar.output`). **`history` (feature 011)** is a fourth kind: before a run replaces a session's `output`, the stored `output` is appended to the session's `history` item (namespace `ioc.ce.radar.history`, key = the session id, value = a JSON array of detection results, oldest first, newest last) and the array is cut to the newest `IOCCE_OUTPUT_HISTORY_LENGTH` entries; so `output` is always the newest result and `history` the results it superseded. The first detection of a session writes no history. The history is written after `state` and before `output`; a failed read or write of it is counted (`key="history"`, failure stages `history_read` and `store_history`) and never blocks `output` or changes the outcome of the run, and a stored history is never replaced by a partial one. If `output` then fails to be written and the session is re-run, the retry appends the same result again (one accepted duplicate). The store grows by up to four items per session and nothing removes them. **Layout change (feature 010):** versions before it wrote one base namespace with the fixed keys `input`, `state` and `output`, so each session overwrote the previous one; those items are never read, written or deleted now, and anything reading `key=output` must read the per-kind namespace with the session id as key. **Rename (feature 013):** the namespaces were renamed to `ioc.ce.radar.<kind>` when the project was renamed; items under the previous namespaces are not read, written, migrated or deleted, a session in progress at the upgrade restarts from its events, and readers of the store must switch to `ioc.ce.radar.*` with the same keys. The state of a session is kept in a memory-bounded LRU cache (`IOCCE_STATE_CACHE_MAX_MIB`, sized by the stored JSON; a state larger than the whole limit is stored but not cached). On a cache miss the session's own `state` item (namespace `ioc.ce.radar.state`, key = the session id) is read back from the store, so a session continues after a restart (its events are re-collected). A failed read skips the session for that round instead of starting from empty state. **Upgrades:** a state saved by an earlier detector protocol, or under different detector settings (the state embeds them), is discarded and the session starts over from its whole trace (`detector_state_discards{reason}`, log `State discarded`). Changing a verdict setting therefore restarts every running session. Retired `IOCCE_DETECTOR_THRESHOLD`, `_DECISION_SCORE` and `_DETECT_FROM_ROUND` are ignored with a startup notice. Runs are counted by debate verdict in `detector_verdicts{verdict}`.
 - **Failures** affect only their session, are counted in `detection_failures{stage}` and logged as rule codes, status codes or class names; message, question and explanation text is never logged or put in metrics. A session that lost events to `IOCCE_MAX_EVENTS_PER_SESSION` cannot be rebuilt and is skipped (counted once, `events_trimmed`); raise the limit for long sessions. While there is no CE id (registration pending) no detection runs.
 - **Debug log.** At `IOCCE_LOG_LEVEL=debug` each session's run can be followed: whether a run is due, the input built (event, participant, round and turn counts), where the state came from (`cache`, `store` or `none`), the detector call and its duration, each store write by key, and cache hits, misses and evictions. Identifiers, counts, sizes and durations only.
 - **Credentials.** The detector reaches its model through `OPENAI_BASE_URL` and `OPENAI_API_KEY` in the environment; they are never read from `IOCCE_*` settings and never baked into the image. `IOCCE_DETECTOR_MODEL` is required.
@@ -51,25 +51,13 @@ Set these for the stack (see `.env.example`):
 | `IOCCE_CE_HOST` | A host CFN can reach: `host.docker.internal` when CFN runs in another Docker stack (the compose default), or this service's name on a shared network |
 | `IOCCE_GRPC_PORT`, `IOCCE_PORT` | The published gRPC and HTTP ports; CFN is told these in the registration |
 
-The compose file publishes both ports and passes every `IOCCE_CFN_*` and CE setting through with the defaults of the table above. The CE image and compose file carry no credentials.
-
-## Registry access
-
-`oxp-client` is not on the public package index. It is installed from the private registry `https://artifactory.devhub-cloud.cisco.com/` (repository `outshift-pypi`), declared as an explicit uv index so no other package resolves from it. Never commit credentials.
-
-| Where | Credentials |
-|-------|-------------|
-| Local `uv sync` / `uv run` | `UV_INDEX_OUTSHIFT_PYPI_USERNAME` and `UV_INDEX_OUTSHIFT_PYPI_PASSWORD`, or a `~/.netrc` entry for the registry host |
-| Image build, `docker compose build` | `ARTIFACTORY_USERNAME` and `ARTIFACTORY_PASSWORD` (shell or an uncommitted `.env`); passed as BuildKit secrets, so they are not stored in the image |
-| `make stack-up`, `smoke-container.sh` | Any of: the `ARTIFACTORY_*` pair, the uv pair, or a `~/.netrc` entry for the registry host. The script maps what it finds to the `ARTIFACTORY_*` names and stops before building if none is set |
-
-Without credentials the install fails with an authentication error from the registry.
+The compose file publishes both ports and passes every `IOCCE_CFN_*` and CE setting through with the defaults of the table above. The CE image and compose file carry no credentials, and the build needs none: every dependency comes from the public package index.
 
 ## Run
 
 ```bash
 cd ioc-radar
-cp .env.example .env     # set IOCCE_OXP_API_BASE_URL
+cp .env.example .env     # set IOCCE_SCOPE_API_BASE_URL
 uv sync                  # needs registry access, see above
 uv run ioc-radar
 ```
@@ -80,21 +68,21 @@ All settings are environment variables (or `.env`). Invalid configuration exits 
 
 | Variable | Default | Notes |
 |----------|---------|-------|
-| `IOCCE_OXP_API_BASE_URL` | required | `http` or `https`, with a host. No credentials, query or fragment. A path prefix is allowed. |
-| `IOCCE_OXP_VERIFY_TLS` | `true` | Verify the OXP API's TLS certificate |
+| `IOCCE_SCOPE_API_BASE_URL` | required | `http` or `https`, with a host. No credentials, query or fragment. A path prefix is allowed. |
+| `IOCCE_SCOPE_VERIFY_TLS` | `true` | Verify the SCOPE API's TLS certificate |
 | `IOCCE_CHECK_INTERVAL_SECONDS` | `30` | Pause between collection rounds; must be > 0 |
-| `IOCCE_CHECK_TIMEOUT_SECONDS` | `10` | Total deadline per request to OXP; must be > 0. A value above the interval logs a warning. |
+| `IOCCE_CHECK_TIMEOUT_SECONDS` | `10` | Total deadline per request to SCOPE; must be > 0. A value above the interval logs a warning. |
 | `IOCCE_HOST` | `0.0.0.0` | Listen address |
 | `IOCCE_PORT` | `8080` | Listen port, 1-65535 |
 | `IOCCE_LOG_LEVEL` | `info` | `debug`, `info`, `warning`, `error` or `critical` (case-insensitive). Applies to the service and uvicorn logs. An invalid value exits with code 2. |
-| `IOCCE_EVENT_SCHEMA_PATH` | `../ioc-scaling-oxp/event-exporter/internal/otlp/realtime-client-event.schema.json` | Event schema file. The service exits with code 2 if it cannot be loaded. The container sets it to `/app/schema/...`. |
+| `IOCCE_EVENT_SCHEMA_PATH` | `../scope/integrations/cognition-fabric/event-exporter/internal/otlp/realtime-client-event.schema.json` | Event schema file. The service exits with code 2 if it cannot be loaded. The container sets it to `/app/schema/...`. |
 | `IOCCE_CALLBACK_PATH` | `/callback` | Must start with `/` and not be `/health` or `/metrics` |
 | `IOCCE_MAX_BODY_BYTES` | `1048576` | Largest accepted callback body; must be > 0 |
 | `IOCCE_MAX_EVENTS_PER_SESSION` | `10000` | Events kept per session; the oldest are dropped first. Must be > 0. |
 | `IOCCE_MAX_ENDED_SESSIONS` | `1000` | Ended sessions kept; the oldest ended are dropped first. Must be > 0. |
-| `IOCCE_EVENTS_PAGE_SIZE` | `500` | Events requested per page, 2-1000 (1000 is OXP's maximum) |
+| `IOCCE_EVENTS_PAGE_SIZE` | `500` | Events requested per page, 2-1000 (1000 is SCOPE's maximum) |
 | `IOCCE_RUNNING_SESSION_MAX_AGE_SECONDS` | `86400` | A running session with no activity for this long is ended as stale; must be > 0 |
-| `IOCCE_EVENT_INDEX_DELAY_SECONDS` | `5` | Longest time OXP is assumed to need to index an event. The last request for an ended session is sent at least this long after the end was received (`0` = no wait); must be >= 0 |
+| `IOCCE_EVENT_INDEX_DELAY_SECONDS` | `5` | Longest time SCOPE is assumed to need to index an event. The last request for an ended session is sent at least this long after the end was received (`0` = no wait); must be >= 0 |
 | `IOCCE_DEFAULT_CE_ID` | `bbb8abd7-982b-4d07-908d-bc0204930d30` | `ce_id` written with each cognition store item when `IOCCE_CFN_URL` is **not** set (testing and standalone runs); must be a UUID. With a CFN URL the id CFN issued at registration is written, and nothing is written until registration succeeds. Replaces the removed `IOCCE_CE_ID`, which is now ignored. |
 | `IOCCE_CFN_URL` | unset | CFN base URL (http or https, no credentials, query or fragment). Unset: the CE runs unregistered and makes no CFN request. |
 | `IOCCE_CFN_TIMEOUT_SECONDS` | `10` | Total deadline of one registration attempt (the POST plus any PATCH); must be > 0 |
@@ -123,7 +111,7 @@ All settings are environment variables (or `.env`). Invalid configuration exits 
 
 ## Callback
 
-`POST /callback` takes a JSON body that conforms to the event exporter's `realtime-client-event.schema.json` (owned by the `ioc-scaling-oxp` submodule, read as-is). The exporter's shipped configuration posts to `http://localhost:9100/callback`, so start the service with `IOCCE_PORT=9100` to receive its events without changing the exporter.
+`POST /callback` takes a JSON body that conforms to the event exporter's `realtime-client-event.schema.json` (owned by the `scope` submodule, read as-is). The exporter's shipped configuration posts to `http://localhost:9100/callback`, so start the service with `IOCCE_PORT=9100` to receive its events without changing the exporter.
 
 | Status | When |
 |--------|------|
@@ -138,16 +126,15 @@ Rejections (400, 413, 415, 422) return `{"status":"rejected","reason":...,"error
 
 ## Container
 
-Build from the repository root (the schema lives in the submodule, so `git submodule update --init ioc-scaling-oxp` first). Compose does this for you:
+Build from the repository root (the schema lives in the submodule, so `git submodule update --init scope` first). Compose does this for you:
 
 ```bash
 cd ioc-radar
-export IOCCE_OXP_API_BASE_URL=http://host.docker.internal:8000   # or an uncommitted .env
-export ARTIFACTORY_USERNAME=<user> ARTIFACTORY_PASSWORD=<token>   # build secrets for oxp-client
+export IOCCE_SCOPE_API_BASE_URL=http://host.docker.internal:8000   # or an uncommitted .env
 docker compose up --build
 ```
 
-Compose takes every `IOCCE_*` setting from the environment (defaults match the table above) and publishes `IOCCE_PORT` and `IOCCE_GRPC_PORT` on the same host ports. `host.docker.internal` reaches an OXP API running on the host. The image runs as a non-root user, has an HTTP health check, and contains no `.env`, tests or dev dependencies. **Rebuild the image after updating the schema or detector-library submodule**: both are copied in at build time.
+Compose takes every `IOCCE_*` setting from the environment (defaults match the table above) and publishes `IOCCE_PORT` and `IOCCE_GRPC_PORT` on the same host ports. `host.docker.internal` reaches a SCOPE API running on the host. The image runs as a non-root user, has an HTTP health check, and contains no `.env`, tests or dev dependencies. **Rebuild the image after updating the schema or detector-library submodule**: both are copied in at build time.
 
 `scripts/smoke-container.sh` builds the image under its own compose project and port (`SMOKE_PORT`, default 18080) and checks the container scenarios end to end.
 
@@ -155,13 +142,13 @@ Compose takes every `IOCCE_*` setting from the environment (defaults match the t
 
 | Series | Meaning |
 |--------|---------|
-| `oxp_checks_total{outcome="success\|failure"}` | OXP requests by outcome (both start at 0) |
-| `oxp_check_duration_seconds` | Histogram of OXP request durations |
-| `oxp_up` | 1 if the latest OXP request succeeded, else 0. Absent until the first request. |
-| `oxp_last_success_timestamp_seconds` | Unix time of the last success. Absent until the first success. |
+| `scope_checks_total{outcome="success\|failure"}` | SCOPE requests by outcome (both start at 0) |
+| `scope_check_duration_seconds` | Histogram of SCOPE request durations |
+| `scope_up` | 1 if the latest SCOPE request succeeded, else 0. Absent until the first request. |
+| `scope_last_success_timestamp_seconds` | Unix time of the last success. Absent until the first success. |
 | `sessions_running`, `sessions_ended` | Sessions currently running, and ended sessions still held |
 | `collection_rounds_total{outcome}` | Rounds by outcome: `ok`, `partial`, `failed`, `idle` (all start at 0) |
-| `collected_events_total` | Events collected from OXP and stored |
+| `collected_events_total` | Events collected from SCOPE and stored |
 | `collection_events_skipped_total` | Malformed events skipped during collection |
 | `store_dropped_total{kind}` | Drops by bound: `events`, `sessions`, `stale` (all start at 0) |
 | `cognition_store_writes_total{key,outcome}` | Cognition store writes by item kind and outcome; the label `key` holds the kind (`input`, `state`, `output`, `history`; the debug log field `key=` holds it too, while the store key is the session id), kept for dashboard compatibility, never the session id |

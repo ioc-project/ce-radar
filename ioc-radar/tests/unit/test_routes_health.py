@@ -22,7 +22,7 @@ def test_alive_and_unknown_before_first_check(client):
     assert r.status_code == 200
     assert r.json() == {
         "status": "alive",
-        "oxp": {"status": "unknown", "last_check_at": None, "reason": None},
+        "scope": {"status": "unknown", "last_check_at": None, "reason": None},
     }
 
 
@@ -30,9 +30,9 @@ def test_reachable_reports_time(client, state):
     state.update(make_result(True))
     body = client.get("/health").json()
     assert body["status"] == "alive"
-    assert body["oxp"]["status"] == "reachable"
-    assert body["oxp"]["last_check_at"].startswith("2026-10-14T12:00:30")
-    assert body["oxp"]["reason"] is None
+    assert body["scope"]["status"] == "reachable"
+    assert body["scope"]["last_check_at"].startswith("2026-10-14T12:00:30")
+    assert body["scope"]["reason"] is None
 
 
 def test_unreachable_still_alive_with_reason(client, state):
@@ -41,9 +41,9 @@ def test_unreachable_still_alive_with_reason(client, state):
     assert r.status_code == 200
     body = r.json()
     assert body["status"] == "alive"
-    assert body["oxp"]["status"] == "unreachable"
-    assert body["oxp"]["reason"] == "HTTP 500"
-    assert body["oxp"]["last_check_at"] is not None
+    assert body["scope"]["status"] == "unreachable"
+    assert body["scope"]["reason"] == "HTTP 500"
+    assert body["scope"]["last_check_at"] is not None
 
 
 def test_health_makes_no_outbound_call(settings, state, monkeypatch):
@@ -61,11 +61,11 @@ def test_health_is_unchanged_by_an_idle_round_and_by_a_client_error():
 
     import httpx
 
-    from ioc_radar.checker import OxpChecker
+    from ioc_radar.checker import ScopeChecker
     from ioc_radar.sessions import STARTED, SessionStore
 
     async def run():
-        settings = Settings(_env_file=None, oxp_api_base_url="http://oxp.test")
+        settings = Settings(_env_file=None, scope_api_base_url="http://scope.test")
         state, store, code = HealthState(), SessionStore(), {"v": 200}
 
         def handler(request):
@@ -75,22 +75,22 @@ def test_health_is_unchanged_by_an_idle_round_and_by_a_client_error():
                 )
             return httpx.Response(code["v"], json={})
 
-        checker = OxpChecker(
+        checker = ScopeChecker(
             settings, state, sessions=store, transport=httpx.MockTransport(handler)
         )
         await checker.run_round()  # idle
-        assert (state.latest, state.oxp_status) == (None, "unknown")
+        assert (state.latest, state.scope_status) == (None, "unknown")
         store.apply_event(STARTED, "s1")
         await checker.run_round()
-        assert state.oxp_status == "reachable"
+        assert state.scope_status == "reachable"
         first = state.latest
         code["v"] = 422
         store.get("s1").cursor = "x"
         await checker.run_round()
-        assert state.oxp_status == "reachable" and state.latest.reason is None
+        assert state.scope_status == "reachable" and state.latest.reason is None
         code["v"] = 503
         await checker.run_round()
-        assert state.oxp_status == "unreachable" and state.latest.reason == "HTTP 503"
+        assert state.scope_status == "unreachable" and state.latest.reason == "HTTP 503"
         await checker.aclose()
         return first
 

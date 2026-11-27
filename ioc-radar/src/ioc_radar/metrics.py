@@ -21,7 +21,7 @@ class _LatestCollector(Collector):
     """Gauges with no sample until a value exists.
 
     A plain Gauge always exports 0 before it is set, which would read as
-    "OXP is down" (or "last success at epoch") before any check has completed.
+    "SCOPE is down" (or "last success at epoch") before any check has completed.
     """
 
     def __init__(self) -> None:
@@ -29,12 +29,12 @@ class _LatestCollector(Collector):
         self.last_success: float | None = None
 
     def collect(self) -> Iterator[Metric]:
-        up = GaugeMetricFamily("oxp_up", "1 if the latest OXP request succeeded, else 0")
+        up = GaugeMetricFamily("scope_up", "1 if the latest SCOPE request succeeded, else 0")
         if self.up is not None:
             up.add_metric([], self.up)
         yield up
         last = GaugeMetricFamily(
-            "oxp_last_success_timestamp_seconds", "Unix time of the last successful OXP request"
+            "scope_last_success_timestamp_seconds", "Unix time of the last successful SCOPE request"
         )
         if self.last_success is not None:
             last.add_metric([], self.last_success)
@@ -106,10 +106,10 @@ class Metrics:
     def __init__(self) -> None:
         self.registry = CollectorRegistry()
         self._checks = Counter(
-            "oxp_checks", "Total OXP requests by outcome", ["outcome"], registry=self.registry
+            "scope_checks", "Total SCOPE requests by outcome", ["outcome"], registry=self.registry
         )
         self._duration = Histogram(
-            "oxp_check_duration_seconds", "OXP request duration", registry=self.registry
+            "scope_check_duration_seconds", "SCOPE request duration", registry=self.registry
         )
         self._events = Counter(
             "callback_events",
@@ -132,7 +132,7 @@ class Metrics:
             registry=self.registry,
         )
         self._collected = Counter(
-            "collected_events", "Events collected from OXP and stored", registry=self.registry
+            "collected_events", "Events collected from SCOPE and stored", registry=self.registry
         )
         self._skipped = Counter(
             "collection_events_skipped",

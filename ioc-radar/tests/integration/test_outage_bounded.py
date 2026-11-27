@@ -7,7 +7,7 @@ import asyncio
 import httpx
 from prometheus_client.parser import text_string_to_metric_families
 
-from ioc_radar.checker import OxpChecker
+from ioc_radar.checker import ScopeChecker
 from ioc_radar.config import Settings
 from ioc_radar.metrics import Metrics
 from ioc_radar.sessions import STARTED, SessionStore
@@ -31,11 +31,11 @@ async def test_five_thousand_failed_rounds_keep_state_and_series_constant():
         await asyncio.sleep(0)
 
     metrics, state = Metrics(), HealthState()
-    settings = Settings(_env_file=None, oxp_api_base_url="http://oxp.test")
+    settings = Settings(_env_file=None, scope_api_base_url="http://scope.test")
     store = SessionStore()
     metrics.bind_sessions(store)
     store.apply_event(STARTED, "s1")
-    checker = OxpChecker(
+    checker = ScopeChecker(
         settings,
         state,
         sessions=store,
@@ -53,13 +53,13 @@ async def test_five_thousand_failed_rounds_keep_state_and_series_constant():
     await checker.stop()
 
     assert series(metrics) == series_after_one
-    assert state.oxp_status == "unreachable"
+    assert state.scope_status == "unreachable"
     assert state.latest is not None and state.latest.reason == "connection error: ConnectError"
     assert store.get("s1").events.maxlen is not None and len(store.get("s1").events) == 0
     count = next(
         s.value
         for f in text_string_to_metric_families(metrics.render().decode())
         for s in f.samples
-        if s.name == "oxp_checks_total" and s.labels == {"outcome": "failure"}
+        if s.name == "scope_checks_total" and s.labels == {"outcome": "failure"}
     )
     assert count >= ROUNDS

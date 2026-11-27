@@ -14,7 +14,7 @@ from ioc_radar.main import create_app
 from ioc_radar.state import HealthState
 from tests.conftest import FIXTURES
 from tests.detection_fakes import FakeDetector, debate
-from tests.fake_oxp import FakeOxp
+from tests.fake_scope import FakeScope
 
 HEADERS = {"content-type": "application/json"}
 
@@ -33,20 +33,20 @@ def wait_for(predicate, timeout=5.0):
 
 
 def test_endpoints_and_the_callback_stay_fast_while_the_detector_is_blocked(validator):
-    oxp = FakeOxp()
-    oxp.events["s1"] = debate(["a", "b"], 2, session="s1")
+    scope = FakeScope()
+    scope.events["s1"] = debate(["a", "b"], 2, session="s1")
     detector = FakeDetector()
     import threading
 
     detector.block = threading.Event()
     settings = Settings(
-        _env_file=None, oxp_api_base_url="http://oxp.test", detector_shutdown_seconds=0.1
+        _env_file=None, scope_api_base_url="http://scope.test", detector_shutdown_seconds=0.1
     )
     app = create_app(
         settings,
         HealthState(),
         validator=validator,
-        transport=httpx.MockTransport(oxp),
+        transport=httpx.MockTransport(scope),
         sleep=fast_sleep,
         detector=detector,
     )

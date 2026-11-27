@@ -14,9 +14,9 @@
 #                        (runs the mad_attack_env project of this repo)
 #   stack.sh mas-onboard  send a MAS declaration to the management API (MAS_FILE, MGMT_URL, WORKSPACE_ID,
 #                        MAS_UPDATE=1 updates an existing MAS of the same name)
-#   stack.sh store-query  show the CE's stored item for SESSION_ID from the OXP cognition store
+#   stack.sh store-query  show the CE's stored item for SESSION_ID from the SCOPE cognition store
 #                        (STORE_ITEM=input|state|output|history, default output)
-#                        (OXP_URL, IOCCE_CE_ID optional: default is the id CFN issued to the running CE)
+#                        (SCOPE_URL, IOCCE_CE_ID optional: default is the id CFN issued to the running CE)
 
 set -euo pipefail
 
@@ -25,7 +25,7 @@ cd "$ROOT"
 
 MIN_COMPOSE="2.24"
 WAIT_TIMEOUT=600
-# The full stack (about 25 containers incl. Neo4j, ClickHouse, RabbitMQ, the OXP workers) had ClickHouse and RabbitMQ
+# The full stack (about 25 containers incl. Neo4j, ClickHouse, RabbitMQ, the SCOPE workers) had ClickHouse and RabbitMQ
 # OOM-killed on a 2 GiB Docker VM. The exact minimum is not measured: this is a warning threshold.
 RECOMMENDED_DOCKER_GIB=8
 
@@ -35,13 +35,13 @@ cognition-fabric/.env|cognition-fabric/.env.example|OPENAI_API_KEY AI_GATEWAY_AP
 
 # Submodule files that must exist (FR-012): "<submodule path>|<file inside it>".
 SUBMODULE_FILES="cognition-fabric|cognition-fabric/deploy/docker-compose.yml
-ioc-scaling-oxp|ioc-scaling-oxp/event-exporter/Dockerfile"
+scope|scope/integrations/cognition-fabric/event-exporter/internal/otlp/realtime-client-event.schema.json"
 
 # Services this repo depends on in the merged config; a submodule update could remove one.
-REQUIRED_SERVICES="oxp-api ioc-scale-db ioc-scale-cfn-svc ioc-scale-cf-mgmt-svc clickhouse-server otel-collector event-exporter ioc-radar"
+REQUIRED_SERVICES="ioc-analytics-api ioc-scale-db ioc-scale-cfn-svc ioc-scale-cf-mgmt-svc clickhouse-server otel-collector event-exporter ioc-radar"
 
 # Published host ports and the service that publishes each (override with STACK_PORTS in tests).
-DEFAULT_PORTS="4317:otel-collector 4318:otel-collector 8123:clickhouse-server 9009:clickhouse-server 8081:oxp-api 4417:event-exporter 5672:rabbitmq 15672:rabbitmq 7474:neo4j 7687:neo4j 5456:ioc-scale-db 9000:ioc-scale-cf-mgmt-svc 9001:ioc-scale-cf-mgmt-plane-ui 9002:ioc-scale-cfn-svc 9003:ioc-scale-cfn-svc 9100:ioc-radar 50051:ioc-radar"
+DEFAULT_PORTS="4317:otel-collector 4318:otel-collector 8123:clickhouse-server 9009:clickhouse-server 8081:ioc-analytics-api 4417:event-exporter 5672:rabbitmq 15672:rabbitmq 7474:neo4j 7687:neo4j 5456:ioc-scale-db 9000:ioc-scale-cf-mgmt-svc 9001:ioc-scale-cf-mgmt-plane-ui 9002:ioc-scale-cfn-svc 9003:ioc-scale-cfn-svc 9100:ioc-radar 50051:ioc-radar"
 PORTS="${STACK_PORTS:-$DEFAULT_PORTS}"
 
 die() {
@@ -51,10 +51,8 @@ die() {
 
 # Compose resolves relative paths in an included file against that file's directory
 # (cognition-fabric/deploy/ for the platform), so the
-# rules and collector config paths must be absolute. Exported here so an .env value cannot make it relative.
+# rules path must be absolute. Exported here so an .env value cannot make it relative.
 export EVENT_EXPORTER_CONFIG_FILE="$ROOT/deploy/event-exporter-rules.yaml"
-# Same for the collector config mounted into the CF collector (override file path).
-export OTEL_COLLECTOR_CONFIG_FILE="$ROOT/deploy/otel-collector-config.yaml"
 
 # Interpolation file: the developer's .env, or the template when none exists yet (e.g. `down`
 # on a fresh clone).
@@ -125,47 +123,6 @@ Create them with: make stack-setup"
     die "required settings are not filled in:
 $(printf '%s\n' "$unfilled" | sed 's/^/  /')
 Edit those files, then run make stack-up again."
-}
-
-# Prints "<login> <password>" for the registry host from ~/.netrc, or nothing. Handles the one-line
-# and multi-line netrc layouts. Callers only capture the output; it is never shown.
-netrc_registry_credentials() {
-  local netrc="${NETRC:-$HOME/.netrc}"
-  [ -r "$netrc" ] || return 0
-  awk -v host="artifactory.devhub-cloud.cisco.com" '
-    { for (i = 1; i <= NF; i++) t[++n] = $i }
-    END {
-      for (i = 1; i <= n; i++) {
-        if (t[i] == "machine") on = (t[i + 1] == host)
-        else if (on && t[i] == "login") login = t[i + 1]
-        else if (on && t[i] == "password") pass = t[i + 1]
-      }
-      if (login != "" && pass != "") print login " " pass
-    }' "$netrc"
-}
-
-# The CE image installs oxp-client from the private Artifactory repo outshift-pypi. Compose passes
-# the credentials to the build as secrets read from the shell environment (not from --env-file),
-# so values found in .env, under the uv index names or in ~/.netrc are exported here. Never printed.
-check_registry_credentials() {
-  local user="${ARTIFACTORY_USERNAME:-${UV_INDEX_OUTSHIFT_PYPI_USERNAME:-}}"
-  local pass="${ARTIFACTORY_PASSWORD:-${UV_INDEX_OUTSHIFT_PYPI_PASSWORD:-}}"
-  [ -n "$user" ] || user="$(setting_value .env ARTIFACTORY_USERNAME)"
-  [ -n "$pass" ] || pass="$(setting_value .env ARTIFACTORY_PASSWORD)"
-  if [ -z "$user" ] || [ -z "$pass" ]; then
-    local netrc_user="" netrc_pass=""
-    read -r netrc_user netrc_pass <<EOF || true
-$(netrc_registry_credentials)
-EOF
-    [ -n "$user" ] || user="$netrc_user"
-    [ -n "$pass" ] || pass="$netrc_pass"
-  fi
-  if [ -z "$user" ] || [ -z "$pass" ]; then
-    die "registry credentials are missing: the CE image installs oxp-client from the private registry
-artifactory.devhub-cloud.cisco.com (repository outshift-pypi).
-Add a ~/.netrc entry for that host, or set ARTIFACTORY_USERNAME and ARTIFACTORY_PASSWORD in your shell or in .env, then run make stack-up again."
-  fi
-  export ARTIFACTORY_USERNAME="$user" ARTIFACTORY_PASSWORD="$pass"
 }
 
 check_compose_version() {
@@ -257,7 +214,7 @@ print_endpoints() {
 Stack is ready. Endpoints:
   CE health         http://localhost:9100/health
   CE metrics        http://localhost:9100/metrics
-  OXP API           http://localhost:8081
+  SCOPE API           http://localhost:8081
   CF management UI  http://localhost:9001
   CFN API           http://localhost:9002
   RabbitMQ console  http://localhost:15672
@@ -291,16 +248,11 @@ EOF
   else
     echo "All required values are set. Run: make stack-up"
   fi
-  echo
-  echo "Registry access: a ~/.netrc entry for artifactory.devhub-cloud.cisco.com, or ARTIFACTORY_USERNAME and"
-  echo "ARTIFACTORY_PASSWORD (shell or .env). The CE image installs"
-  echo "oxp-client from the private registry artifactory.devhub-cloud.cisco.com (outshift-pypi)."
 }
 
 cmd_up() {
   check_submodules
   check_settings
-  check_registry_credentials
   check_compose_version
   check_required_services
   warn_low_docker_memory
@@ -387,7 +339,7 @@ cmd_store_query() {
     *) die "STORE_ITEM must be input, state, output or history (got '$item')" ;;
   esac
   local namespace="ioc.ce.radar.$item"
-  local oxp_url="${OXP_URL:-http://localhost:8081}"
+  local scope_url="${SCOPE_URL:-http://localhost:8081}"
   local ce_id="${IOCCE_CE_ID:-}"
   # The running CE's log is the truth: it may be registered with CFN although the env file does
   # not say so (IOCCE_CFN_URL can come from the compose file or the shell).
@@ -398,19 +350,19 @@ cmd_store_query() {
   [ -n "$ce_id" ] || ce_id="$(setting_value "$(env_file)" IOCCE_DEFAULT_CE_ID)"
   ce_id="${ce_id:-$DEFAULT_CE_ID}"
   local body
-  local url="$oxp_url/api/v1/cognition-store/store" status
+  local url="$scope_url/api/v1/cognition-store/store" status
   body="$(curl -sS --max-time 10 -G "$url" \
     --data-urlencode "key=$SESSION_ID" \
     --data-urlencode "namespace=$namespace" \
     --data-urlencode "ce_id=$ce_id" \
     --data-urlencode "metadata.session_id=$SESSION_ID" \
     -w '\n%{http_code}')" ||
-    die "could not reach OXP at $oxp_url (not running, or still starting); start the stack with: make stack-up"
+    die "could not reach SCOPE at $scope_url (not running, or still starting); start the stack with: make stack-up"
   status="${body##*$'\n'}"
   body="${body%$'\n'*}"
   case "$status" in
     2??) ;;
-    404) die "OXP at $oxp_url has no $url endpoint: the running claris-api image predates the cognition store 'store' API; rebuild or pull a newer ioc-analytics-api image" ;;
+    404) die "SCOPE at $scope_url has no $url endpoint: the running ioc-analytics-api image predates the cognition store 'store' API; rebuild or pull a newer ioc-analytics-api image" ;;
     *) die "the cognition store query failed with HTTP $status" ;;
   esac
   case "$body" in
@@ -445,7 +397,7 @@ http_call() { # method url [curl args...]
 # Registers a MAS declaration through the management API (ioc-scale-cf-mgmt-svc, which needs no
 # credentials locally). The workspace is WORKSPACE_ID or the first one the API lists.
 cmd_mas_onboard() {
-  local file="${MAS_FILE:-deploy/mas-onboarding/mad-attack-hiddenbench-colluding-mas.json}"
+  local file="${MAS_FILE:-mad_attack_env/deploy/mas-onboarding/mad-attack-hiddenbench-colluding-mas.json}"
   local mgmt="${MGMT_URL:-http://localhost:9000}" ws="${WORKSPACE_ID:-}" name base id
   [ -f "$file" ] || die "MAS_FILE $file not found"
   python3 -m json.tool "$file" >/dev/null 2>&1 || die "MAS_FILE $file is not valid JSON"
@@ -485,7 +437,6 @@ cmd_mas_onboard() {
 
 cmd_build_ce() {
   check_submodules
-  check_registry_credentials
   check_compose_version
   compose build ioc-radar
 }

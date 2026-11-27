@@ -17,13 +17,12 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import Any, Literal, Protocol, TypeVar
 from uuid import UUID
 
-from oxp_client import Client
-
 from ioc_radar.belief_rogue_detector.contracts.input_trace import DetectionInput
 from ioc_radar.config import Settings
 from ioc_radar.detection.cache import StateCache, state_size
 from ioc_radar.detection.mapping import MappingError, build_input
 from ioc_radar.metrics import Metrics
+from ioc_radar.scope_api import ScopeApi
 from ioc_radar.store import (
     HISTORY_KEY,
     INPUT_KEY,
@@ -77,7 +76,7 @@ class DetectionService:
 
     async def run(
         self,
-        client: Client,
+        client: ScopeApi,
         session_id: str,
         events: Sequence[dict[str, Any]],
         *,
@@ -184,7 +183,7 @@ class DetectionService:
         return "failed" if failed else "ok"
 
     async def _update_history(
-        self, client: Client, ce_id: str, session_id: str, trace_id: str | None
+        self, client: ScopeApi, ce_id: str, session_id: str, trace_id: str | None
     ) -> None:
         """Append the stored ``output`` (about to be replaced) to the session's ``history``.
 
@@ -272,7 +271,7 @@ class DetectionService:
 
     async def _write(
         self,
-        client: Client,
+        client: ScopeApi,
         ce_id: str,
         session_id: str,
         kind: str,

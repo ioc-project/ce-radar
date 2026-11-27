@@ -40,7 +40,7 @@ def test_json_content_types_are_accepted(client, content_type):
 def small_client(state, validator):
     from fastapi.testclient import TestClient
 
-    settings = Settings(_env_file=None, oxp_api_base_url="http://oxp.test", max_body_bytes=200)
+    settings = Settings(_env_file=None, scope_api_base_url="http://scope.test", max_body_bytes=200)
     with TestClient(create_app(settings, state, run_checker=False, validator=validator)) as c:
         yield c
 

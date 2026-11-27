@@ -13,7 +13,7 @@ SENTINEL = "SECRET-SENTINEL-123"
 @pytest.fixture(autouse=True)
 def _env(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("IOCCE_OXP_API_BASE_URL", "http://oxp.test:8000")
+    monkeypatch.setenv("IOCCE_SCOPE_API_BASE_URL", "http://scope.test:8000")
 
 
 @pytest.fixture

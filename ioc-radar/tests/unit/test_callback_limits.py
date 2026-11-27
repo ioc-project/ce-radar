@@ -26,7 +26,7 @@ def test_oversize_rejection_is_counted(state, validator):
     from ioc_radar.config import Settings
     from ioc_radar.main import create_app
 
-    settings = Settings(_env_file=None, oxp_api_base_url="http://oxp.test", max_body_bytes=10)
+    settings = Settings(_env_file=None, scope_api_base_url="http://scope.test", max_body_bytes=10)
     with TestClient(create_app(settings, state, run_checker=False, validator=validator)) as c:
         c.post("/callback", content=VALID, headers={"content-type": "application/json"})
         assert rejected(c, "payload_too_large") == 1

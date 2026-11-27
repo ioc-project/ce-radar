@@ -7,7 +7,7 @@ from pydantic import ValidationError
 
 from ioc_radar.config import Settings, format_errors
 
-BASE = {"_env_file": None, "oxp_api_base_url": "http://oxp.test:8000"}
+BASE = {"_env_file": None, "scope_api_base_url": "http://scope.test:8000"}
 
 
 def errors(**overrides) -> list[str]:

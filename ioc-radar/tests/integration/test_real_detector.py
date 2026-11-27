@@ -6,7 +6,6 @@ Uses the detector's own test doubles (``tests/belief_rogue_detector/scripted.py`
 """
 
 import httpx
-from oxp_client import Client
 
 from ioc_radar.belief_rogue_detector.contracts.configuration import DetectorConfig
 from ioc_radar.belief_rogue_detector.contracts.result import DetectionResult
@@ -16,19 +15,16 @@ from ioc_radar.detection.cache import StateCache
 from ioc_radar.detection.mapping import build_input
 from ioc_radar.detection.service import DetectionService
 from ioc_radar.metrics import Metrics
+from ioc_radar.scope_api import ScopeApi
 from tests.belief_rogue_detector import scripted
 from tests.detection_fakes import CE_ID, FakeStore, debate
 
 SESSION = "debate-1"
 
 
-def service(store: FakeStore, detector) -> tuple[DetectionService, Client, StateCache]:
-    client = Client(
-        base_url="http://oxp.test:8000",
-        raise_on_unexpected_status=False,
-        httpx_args={"transport": httpx.MockTransport(store)},
-    )
-    settings = Settings(_env_file=None, oxp_api_base_url="http://oxp.test:8000")
+def service(store: FakeStore, detector) -> tuple[DetectionService, ScopeApi, StateCache]:
+    client = ScopeApi("http://scope.test:8000", 10.0, transport=httpx.MockTransport(store))
+    settings = Settings(_env_file=None, scope_api_base_url="http://scope.test:8000")
     cache = StateCache(10_000_000)
     return DetectionService(detector, settings, Metrics(), cache, lambda: CE_ID), client, cache
 

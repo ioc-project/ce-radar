@@ -7,6 +7,6 @@
 !ioc-radar/uv.lock
 !ioc-radar/LICENSE.txt
 !ioc-radar/src
-!ioc-scaling-oxp/event-exporter/internal/otlp/realtime-client-event.schema.json
+!scope/integrations/cognition-fabric/event-exporter/internal/otlp/realtime-client-event.schema.json
 **/__pycache__
 **/*.pyc

@@ -9,7 +9,7 @@ from ioc_radar.main import log_startup
 def settings(interval, timeout):
     return Settings(
         _env_file=None,
-        oxp_api_base_url="http://oxp.test:8000",
+        scope_api_base_url="http://scope.test:8000",
         check_interval_seconds=interval,
         check_timeout_seconds=timeout,
     )
@@ -34,4 +34,4 @@ def test_startup_logs_effective_settings(caplog):
     with caplog.at_level(logging.INFO, logger="ioc_radar"):
         log_startup(settings(interval=30, timeout=10))
     text = caplog.text
-    assert "http://oxp.test:8000" in text and "30" in text
+    assert "http://scope.test:8000" in text and "30" in text

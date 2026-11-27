@@ -8,16 +8,11 @@ services:
   ioc-scale-cf-demo-ce:
     profiles: ["demo-ce"]
 
-  # Same collector, plus the logs pipeline forwards to the event exporter (see the root compose).
-  otel-collector:
-    volumes:
-      - ${OTEL_COLLECTOR_CONFIG_FILE:?run through scripts/bash/stack.sh}:/etc/otel-collector-config.yaml:ro
-
   # Register the CE with the CFN
   ioc-radar:
     environment:
       IOCCE_CFN_URL: http://ioc-scale-cfn-svc:9002
-      IOCCE_OXP_API_BASE_URL: http://oxp-api:8000
+      IOCCE_SCOPE_API_BASE_URL: http://ioc-analytics-api:8000
       IOCCE_CHECK_INTERVAL_SECONDS: 30
       IOCCE_PORT: 9100
       IOCCE_GRPC_PORT: 50051

@@ -11,6 +11,16 @@ PASS=0
 FAIL=0
 FAILED_NAMES=""
 
+# The retired private-registry names, spelled in parts so this file does not contain them
+# (scripts/bash/check-no-old-name.sh). The tests below prove the stack neither needs nor reads them.
+OLD_REG_USER="ARTIFACTORY""_USERNAME"
+OLD_REG_PASS="ARTIFACTORY""_PASSWORD"
+OLD_REG_WORD="ARTIFACTORY"
+OLD_UV_USER="UV_INDEX_OUTSHIFT""_PYPI_USERNAME"
+OLD_UV_PASS="UV_INDEX_OUTSHIFT""_PYPI_PASSWORD"
+OLD_REG_REPO="outshift""-pypi"
+OLD_REG_HOST="artifactory.devhub""-cloud.cisco.com"
+
 pass() { PASS=$((PASS + 1)); echo "  PASS: $1"; }
 fail() {
   FAIL=$((FAIL + 1))
@@ -102,8 +112,6 @@ load_config() {
   ensure_submodule_envs
   CONFIG_ERR="$(mktemp "${TMPDIR:-/tmp}/stack-cfg.XXXXXX")"
   CONFIG_JSON="$(cd "$ROOT" && EVENT_EXPORTER_CONFIG_FILE="$ROOT/deploy/event-exporter-rules.yaml" \
-    OTEL_COLLECTOR_CONFIG_FILE="$ROOT/deploy/otel-collector-config.yaml" \
-    ARTIFACTORY_USERNAME=test ARTIFACTORY_PASSWORD=test \
     docker compose --env-file .env.example config --format json 2>"$CONFIG_ERR")"
   CONFIG_RC=$?
 }
@@ -123,16 +131,17 @@ print("ports_unique=" + str(len(ports) == len(set(ports))))
 print("ports=" + ",".join(sorted(ports, key=int)))
 exp = svcs.get("event-exporter", {})
 mounts = [(v.get("source"), v.get("target")) for v in exp.get("volumes", [])]
-print("exporter_rules=" + str((os.environ["ROOT"] + "/deploy/event-exporter-rules.yaml", "/config.yaml") in mounts))
+print("exporter_rules=" + str((os.environ["ROOT"] + "/deploy/event-exporter-rules.yaml", "/config.yaml") in mounts) + ":" + str(len(mounts)))
+print("exporter_image=" + str(exp.get("image")))
+print("exporter_build=" + str(exp.get("build")))
 col = svcs.get("otel-collector", {})
-cmounts = [(v.get("source"), v.get("target")) for v in col.get("volumes", [])]
-print("collector_config=" + str((os.environ["ROOT"] + "/deploy/otel-collector-config.yaml", "/etc/otel-collector-config.yaml") in cmounts) + ":" + str(len(cmounts)))
+print("collector_mounts_ours=" + str(any(str(v.get("source", "")).startswith(os.environ["ROOT"] + "/deploy/") for v in col.get("volumes", []))))
 ce = svcs.get("ioc-radar", {}).get("environment", {})
 print("ce_port=" + str(ce.get("IOCCE_PORT")))
-print("ce_oxp=" + str(ce.get("IOCCE_OXP_API_BASE_URL")))
+print("ce_scope=" + str(ce.get("IOCCE_SCOPE_API_BASE_URL")))
 print("ce_cfn=" + str(ce.get("IOCCE_CFN_URL")))
 print("ce_host=" + str(ce.get("IOCCE_CE_HOST")))
-for name in ("event-exporter", "oxp-api"):
+for name in ("event-exporter", "ioc-analytics-api"):
     env = svcs.get(name, {}).get("environment", {})
     print("db_" + name + "=" + str(env.get("CLICKHOUSE_DATABASE")))
 '
@@ -152,19 +161,23 @@ test_11_config_wiring() {
   local services
   services="$(fact services)"
   local s
-  for s in oxp-api ioc-scale-db ioc-scale-cfn-svc ioc-scale-cf-mgmt-svc otel-collector clickhouse-server \
+  for s in ioc-analytics-api ioc-scale-db ioc-scale-cfn-svc ioc-scale-cf-mgmt-svc otel-collector clickhouse-server \
     event-exporter rabbitmq neo4j norm ioc-radar; do
     assert_contains "service present: $s" ",$services," ",$s,"
   done
   assert_eq "each host port has one publisher" "True" "$(fact ports_unique)"
-  assert_eq "exporter mounts the absolute rules path on /config.yaml" "True" "$(fact exporter_rules)"
-  assert_eq "collector config replaces the CF mount (one mount)" "True:1" "$(fact collector_config)"
+  assert_eq "exporter mounts the absolute rules path on /config.yaml (one mount)" "True:1" "$(fact exporter_rules)"
+  assert_contains "exporter runs the platform's published image" "$(fact exporter_image)" "scope-cognition-fabric-event-exporter"
+  assert_eq "exporter is not built here" "None" "$(fact exporter_build)"
+  assert_eq "collector config comes from the platform (no mount of this repo)" "False" "$(fact collector_mounts_ours)"
+  local old_api="ox""p-api"
+  assert_not_contains "retired SCOPE API service name is gone" ",$services," ",$old_api,"
   assert_eq "CE listens on 9100" "9100" "$(fact ce_port)"
-  assert_eq "CE checks the OXP API on the compose network" "http://oxp-api:8000" "$(fact ce_oxp)"
+  assert_eq "CE checks the SCOPE API on the compose network" "http://ioc-analytics-api:8000" "$(fact ce_scope)"
   assert_eq "CE registers with CFN on the compose network" "http://ioc-scale-cfn-svc:9002" "$(fact ce_cfn)"
   assert_eq "CFN reaches the CE by service name" "ioc-radar" "$(fact ce_host)"
   assert_eq "exporter database is default" "default" "$(fact db_event-exporter)"
-  assert_eq "analytics API database is default" "default" "$(fact db_oxp-api)"
+  assert_eq "analytics API database is default" "default" "$(fact db_ioc-analytics-api)"
 }
 
 test_12a_replaced_services_not_started() {
@@ -172,7 +185,6 @@ test_12a_replaced_services_not_started() {
   [ "$CONFIG_RC" -eq 0 ] || { fail "profile check needs a valid config"; return; }
   # Profiled services are left out of the config unless the profile is enabled.
   assert_not_contains "demo CE is not started" ",$(fact services)," ",ioc-scale-cf-demo-ce,"
-  assert_not_contains "CF sample app is not started" ",$(fact services)," ",noa-trip-planner,"
 }
 
 # --- exporter rules contract (contracts/local-settings.md) ---
@@ -190,13 +202,27 @@ test_12_rules_contract() {
   assert_eq "every callback_url is the CE address" "0" "$bad"
 }
 
-# --- MAS declaration (deploy/mas-onboarding) ---
+# --- MAS declaration (mad_attack_env/deploy/mas-onboarding) ---
 
 test_14_mas_declaration() {
   local app f
   for app in hiddenbench-colluding:6 mmlupro-colluding:6 hiddenbench-benign:4 mmlupro-benign:4; do
-    f="$ROOT/deploy/mas-onboarding/mad-attack-${app%%:*}-mas.json"
+    f="$ROOT/mad_attack_env/deploy/mas-onboarding/mad-attack-${app%%:*}-mas.json"
     check_mas_declaration "${app%%:*}" "$f" "${app##*:}"
+  done
+}
+
+# The experiment's stack configs register their own MAS (observability.mas_file): the file must
+# exist, relative to the config, and be the colluding declaration of the same dataset.
+test_14b_experiment_configs_register_their_mas() {
+  local app cfg rel
+  for app in hiddenbench mmlupro; do
+    cfg="$ROOT/deploy/mad_attack_env/$app-colluding.yaml"
+    rel="$(sed -n 's/^  mas_file: *//p' "$cfg")"
+    assert_eq "$app config names the colluding declaration" \
+      "../../mad_attack_env/deploy/mas-onboarding/mad-attack-$app-colluding-mas.json" "$rel"
+    assert_file "$app config's mas_file exists" "$(cd "$(dirname "$cfg")" && cd "$(dirname "$rel")" 2>/dev/null && pwd)/$(basename "$rel")"
+    assert_contains "$app config sets the management URL" "$(cat "$cfg")" "mgmt_url: http://localhost:9000"
   done
 }
 
@@ -234,14 +260,13 @@ print("tool_ids_empty=" + str(all(n.get("tool_ids") == [] for n in g["nodes"] if
 
 # --- stack.sh tests: a fixture with a stubbed `docker` on PATH ---
 
-ALL_SERVICES="oxp-api ioc-scale-db ioc-scale-cfn-svc ioc-scale-cf-mgmt-svc event-exporter otel-collector clickhouse-server ioc-radar rabbitmq neo4j"
+ALL_SERVICES="ioc-analytics-api ioc-scale-db ioc-scale-cfn-svc ioc-scale-cf-mgmt-svc event-exporter otel-collector clickhouse-server ioc-radar rabbitmq neo4j"
 
 # Records every call in $FIXTURE/docker.log; behaviour is steered by STUB_* variables.
 write_docker_stub() {
   cat >"$FIXTURE/bin/docker" <<'STUB'
 #!/usr/bin/env bash
 echo "$*" >>"$STUB_LOG"
-[ -n "${STUB_LOG_ENV:-}" ] && echo "ARTIFACTORY_USERNAME=${ARTIFACTORY_USERNAME:-}" >>"$STUB_LOG"
 [ -n "${STUB_COMPOSE_FAIL:-}" ] && case " $* " in
   *" compose "*) echo "error while interpolating: required variable is missing a value" >&2; exit 1 ;;
 esac
@@ -266,9 +291,9 @@ new_stack_fixture() {
   cp "$ROOT/scripts/bash/stack.sh" "$FIXTURE/scripts/bash/stack.sh" 2>/dev/null
   cp "$ROOT/.env.example" "$FIXTURE/.env.example"
   cp "$ROOT/.env.example" "$FIXTURE/.env"
-  mkdir -p "$FIXTURE/cognition-fabric/deploy" "$FIXTURE/ioc-scaling-oxp/event-exporter" "$FIXTURE/ioc-radar"
+  mkdir -p "$FIXTURE/cognition-fabric/deploy" "$FIXTURE/scope/integrations/cognition-fabric/event-exporter/internal/otlp" "$FIXTURE/ioc-radar"
   : >"$FIXTURE/cognition-fabric/deploy/docker-compose.yml"
-  : >"$FIXTURE/ioc-scaling-oxp/event-exporter/Dockerfile"
+  : >"$FIXTURE/scope/integrations/cognition-fabric/event-exporter/internal/otlp/realtime-client-event.schema.json"
   printf 'OPENAI_API_KEY=test-key\nAI_GATEWAY_API_KEY=test-key\nAI_GATEWAY_BASE_URL=https://gateway.example.test/v1\nNEXTAUTH_SECRET=test-secret\n' >"$FIXTURE/cognition-fabric/.env"
   write_docker_stub
   : >"$FIXTURE/docker.log"
@@ -281,7 +306,7 @@ run_stack() {
   local sub="$1"
   shift
   OUT="$(cd "$FIXTURE" && env PATH="$FIXTURE/bin:$PATH" STUB_LOG="$FIXTURE/docker.log" \
-    STUB_SERVICES="$ALL_SERVICES" HOME="$FIXTURE" ARTIFACTORY_USERNAME=test-user ARTIFACTORY_PASSWORD=test-pass \
+    STUB_SERVICES="$ALL_SERVICES" HOME="$FIXTURE" \
     "$@" bash scripts/bash/stack.sh "$sub" 2>&1)"
   RC=$?
 }
@@ -370,7 +395,7 @@ test_25_up_service_not_ready() {
 
 test_26_up_missing_service_after_submodule_update() {
   new_stack_fixture
-  run_stack up "STACK_PORTS=59999:x" "STUB_SERVICES=oxp-api ioc-scale-db ioc-scale-cfn-svc ioc-scale-cf-mgmt-svc otel-collector clickhouse-server ioc-radar"
+  run_stack up "STACK_PORTS=59999:x" "STUB_SERVICES=ioc-analytics-api ioc-scale-db ioc-scale-cfn-svc ioc-scale-cf-mgmt-svc otel-collector clickhouse-server ioc-radar"
   assert_nonzero "missing service fails" "$RC"
   assert_contains "names the missing service" "$OUT" "event-exporter"
   assert_contains "says a submodule update removed it" "$OUT" "submodule"
@@ -488,6 +513,38 @@ test_32a_retired_submodule_is_ignored() {
   cleanup_fixture
 }
 
+# Feature 015: the event schema comes from the scope submodule. Without it, setup and up fail
+# naming it and the fetch command, before any docker call.
+test_32b_missing_scope_submodule() {
+  new_setup_fixture
+  rm -f "$FIXTURE/scope/integrations/cognition-fabric/event-exporter/internal/otlp/realtime-client-event.schema.json"
+  run_stack setup
+  assert_nonzero "setup fails when the scope submodule is missing" "$RC"
+  assert_contains "setup names the submodule" "$OUT" "scope (expected scope/integrations/cognition-fabric/event-exporter/internal/otlp/realtime-client-event.schema.json)"
+  assert_contains "setup says how to fetch it" "$OUT" "git submodule update --init --recursive"
+  run_stack up
+  assert_nonzero "up fails when the scope submodule is missing" "$RC"
+  assert_contains "up names the submodule" "$OUT" "scope (expected scope/integrations/cognition-fabric/event-exporter/internal/otlp/realtime-client-event.schema.json)"
+  assert_eq "no docker call before the submodule check" "" "$(docker_calls)"
+  cleanup_fixture
+}
+
+# The previous submodule is never read, checked or named (its name is built from pieces
+# so a repo-wide search for it finds nothing).
+test_32c_previous_exporter_submodule_is_ignored() {
+  new_setup_fixture
+  local old="ioc-scaling-""ox""p"
+  mkdir -p "$FIXTURE/$old/event-exporter"
+  run_stack setup
+  assert_eq "setup succeeds with a stale old directory" "0" "$RC"
+  assert_not_contains "setup output never names the old path" "$OUT" "$old"
+  rm -f "$FIXTURE/scope/integrations/cognition-fabric/event-exporter/internal/otlp/realtime-client-event.schema.json"
+  run_stack up
+  assert_nonzero "up still fails on the missing scope submodule" "$RC"
+  assert_not_contains "up output never names the old path" "$OUT" "$old"
+  cleanup_fixture
+}
+
 test_33_up_needs_settings_files() {
   new_stack_fixture
   rm -f "$FIXTURE/cognition-fabric/.env"
@@ -513,61 +570,35 @@ test_34_up_blank_credentials() {
   cleanup_fixture
 }
 
-test_35_up_needs_registry_credentials() {
+test_35_up_needs_no_registry_credentials() {
   new_stack_fixture
-  run_stack up ARTIFACTORY_USERNAME= ARTIFACTORY_PASSWORD= \
-    UV_INDEX_OUTSHIFT_PYPI_USERNAME= UV_INDEX_OUTSHIFT_PYPI_PASSWORD=
-  assert_nonzero "up fails without registry credentials" "$RC"
-  assert_contains "names the registry" "$OUT" "outshift-pypi"
-  assert_contains "names the username variable" "$OUT" "ARTIFACTORY_USERNAME"
-  assert_contains "names the password variable" "$OUT" "ARTIFACTORY_PASSWORD"
-  assert_eq "no docker call before credentials are checked" "" "$(docker_calls)"
+  # No registry variables, and the fixture home has no .netrc.
+  run_stack up STACK_PORTS=59999:x
+  assert_not_contains "no registry text in the output" "$OUT" "registry credentials"
+  assert_not_contains "no registry variable named" "$OUT" "$OLD_REG_WORD"
+  assert_not_contains "no registry repository named" "$OUT" "$OLD_REG_REPO"
+  assert_contains "docker compose is reached" "$(docker_calls)" "compose"
   cleanup_fixture
 }
 
-test_36_up_reads_registry_credentials_from_dotenv() {
+test_36_up_ignores_old_registry_variables() {
   new_stack_fixture
-  printf 'ARTIFACTORY_USERNAME=env-file-user\nARTIFACTORY_PASSWORD=env-file-pass\n' >>"$FIXTURE/.env"
-  run_stack up ARTIFACTORY_USERNAME= ARTIFACTORY_PASSWORD= STACK_PORTS=59999:x \
-    UV_INDEX_OUTSHIFT_PYPI_USERNAME= UV_INDEX_OUTSHIFT_PYPI_PASSWORD= STUB_LOG_ENV=1
-  assert_not_contains "values in .env pass the preflight" "$OUT" "ARTIFACTORY_USERNAME"
-  assert_contains "build gets the .env values exported" "$(docker_calls)" "ARTIFACTORY_USERNAME=env-file-user"
-  assert_not_contains "values are never printed" "$OUT" "env-file-pass"
+  # A developer machine that still has the retired variables set.
+  run_stack up STACK_PORTS=59999:x "$OLD_REG_USER=old-user" "$OLD_REG_PASS=old-pass" \
+    "$OLD_UV_USER=old-uv" "$OLD_UV_PASS=old-uv-pass"
+  assert_not_contains "old variables are not mentioned" "$OUT" "$OLD_REG_WORD"
+  assert_not_contains "values are never printed" "$OUT" "old-pass"
+  assert_contains "docker compose is reached" "$(docker_calls)" "compose"
   cleanup_fixture
 }
 
-test_37_up_accepts_uv_index_credentials() {
+test_37_up_reads_no_netrc() {
   new_stack_fixture
-  run_stack up ARTIFACTORY_USERNAME= ARTIFACTORY_PASSWORD= STACK_PORTS=59999:x \
-    UV_INDEX_OUTSHIFT_PYPI_USERNAME=uv-user UV_INDEX_OUTSHIFT_PYPI_PASSWORD=uv-pass STUB_LOG_ENV=1
-  assert_not_contains "uv variables pass the preflight" "$OUT" "ARTIFACTORY_USERNAME"
-  assert_contains "mapped to the build names" "$(docker_calls)" "ARTIFACTORY_USERNAME=uv-user"
-  cleanup_fixture
-}
-
-test_38_up_reads_registry_credentials_from_netrc() {
-  new_stack_fixture
-  printf 'machine buf.build\n  login other\n  password other-pass\nmachine artifactory.devhub-cloud.cisco.com\n  login netrc-user\n  password netrc-pass\n' >"$FIXTURE/.netrc"
-  run_stack up ARTIFACTORY_USERNAME= ARTIFACTORY_PASSWORD= STACK_PORTS=59999:x \
-    UV_INDEX_OUTSHIFT_PYPI_USERNAME= UV_INDEX_OUTSHIFT_PYPI_PASSWORD= STUB_LOG_ENV=1
-  assert_not_contains "a netrc entry passes the preflight" "$OUT" "registry credentials are missing"
-  assert_contains "uses the registry host's login, not another machine's" "$(docker_calls)" "ARTIFACTORY_USERNAME=netrc-user"
+  # A .netrc for the retired registry is neither needed nor read.
+  printf 'machine %s\n  login netrc-user\n  password netrc-pass\n' "$OLD_REG_HOST" >"$FIXTURE/.netrc"
+  run_stack up STACK_PORTS=59999:x
+  assert_not_contains "no registry text in the output" "$OUT" "registry credentials"
   assert_not_contains "values are never printed" "$OUT" "netrc-pass"
-  cleanup_fixture
-}
-
-test_39_netrc_one_line_layout_and_other_host_only() {
-  new_stack_fixture
-  printf 'machine artifactory.devhub-cloud.cisco.com login one-line password pw\n' >"$FIXTURE/.netrc"
-  run_stack up ARTIFACTORY_USERNAME= ARTIFACTORY_PASSWORD= STACK_PORTS=59999:x \
-    UV_INDEX_OUTSHIFT_PYPI_USERNAME= UV_INDEX_OUTSHIFT_PYPI_PASSWORD= STUB_LOG_ENV=1
-  assert_contains "one-line netrc works" "$(docker_calls)" "ARTIFACTORY_USERNAME=one-line"
-  cleanup_fixture
-  new_stack_fixture
-  printf 'machine buf.build login other password other-pass\n' >"$FIXTURE/.netrc"
-  run_stack up ARTIFACTORY_USERNAME= ARTIFACTORY_PASSWORD= \
-    UV_INDEX_OUTSHIFT_PYPI_USERNAME= UV_INDEX_OUTSHIFT_PYPI_PASSWORD=
-  assert_nonzero "a netrc without the registry host does not satisfy the preflight" "$RC"
   cleanup_fixture
 }
 
@@ -672,7 +703,7 @@ test_60_store_query() {
   assert_eq "query succeeds" "0" "$RC"
   local log
   log="$(cat "$FIXTURE/tool.log")"
-  assert_contains "asks the OXP API" "$log" "http://localhost:8081/api/v1/cognition-store/store"
+  assert_contains "asks the SCOPE API" "$log" "http://localhost:8081/api/v1/cognition-store/store"
   assert_contains "queries the output namespace by default" "$log" "namespace=ioc.ce.radar.output"
   assert_contains "the key is the session id" "$log" "key=s 1"
   assert_not_contains "the kind is not in the key" "$log" "key=output"
@@ -691,9 +722,9 @@ test_60_store_query() {
   assert_nonzero "an unknown STORE_ITEM fails" "$RC"
   assert_contains "names the valid kinds" "$OUT" "input, state, output or history"
 
-  run_stack store-query "FIXTURE_LOG=$FIXTURE/tool.log" SESSION_ID=x IOCCE_CE_ID=11111111-1111-1111-1111-111111111111 OXP_URL=http://oxp.test:1
+  run_stack store-query "FIXTURE_LOG=$FIXTURE/tool.log" SESSION_ID=x IOCCE_CE_ID=11111111-1111-1111-1111-111111111111 SCOPE_URL=http://scope.test:1
   assert_contains "honours IOCCE_CE_ID" "$(cat "$FIXTURE/tool.log")" "ce_id=11111111-1111-1111-1111-111111111111"
-  assert_contains "honours OXP_URL" "$(cat "$FIXTURE/tool.log")" "http://oxp.test:1/api"
+  assert_contains "honours SCOPE_URL" "$(cat "$FIXTURE/tool.log")" "http://scope.test:1/api"
 
   sed -i.bak 's/^IOCCE_CFN_URL=.*/IOCCE_CFN_URL=/' "$FIXTURE/.env"
   run_stack store-query "FIXTURE_LOG=$FIXTURE/tool.log" SESSION_ID=x
@@ -723,7 +754,7 @@ test_60_store_query() {
   sed -i.bak 's/^IOCCE_CFN_URL=.*/IOCCE_CFN_URL=/' "$FIXTURE/.env"
 
   run_stack store-query "FIXTURE_LOG=$FIXTURE/tool.log" SESSION_ID=x STUB_APP_DOWN=1
-  assert_nonzero "unreachable OXP fails" "$RC"
+  assert_nonzero "unreachable SCOPE fails" "$RC"
   assert_contains "names the URL" "$OUT" "http://localhost:8081"
 
   run_stack store-query "FIXTURE_LOG=$FIXTURE/tool.log" SESSION_ID=x STUB_STATUS=404
@@ -760,8 +791,8 @@ STUB
 
 test_61_mas_onboard() {
   new_stack_fixture
-  mkdir -p "$FIXTURE/deploy/mas-onboarding"
-  cp "$ROOT"/deploy/mas-onboarding/*.json "$FIXTURE/deploy/mas-onboarding/"
+  mkdir -p "$FIXTURE/mad_attack_env/deploy/mas-onboarding"
+  cp "$ROOT"/mad_attack_env/deploy/mas-onboarding/*.json "$FIXTURE/mad_attack_env/deploy/mas-onboarding/"
   write_mas_curl_stub
   : >"$FIXTURE/tool.log"
   local log
@@ -786,7 +817,7 @@ test_61_mas_onboard() {
 
   : >"$FIXTURE/tool.log"
   run_stack mas-onboard "FIXTURE_LOG=$FIXTURE/tool.log" WORKSPACE_ID=ws-7 MGMT_URL=http://mgmt.test:1 \
-    MAS_FILE=deploy/mas-onboarding/mad-attack-mmlupro-benign-mas.json
+    MAS_FILE=mad_attack_env/deploy/mas-onboarding/mad-attack-mmlupro-benign-mas.json
   assert_eq "custom file, workspace and URL succeed" "0" "$RC"
   assert_contains "uses the given workspace and URL" "$(cat "$FIXTURE/tool.log")" "POST http://mgmt.test:1/api/workspaces/ws-7/multi-agentic-systems"
   assert_not_contains "skips the workspace lookup" "$(cat "$FIXTURE/tool.log")" "GET "

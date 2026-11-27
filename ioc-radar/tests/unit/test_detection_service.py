@@ -5,13 +5,13 @@ import threading
 
 import httpx
 import pytest
-from oxp_client import Client
 
 from ioc_radar.belief_rogue_detector.contracts.configuration import DetectorConfig
 from ioc_radar.config import Settings
 from ioc_radar.detection.cache import StateCache
 from ioc_radar.detection.service import DetectionService
 from ioc_radar.metrics import Metrics
+from ioc_radar.scope_api import ScopeApi
 from ioc_radar.store import item_namespace
 from tests.detection_fakes import CE_ID, SESSION, FakeDetector, FakeStore, debate, state_doc
 
@@ -19,12 +19,8 @@ from tests.detection_fakes import CE_ID, SESSION, FakeDetector, FakeStore, debat
 def make(detector=None, store=None, *, ce_id=CE_ID, cache=None):
     detector = detector or FakeDetector()
     store = store or FakeStore()
-    client = Client(
-        base_url="http://oxp.test:8000",
-        raise_on_unexpected_status=False,
-        httpx_args={"transport": httpx.MockTransport(store)},
-    )
-    settings = Settings(_env_file=None, oxp_api_base_url="http://oxp.test:8000")
+    client = ScopeApi("http://scope.test:8000", 10.0, transport=httpx.MockTransport(store))
+    settings = Settings(_env_file=None, scope_api_base_url="http://scope.test:8000")
     metrics = Metrics()
     cache = cache if cache is not None else StateCache(1_000_000)
     service = DetectionService(detector, settings, metrics, cache, lambda: ce_id)

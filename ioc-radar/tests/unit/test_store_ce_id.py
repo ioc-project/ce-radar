@@ -9,6 +9,7 @@ from fastapi import FastAPI
 from ioc_radar.config import Settings
 from ioc_radar.main import create_app
 from ioc_radar.registration import CeIdentity
+from ioc_radar.scope_api import store_item_body
 from ioc_radar.sessions import COMPLETED
 from ioc_radar.store import build_item
 from tests.detection_fakes import debate
@@ -21,13 +22,13 @@ DEFAULT_ID = "bbb8abd7-982b-4d07-908d-bc0204930d30"
 
 
 def make_settings(**overrides) -> Settings:
-    return Settings(_env_file=None, oxp_api_base_url="http://oxp.test:8000", **overrides)
+    return Settings(_env_file=None, scope_api_base_url="http://scope.test:8000", **overrides)
 
 
 def test_build_item_writes_the_given_id():
     body = build_item(TEST_CE_ID, "s1", "output", {}, None)
     assert str(body.ce_id) == TEST_CE_ID
-    assert body.to_dict()["metadata"] == {"session_id": "s1"}  # no trace id on the events
+    assert store_item_body(body)["metadata"] == {"session_id": "s1"}  # no trace id on the events
 
 
 def test_build_item_rejects_a_non_uuid_id():
@@ -38,7 +39,7 @@ def test_build_item_rejects_a_non_uuid_id():
 async def finish(r: Rig, *sessions: str) -> None:
     for sid in sessions:
         r.start(sid)
-        r.oxp.events[sid] = debate(["a", "b"], 2, session=sid)
+        r.scope.events[sid] = debate(["a", "b"], 2, session=sid)
     await r.checker.run_round()
     for sid in sessions:
         r.store.apply_event(COMPLETED, sid)
@@ -51,7 +52,7 @@ async def test_without_an_id_events_are_collected_but_nothing_is_stored(caplog):
     try:
         with caplog.at_level(logging.DEBUG):
             await finish(r, "s1", "s2")
-        assert r.oxp.stored == []
+        assert r.scope.stored == []
         assert r.ids("s1") and r.ids("s2")
         warnings = [x for x in caplog.records if NO_ID_WARNING in x.getMessage()]
         assert len(warnings) == 1  # once, not once per session
@@ -70,12 +71,12 @@ async def test_the_id_is_read_at_each_write():
     r = Rig(ce_id=lambda: current[0])
     try:
         await finish(r, "s1")
-        assert r.oxp.stored == []
+        assert r.scope.stored == []
         current[0] = LATE_ID
         await finish(r, "s2")
-        assert r.oxp.stored and {b["ce_id"] for b in r.oxp.stored} == {LATE_ID}
+        assert r.scope.stored and {b["ce_id"] for b in r.scope.stored} == {LATE_ID}
         # s1 ended without an id and is not written retroactively
-        assert {b["metadata"]["session_id"] for b in r.oxp.stored} == {"s2"}
+        assert {b["metadata"]["session_id"] for b in r.scope.stored} == {"s2"}
     finally:
         await r.checker.aclose()
 
@@ -129,7 +130,7 @@ async def test_a_non_uuid_id_skips_the_write_and_counts_a_failure(caplog):
     try:
         with caplog.at_level(logging.WARNING):
             await finish(r, "s1")
-        assert r.oxp.stored == []
+        assert r.scope.stored == []
         assert "CE id is not a UUID" in caplog.text
         text = r.metrics.render()
         assert b'cognition_store_writes_total{key="output",outcome="failure"} 0.0' not in text

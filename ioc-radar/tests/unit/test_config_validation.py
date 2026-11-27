@@ -5,11 +5,11 @@ from pydantic import ValidationError
 
 from ioc_radar.config import Settings, format_errors
 
-GOOD = "http://oxp.test:8000"
+GOOD = "http://scope.test:8000"
 
 
 def build(**kw):
-    kw.setdefault("oxp_api_base_url", GOOD)
+    kw.setdefault("scope_api_base_url", GOOD)
     return Settings(_env_file=None, **kw)
 
 
@@ -22,44 +22,47 @@ def errors_for(**kw):
 def test_missing_base_url_names_the_setting():
     with pytest.raises(ValidationError) as exc:
         Settings(_env_file=None)
-    assert any(line.startswith("IOCCE_OXP_API_BASE_URL:") for line in format_errors(exc.value))
+    assert any(line.startswith("IOCCE_SCOPE_API_BASE_URL:") for line in format_errors(exc.value))
 
 
 @pytest.mark.parametrize(
     "url",
-    ["ftp://oxp.test", "oxp.test:8000", "//oxp.test", "http://", "", "file:///etc/passwd"],
+    ["ftp://scope.test", "scope.test:8000", "//scope.test", "http://", "", "file:///etc/passwd"],
 )
 def test_bad_scheme_or_missing_host(url):
-    lines = errors_for(oxp_api_base_url=url)
-    assert len(lines) == 1 and lines[0].startswith("IOCCE_OXP_API_BASE_URL:")
+    lines = errors_for(scope_api_base_url=url)
+    assert len(lines) == 1 and lines[0].startswith("IOCCE_SCOPE_API_BASE_URL:")
 
 
 @pytest.mark.parametrize(
     "url",
     [
-        "http://user:pw@oxp.test",
-        "http://user@oxp.test",
-        "http://:pw@oxp.test",
-        "https://oxp.test/?token=abc",
-        "https://oxp.test/#frag",
+        "http://user:pw@scope.test",
+        "http://user@scope.test",
+        "http://:pw@scope.test",
+        "https://scope.test/?token=abc",
+        "https://scope.test/#frag",
     ],
 )
 def test_userinfo_query_fragment_rejected(url):
-    lines = errors_for(oxp_api_base_url=url)
-    assert lines and lines[0].startswith("IOCCE_OXP_API_BASE_URL:")
+    lines = errors_for(scope_api_base_url=url)
+    assert lines and lines[0].startswith("IOCCE_SCOPE_API_BASE_URL:")
 
 
 @pytest.mark.parametrize(
-    "bad_url", ["http://user:s3cretpw@oxp.test", "https://oxp.test/?token=s3cretpw"]
+    "bad_url", ["http://user:s3cretpw@scope.test", "https://scope.test/?token=s3cretpw"]
 )
 def test_error_output_never_contains_the_supplied_value(bad_url):
-    text = "\n".join(errors_for(oxp_api_base_url=bad_url))
+    text = "\n".join(errors_for(scope_api_base_url=bad_url))
     assert "s3cretpw" not in text and "user" not in text.split(":", 1)[1]
 
 
 def test_trailing_slash_is_stripped():
-    assert build(oxp_api_base_url="http://oxp.test:8000/").oxp_api_base_url == GOOD
-    assert build(oxp_api_base_url="https://gw.test/oxp//").oxp_api_base_url == "https://gw.test/oxp"
+    assert build(scope_api_base_url="http://scope.test:8000/").scope_api_base_url == GOOD
+    assert (
+        build(scope_api_base_url="https://gw.test/scope//").scope_api_base_url
+        == "https://gw.test/scope"
+    )
 
 
 @pytest.mark.parametrize("value", [0, -1, -0.5])
@@ -75,7 +78,7 @@ def test_timeout_must_be_positive(value):
 
 
 def test_non_numeric_interval_from_env(monkeypatch):
-    monkeypatch.setenv("IOCCE_OXP_API_BASE_URL", GOOD)
+    monkeypatch.setenv("IOCCE_SCOPE_API_BASE_URL", GOOD)
     monkeypatch.setenv("IOCCE_CHECK_INTERVAL_SECONDS", "soon")
     with pytest.raises(ValidationError) as exc:
         Settings(_env_file=None)
@@ -102,8 +105,8 @@ def test_multiple_errors_are_all_reported():
 
 
 @pytest.mark.parametrize(
-    "url", ["http://[::1", "http://oxp.test:notaport", "http://oxp.test:99999"]
+    "url", ["http://[::1", "http://scope.test:notaport", "http://scope.test:99999"]
 )
 def test_malformed_url_rejected_without_echoing_it(url):
-    lines = errors_for(oxp_api_base_url=url)
-    assert lines == ["IOCCE_OXP_API_BASE_URL: must be a valid http or https URL"]
+    lines = errors_for(scope_api_base_url=url)
+    assert lines == ["IOCCE_SCOPE_API_BASE_URL: must be a valid http or https URL"]

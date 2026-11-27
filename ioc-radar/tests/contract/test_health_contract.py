@@ -10,9 +10,7 @@ from fastapi.testclient import TestClient
 from ioc_radar.main import create_app
 from tests.conftest import make_result
 
-SPEC = yaml.safe_load(
-    (Path(__file__).parents[3] / "specs/001-oxp-health-monitor/contracts/openapi.yaml").read_text()
-)
+SPEC = yaml.safe_load((Path(__file__).parent / "health_report.openapi.yaml").read_text())
 
 
 def _schema():

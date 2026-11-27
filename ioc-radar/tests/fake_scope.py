@@ -1,6 +1,6 @@
 #  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
 #  SPDX-License-Identifier: Apache-2.0
-"""A minimal in-memory OXP session events endpoint for ``httpx.MockTransport``."""
+"""A minimal in-memory SCOPE session events endpoint for ``httpx.MockTransport``."""
 
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ def make_event(session_id: str, n: int) -> dict:
     }
 
 
-class FakeOxp:
+class FakeScope:
     """Serves ``events[session_id]`` in order, honouring ``start_event_id`` (inclusive) and
     ``limit`` like the real endpoint. Unknown sessions get a 404."""
 

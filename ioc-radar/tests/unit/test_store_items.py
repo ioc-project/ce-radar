@@ -10,9 +10,9 @@ from uuid import UUID
 
 import httpx
 import pytest
-from oxp_client import Client
 
 from ioc_radar.config import Settings
+from ioc_radar.scope_api import ScopeApi, store_item_body
 from ioc_radar.store import (
     STORE_NAMESPACE,
     append_history,
@@ -28,15 +28,11 @@ TRACE = "0123456789abcdef0123456789abcdef"
 
 
 def settings() -> Settings:
-    return Settings(_env_file=None, oxp_api_base_url="http://oxp.test:8000")
+    return Settings(_env_file=None, scope_api_base_url="http://scope.test:8000")
 
 
-def make_client(handler) -> Client:
-    return Client(
-        base_url="http://oxp.test:8000",
-        raise_on_unexpected_status=False,
-        httpx_args={"transport": httpx.MockTransport(handler)},
-    )
+def make_client(handler) -> ScopeApi:
+    return ScopeApi("http://scope.test:8000", 10.0, transport=httpx.MockTransport(handler))
 
 
 def item(value, timestamp="2026-01-01T00:00:00Z"):
@@ -51,7 +47,7 @@ def item(value, timestamp="2026-01-01T00:00:00Z"):
 
 @pytest.mark.parametrize("kind", ["input", "state", "output", "history"])
 def test_items_carry_namespace_ce_id_session_and_trace_but_no_mas_id(kind):
-    body = build_item(CE_ID, "s1", kind, {"a": 1}, TRACE).to_dict()
+    body = store_item_body(build_item(CE_ID, "s1", kind, {"a": 1}, TRACE))
     assert body["namespace"] == f"{STORE_NAMESPACE}.{kind}"  # the kind is in the namespace
     assert body["key"] == "s1"  # the key is the session id, unchanged
     assert UUID(body["ce_id"]) == UUID(CE_ID)
@@ -60,7 +56,7 @@ def test_items_carry_namespace_ce_id_session_and_trace_but_no_mas_id(kind):
 
 
 def test_an_item_without_a_trace_id_has_only_the_session_id():
-    body = build_item(CE_ID, "s1", "input", {}, None).to_dict()
+    body = store_item_body(build_item(CE_ID, "s1", "input", {}, None))
     assert body["metadata"] == {"session_id": "s1"}
 
 
@@ -194,7 +190,7 @@ async def test_an_old_envelope_state_is_returned_unchanged_for_the_service_to_ju
 
 def test_the_history_namespace_and_an_array_value():
     assert item_namespace("history") == "ioc.ce.radar.history"
-    body = build_item(CE_ID, "s1", "history", [{"r": 1}, {"r": 2}], TRACE).to_dict()
+    body = store_item_body(build_item(CE_ID, "s1", "history", [{"r": 1}, {"r": 2}], TRACE))
     assert body["namespace"] == "ioc.ce.radar.history"
     assert body["key"] == "s1"
     assert body["value"] == [{"r": 1}, {"r": 2}]

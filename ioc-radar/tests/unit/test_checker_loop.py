@@ -4,17 +4,17 @@ import asyncio
 
 import httpx
 
-from ioc_radar.checker import OxpChecker
+from ioc_radar.checker import ScopeChecker
 from ioc_radar.config import Settings
 from ioc_radar.sessions import STARTED, SessionStore
 from ioc_radar.state import HealthState
-from tests.fake_oxp import FakeOxp
+from tests.fake_scope import FakeScope
 
 
 def build(handler, interval=7.0, sleep=None, sessions=("s1",), timeout=0.5):
     settings = Settings(
         _env_file=None,
-        oxp_api_base_url="http://oxp.test",
+        scope_api_base_url="http://scope.test",
         check_interval_seconds=interval,
         check_timeout_seconds=timeout,
     )
@@ -28,7 +28,7 @@ def build(handler, interval=7.0, sleep=None, sessions=("s1",), timeout=0.5):
         delays.append(delay)
         await asyncio.sleep(0)
 
-    checker = OxpChecker(
+    checker = ScopeChecker(
         settings,
         state,
         sessions=store,
@@ -45,10 +45,10 @@ async def wait_for(predicate, seconds=2.0):
 
 
 async def test_rounds_repeat_at_configured_interval():
-    oxp = FakeOxp()
-    checker, _, delays = build(oxp, interval=7.0)
+    scope = FakeScope()
+    checker, _, delays = build(scope, interval=7.0)
     checker.start()
-    await wait_for(lambda: len(oxp.requests) >= 3)
+    await wait_for(lambda: len(scope.requests) >= 3)
     await checker.stop()
     assert set(delays) == {7.0}
 
@@ -58,11 +58,11 @@ async def test_status_follows_the_latest_request():
 
     checker, state, _ = build(lambda r: httpx.Response(status["code"], json={}))
     checker.start()
-    await wait_for(lambda: state.oxp_status == "unreachable")
-    status["code"] = 404  # OXP answers again: not unreachable
-    await wait_for(lambda: state.oxp_status == "reachable")
+    await wait_for(lambda: state.scope_status == "unreachable")
+    status["code"] = 404  # SCOPE answers again: not unreachable
+    await wait_for(lambda: state.scope_status == "reachable")
     status["code"] = 500
-    await wait_for(lambda: state.oxp_status == "unreachable")
+    await wait_for(lambda: state.scope_status == "unreachable")
     await checker.stop()
 
 
@@ -76,12 +76,12 @@ async def test_failures_do_not_stop_the_loop():
     checker, state, _ = build(handler)
     checker.start()
     await wait_for(lambda: len(calls) >= 5)
-    assert state.oxp_status == "unreachable"
+    assert state.scope_status == "unreachable"
     await checker.stop()
 
 
 async def test_unexpected_error_in_a_round_does_not_stop_the_loop():
-    checker, _, _ = build(FakeOxp())
+    checker, _, _ = build(FakeScope())
     runs = []
     real = checker.run_round
 
@@ -130,10 +130,10 @@ async def test_stop_cancels_mid_round_and_closes_client():
     checker.start()
     await asyncio.wait_for(started.wait(), 2)
     await asyncio.wait_for(checker.stop(), 2)
-    assert checker.client.get_async_httpx_client().is_closed
+    assert checker.client.is_closed
 
 
 async def test_stop_without_start_closes_client():
-    checker, _, _ = build(FakeOxp())
+    checker, _, _ = build(FakeScope())
     await checker.stop()
-    assert checker.client.get_async_httpx_client().is_closed
+    assert checker.client.is_closed

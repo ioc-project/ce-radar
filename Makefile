@@ -25,7 +25,7 @@ stack-experiment: ## Run a traced experiment from deploy/mad_attack_env/ (instal
 	@uv sync --project mad_attack_env --frozen --extra observability
 	@scripts/bash/stack.sh experiment
 
-stack-store-query: ## Show a session's item stored by the CE (SESSION_ID=<id> required; STORE_ITEM=output[default]|input|state|history; OXP_URL, IOCCE_CE_ID optional: the ce_id to query, default the id CFN issued to the running CE)
+stack-store-query: ## Show a session's item stored by the CE (SESSION_ID=<id> required; STORE_ITEM=output[default]|input|state|history; SCOPE_URL, IOCCE_CE_ID optional: the ce_id to query, default the id CFN issued to the running CE)
 	@scripts/bash/stack.sh store-query
 
 stack-mas-onboard: ## Register a MAS declaration with the management API (MAS_FILE default: HiddenBench colluding; MGMT_URL, WORKSPACE_ID optional; MAS_UPDATE=1 updates an existing MAS)

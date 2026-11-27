@@ -1,10 +1,8 @@
 #  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
 #  SPDX-License-Identifier: Apache-2.0
-# Build from the repository root so the event schema in the ioc-scaling-oxp submodule is reachable:
-#   docker build -f ioc-radar/Dockerfile \
-#     --secret id=ARTIFACTORY_USERNAME,env=ARTIFACTORY_USERNAME \
-#     --secret id=ARTIFACTORY_PASSWORD,env=ARTIFACTORY_PASSWORD .
-# oxp-client comes from the private registry; the credentials are build secrets and never enter a layer.
+# Build from the repository root so the event schema in the scope submodule is reachable:
+#   docker build -f ioc-radar/Dockerfile .
+# Every dependency comes from the public package index; the build needs no credentials.
 FROM python:3.13-slim-trixie AS builder
 
 ENV PYTHONUNBUFFERED=1
@@ -24,8 +22,6 @@ WORKDIR /src
 COPY ioc-radar/pyproject.toml ioc-radar/uv.lock ./
 
 RUN --mount=type=cache,target=/root/.cache/uv \
-    --mount=type=secret,id=ARTIFACTORY_USERNAME,env=UV_INDEX_OUTSHIFT_PYPI_USERNAME \
-    --mount=type=secret,id=ARTIFACTORY_PASSWORD,env=UV_INDEX_OUTSHIFT_PYPI_PASSWORD \
   uv sync --frozen --no-dev --no-install-project
 
 # uv keys its cache of a local project on pyproject.toml, not on the source files, so without
@@ -34,9 +30,11 @@ COPY ioc-radar/LICENSE.txt ./
 COPY ioc-radar/src ./src
 
 RUN --mount=type=cache,target=/root/.cache/uv \
-    --mount=type=secret,id=ARTIFACTORY_USERNAME,env=UV_INDEX_OUTSHIFT_PYPI_USERNAME \
-    --mount=type=secret,id=ARTIFACTORY_PASSWORD,env=UV_INDEX_OUTSHIFT_PYPI_PASSWORD \
   uv sync --frozen --no-dev --no-editable --reinstall-package ioc-radar
+
+# ioc-scope-api lists the ruff linter as a runtime requirement. RADAR imports only the package's
+# model modules, so the linter stays out of the image (the smoke test checks for dev tools).
+RUN uv pip uninstall --python /app/bin/python ruff
 
 FROM python:3.13-slim-trixie AS runner
 
@@ -47,7 +45,7 @@ COPY --from=builder --chown=user:user /app /app
 
 # The event schema is owned by the event exporter (submodule). Rebuild the image after updating it.
 COPY --chown=user:user \
-  ioc-scaling-oxp/event-exporter/internal/otlp/realtime-client-event.schema.json \
+  scope/integrations/cognition-fabric/event-exporter/internal/otlp/realtime-client-event.schema.json \
   /app/schema/realtime-client-event.schema.json
 
 ENV IOCCE_EVENT_SCHEMA_PATH=/app/schema/realtime-client-event.schema.json
@@ -58,7 +56,7 @@ USER user
 EXPOSE 8080 50051
 
 # Same probe as docker-compose.yml, so the image reports health when run without compose.
-# /health only reads in-memory state: it never triggers an OXP check.
+# /health only reads in-memory state: it never triggers a SCOPE check.
 HEALTHCHECK --interval=15s --timeout=5s --start-period=10s --retries=3 \
   CMD ["/app/bin/python", "-c", "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:' + os.environ.get('IOCCE_PORT', '8080') + '/health', timeout=3)"]
 

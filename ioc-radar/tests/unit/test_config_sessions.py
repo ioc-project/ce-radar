@@ -5,7 +5,7 @@ from pydantic import ValidationError
 
 from ioc_radar.config import Settings, format_errors
 
-BASE = {"_env_file": None, "oxp_api_base_url": "http://oxp.test:8000"}
+BASE = {"_env_file": None, "scope_api_base_url": "http://scope.test:8000"}
 
 
 def test_defaults():
@@ -48,7 +48,7 @@ def test_bounds_must_be_positive(name, setting, value):
 
 
 @pytest.mark.parametrize("value", [0, 1, -5, 1001])
-def test_page_size_must_be_within_the_oxp_limit(value):
+def test_page_size_must_be_within_the_scope_limit(value):
     with pytest.raises(ValidationError) as exc:
         Settings(**BASE, events_page_size=value)
     (line,) = format_errors(exc.value)

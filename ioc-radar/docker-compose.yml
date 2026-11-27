@@ -7,12 +7,9 @@ services:
     build:
       context: ..
       dockerfile: ioc-radar/Dockerfile
-      secrets:
-        - ARTIFACTORY_USERNAME
-        - ARTIFACTORY_PASSWORD
     environment:
-      IOCCE_OXP_API_BASE_URL: ${IOCCE_OXP_API_BASE_URL:?set IOCCE_OXP_API_BASE_URL to the OXP API base URL}
-      IOCCE_OXP_VERIFY_TLS: ${IOCCE_OXP_VERIFY_TLS:-true}
+      IOCCE_SCOPE_API_BASE_URL: ${IOCCE_SCOPE_API_BASE_URL:?set IOCCE_SCOPE_API_BASE_URL to the SCOPE API base URL}
+      IOCCE_SCOPE_VERIFY_TLS: ${IOCCE_SCOPE_VERIFY_TLS:-true}
       IOCCE_CHECK_INTERVAL_SECONDS: ${IOCCE_CHECK_INTERVAL_SECONDS:-30}
       IOCCE_CHECK_TIMEOUT_SECONDS: ${IOCCE_CHECK_TIMEOUT_SECONDS:-10}
       IOCCE_HOST: ${IOCCE_HOST:-0.0.0.0}
@@ -77,10 +74,3 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
-
-# Build-time only: oxp-client is installed from the private registry (repo outshift-pypi).
-secrets:
-  ARTIFACTORY_USERNAME:
-    environment: ARTIFACTORY_USERNAME
-  ARTIFACTORY_PASSWORD:
-    environment: ARTIFACTORY_PASSWORD

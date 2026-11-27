@@ -30,10 +30,10 @@ class Session:
     max_events: int
     state: SessionState = "running"
     ended_at: datetime | None = None
-    # event_id of the newest stored event; the next request to OXP starts from it.
+    # event_id of the newest stored event; the next request to SCOPE starts from it.
     cursor: str | None = None
     final_pending: bool = False
-    # Earliest time the final request may be sent: OXP may still be indexing events until then.
+    # Earliest time the final request may be sent: SCOPE may still be indexing events until then.
     final_ready_at: datetime | None = None
     # Detection bookkeeping: the cursor and end state the last successful run covered.
     detected_cursor: str | None = None

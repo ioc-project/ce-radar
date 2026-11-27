@@ -15,7 +15,7 @@ from tests.fake_cfn import CE_ID, CFN_ID, FakeCfn, created
 def make_settings(**overrides) -> Settings:
     values = {
         "_env_file": None,
-        "oxp_api_base_url": "http://oxp.test:8000",
+        "scope_api_base_url": "http://scope.test:8000",
         "cfn_url": "http://cfn.test:9002",
         "cfn_retry_interval_seconds": 0.05,
         "cfn_retry_max_attempts": 5,

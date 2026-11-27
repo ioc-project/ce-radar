@@ -12,7 +12,7 @@ JSON = {"content-type": "application/json"}
 
 
 def client(**overrides) -> TestClient:
-    settings = Settings(_env_file=None, oxp_api_base_url="http://oxp.test:8000", **overrides)
+    settings = Settings(_env_file=None, scope_api_base_url="http://scope.test:8000", **overrides)
     return TestClient(create_app(settings, run_checker=False))
 
 
