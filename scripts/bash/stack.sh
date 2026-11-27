@@ -30,13 +30,13 @@ WAIT_TIMEOUT=600
 RECOMMENDED_DOCKER_GIB=8
 
 # Settings files: "<file>|<template>|<keys the developer must fill in>".
-SETTINGS_FILES=".env|.env.example|
-cognition-fabric/.env|cognition-fabric/.env.example|OPENAI_API_KEY AI_GATEWAY_API_KEY AI_GATEWAY_BASE_URL NEXTAUTH_SECRET"
+SETTINGS_FILES=".env|.env.example|OPENAI_API_KEY AI_GATEWAY_API_KEY AI_GATEWAY_BASE_URL NEXTAUTH_SECRET"
 
-# Submodule files that must exist (FR-012): "<submodule path>|<file inside it>".
-SUBMODULE_FILES="cognition-fabric|cognition-fabric/deploy/docker-compose.yml"
+# The vendored platform compose file (feature 016: copied from ioc-project/cognition-fabric into deploy/,
+# see deploy/cognition-fabric.lock) must exist.
+VENDORED_COMPOSE="deploy/docker-compose.yml"
 
-# Services this repo depends on in the merged config; a submodule update could remove one.
+# Services this repo depends on in the merged config; a re-copy of the platform files could remove one.
 REQUIRED_SERVICES="ioc-analytics-api ioc-scale-db ioc-scale-cfn-svc ioc-scale-cf-mgmt-svc clickhouse-server otel-collector event-exporter ioc-radar"
 
 # Published host ports and the service that publishes each (override with STACK_PORTS in tests).
@@ -49,7 +49,7 @@ die() {
 }
 
 # Compose resolves relative paths in an included file against that file's directory
-# (cognition-fabric/deploy/ for the platform), so the
+# (deploy/ for the platform), so the
 # rules path must be absolute. Exported here so an .env value cannot make it relative.
 export EVENT_EXPORTER_CONFIG_FILE="$ROOT/deploy/event-exporter-rules.yaml"
 
@@ -63,18 +63,10 @@ compose() {
   docker compose --env-file "$(env_file)" "$@"
 }
 
-check_submodules() {
-  local path file missing=""
-  while IFS='|' read -r path file; do
-    [ -n "$path" ] || continue
-    [ -f "$file" ] || missing="$missing
-  $path (expected $file)"
-  done <<EOF
-$SUBMODULE_FILES
-EOF
-  [ -z "$missing" ] ||
-    die "required submodule(s) not checked out:$missing
-Fetch them with: git submodule update --init --recursive"
+check_vendored() {
+  [ -f "$VENDORED_COMPOSE" ] ||
+    die "the vendored platform compose file is missing: $VENDORED_COMPOSE
+Restore it with: git checkout -- deploy"
 }
 
 # Value of KEY in a KEY=value file: last assignment wins; quotes and trailing comments removed.
@@ -140,7 +132,7 @@ check_compose_version() {
   fi
 }
 
-# A submodule update can rename or remove a service this repo relies on.
+# A re-copy of the platform files can rename or remove a service this repo relies on.
 check_required_services() {
   local services err missing="" s
   err="$(mktemp "${TMPDIR:-/tmp}/stack-config.XXXXXX")"
@@ -161,7 +153,7 @@ $s
     esac
   done
   [ -z "$missing" ] ||
-    die "service(s) missing from the merged compose config:$missing. A submodule update probably removed or renamed them; check the submodule changes and update docker-compose.yml."
+    die "service(s) missing from the merged compose config:$missing. A re-copy of deploy/docker-compose.yml probably removed or renamed them; check the changes to it and update docker-compose.yml."
 }
 
 warn_low_docker_memory() {
@@ -223,7 +215,7 @@ ENDPOINTS
 }
 
 cmd_setup() {
-  check_submodules
+  check_vendored
   local file template keys unfilled
   while IFS='|' read -r file template keys; do
     if [ -f "$file" ]; then
@@ -237,9 +229,15 @@ cmd_setup() {
 $SETTINGS_FILES
 EOF
   # The CF management service mounts this directory read-only; compose would otherwise create it as root.
-  mkdir -p cognition-fabric/deploy/.secrets
+  mkdir -p deploy/.secrets
   unfilled="$(unfilled_settings)"
   echo
+  # The former submodule directory, if still on disk, is untracked and holds the old .env: only mention it.
+  if [ -d cognition-fabric ]; then
+    echo "Note: cognition-fabric/ is the former submodule and is no longer used; settings now live in .env."
+    echo "Copy any values you changed into .env, then delete it (see docs/migrations/016-vendor-cognition-fabric-compose.md)."
+    echo
+  fi
   if [ -n "$unfilled" ]; then
     echo "Values you still have to fill in (model gateway credentials, UI secret):"
     printf '%s\n' "$unfilled" | sed 's/^/  /'
@@ -250,7 +248,7 @@ EOF
 }
 
 cmd_up() {
-  check_submodules
+  check_vendored
   check_settings
   check_compose_version
   check_required_services
@@ -504,7 +502,7 @@ cmd_mas_onboard() {
 }
 
 cmd_build_ce() {
-  check_submodules
+  check_vendored
   check_compose_version
   compose build ioc-radar
 }

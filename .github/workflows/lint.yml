@@ -36,10 +36,15 @@ jobs:
           LINTER_RULES_PATH: ".github/linters"
           # Not linted (keep in sync with the Makefile and .github/linters/.ruff.toml):
           # invalid JSON test inputs, generated protobuf code, generated skill files,
-          # upstream spec-kit command templates and the specs directory
+          # upstream spec-kit command templates, the specs directory and the verbatim platform copies
+          # listed in deploy/cognition-fabric.lock
           FILTER_REGEX_EXCLUDE: ".*/(\
             tests/fixtures/events/invalid/invalid_json__(empty|not-json)\\.json|\
             generated/.*|\
+            deploy/(otel-collector-config|event-exporter-config)\\.yaml|\
+            deploy/docker-compose\\.yml|\
+            deploy/demo-ce/config/config\\.json|\
+            deploy/(docker-db|scripts)/.*|\
             specs/.*|\
             \\.genreleases/.*|\
             \\.claude/skills/.*|\

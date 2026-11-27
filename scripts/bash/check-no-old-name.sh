@@ -7,7 +7,9 @@
 #   Prints file:line of every match and exits 1; prints nothing and exits 0 when clean.
 #   Matching is case-insensitive.
 #   Excludes specs/ (history), docs/migrations/ (the migration notes have to name the old names),
-#   the submodules, this script and its test (they have to contain the patterns).
+#   the files listed under "files:" in deploy/cognition-fabric.lock (verbatim copies of upstream
+#   platform files, changed only by re-copying, so their names are not ours to rename), this script
+#   and its test (they have to contain the patterns).
 #   ALLOW lists names that another project owns: one "path<TAB>regex" per line, each with a comment.
 #   The allowed text is cut out of a line of that file and the rest is checked again, so a line
 #   that also holds a retired name still fails.
@@ -30,10 +32,20 @@ ALLOW="$(printf '%s\n' \
   'ioc-radar/tests/contract/health_report.openapi.yaml	[0-9][0-9][0-9]-[a-z0-9-]*oxp[a-z0-9-]*' \
   'scripts/bash/test-stack.sh	oxp-worker-norm|cisco-eti/oxp/')"
 
+# Pathspec exclusions for the vendored files (empty array expansion is safe on bash 3.2 this way).
+VENDORED=()
+if [ -f deploy/cognition-fabric.lock ]; then
+  while IFS= read -r f; do
+    [ -n "$f" ] && VENDORED+=(":!$f")
+  done <<EOF_LOCK
+$(awk 'f && NF {print} /^files:/ {f=1}' deploy/cognition-fabric.lock)
+EOF_LOCK
+fi
+
 matches=$(git grep -n -I -i -E "$pattern" -- . \
   ':!specs' \
   ':!docs/migrations' \
-  ':!cognition-fabric' \
+  ${VENDORED[@]+"${VENDORED[@]}"} \
   ':!scripts/bash/check-no-old-name.sh' \
   ':!scripts/bash/test-check-no-old-name.sh' || true)
 

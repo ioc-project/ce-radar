@@ -1,7 +1,7 @@
 #  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
 #  SPDX-License-Identifier: Apache-2.0
 # Allow-list: nothing enters the build context except what the image needs.
-# Keeps .env, .venv, tests, .git and the submodule out of the build (FR-021).
+# Keeps .env, .venv, tests and .git out of the build (FR-021).
 *
 !ioc-radar/pyproject.toml
 !ioc-radar/uv.lock

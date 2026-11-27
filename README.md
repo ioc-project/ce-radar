@@ -1,6 +1,6 @@
 # IoC CE RADAR
 
-Workspace for RADAR (Rogue Agents Detection, Attribution, and Response), the Cognition Engine (CE) side of IoC governance security detections. Its service is `ioc-radar`. The workspace holds the service that receives runtime events from the SCOPE event exporter and watches the SCOPE API, plus the SCOPE and detection-research code it builds on, pulled in as git submodules.
+Workspace for RADAR (Rogue Agents Detection, Attribution, and Response), the Cognition Engine (CE) side of IoC governance security detections. Its service is `ioc-radar`. The workspace holds the service that receives runtime events from the SCOPE event exporter and watches the SCOPE API, plus the full-stack local environment that runs it with the Cognition Fabric platform.
 
 ## Repository layout
 
@@ -8,22 +8,12 @@ Workspace for RADAR (Rogue Agents Detection, Attribution, and Response), the Cog
 |------|------------|
 | [`ioc-radar/`](ioc-radar/README.md) | The application in this repo (its event schema, `schema/`, is copied from the SCOPE repository and checked against it in CI): a FastAPI service (Python 3.13, uv), including the rogue-agent detector (`ioc_radar.belief_rogue_detector`). Dockerfile and docker-compose included. |
 | [`mad_attack_env/`](mad_attack_env/README.md) | Multi-agent debate generator and attack runner (Python 3.12, uv). Produces the benign and attacked traffic the full stack feeds to the CE. A standalone project with its own tests. |
-| `cognition-fabric/` | Submodule: Cognition Fabric. Its `deploy/docker-compose.yml` is the basis of the full-stack environment (CFN, management plane, SCOPE API and workers, Postgres, RabbitMQ, Neo4j, ClickHouse, OTel collector). Read only; not modified here. |
+| `deploy/` (vendored files) | Verbatim copies of the Cognition Fabric platform's compose file and the files it mounts or builds (`docker-compose.yml`, `otel-collector-config.yaml`, `scripts/`, `docker-db/`, ...), listed in [`deploy/cognition-fabric.lock`](deploy/cognition-fabric.lock) with their source commit. See [Vendored platform files](#vendored-platform-files). |
 | `docker-compose.yml`, `deploy/`, `.env.example`, `scripts/bash/stack.sh` | The [full-stack local environment](#full-stack-local-environment): root compose file, collector config and compose overrides, exporter rules, and the script behind `make stack-*`. |
 | [`specs/`](specs/) | Feature specs (spec, plan, research, contracts, tasks) for each feature. |
 | [`docs/plans/`](docs/plans/) | Living docs: [constitution](docs/plans/CONSTITUTION.md), [architecture](docs/plans/ARCHITECTURE.md), [testing](docs/plans/TESTING.md), [specs conventions](docs/plans/SPECS.md). |
 | `.specify/`, `.claude/`, `.agents/`, `.cursor/` | Spec-kit templates and generated agent skills. |
 | `.github/workflows/` | CI (see below). |
-
-Clone with submodules, or initialise them afterwards:
-
-```bash
-git clone --recurse-submodules <repo-url>
-# or, in an existing clone
-git submodule update --init
-```
-
-The container build needs at least `scope` checked out.
 
 ## The service
 
@@ -72,32 +62,32 @@ uv run mypy              # strict
 
 ## Full-stack local environment
 
-One command starts the whole pipeline on your machine: the platform from `cognition-fabric/deploy/docker-compose.yml` (CFN, management plane and UI, SCOPE API and workers, Postgres, RabbitMQ, Neo4j, ClickHouse, OTel collector), the SCOPE event exporter (a published image, part of the platform compose), and the CE service, which registers with CFN. Traffic comes from `mad_attack_env` (`make stack-experiment`), run from the host. Events flow experiment → collector → event exporter → `POST /callback` on the CE. The CF compose's demo CE (profile `demo-ce`, set in `deploy/docker-compose.cf-overrides.yml`) are not started. Service definitions come from their own compose files (see [the architecture notes](docs/plans/ARCHITECTURE.md)); the submodules are not modified.
+One command starts the whole pipeline on your machine: the platform from `deploy/docker-compose.yml`, a vendored copy of the Cognition Fabric compose file (CFN, management plane and UI, SCOPE API and workers, Postgres, RabbitMQ, Neo4j, ClickHouse, OTel collector), the SCOPE event exporter (a published image, part of the platform compose), and the CE service, which registers with CFN. Traffic comes from `mad_attack_env` (`make stack-experiment`), run from the host. Events flow experiment → collector → event exporter → `POST /callback` on the CE. The CF compose's demo CE (profile `demo-ce`, set in `deploy/docker-compose.cf-overrides.yml`) are not started. Service definitions come from their own compose files (see [the architecture notes](docs/plans/ARCHITECTURE.md)); the vendored platform files are changed only by re-copying them from upstream.
 
 **Prerequisites**
 
 - Docker Desktop (or Colima) on macOS with Docker Compose 2.24 or newer. Linux is not supported: the CF workers reach the SCOPE API through `host.docker.internal`.
 - **About 8 GiB of memory for Docker** (Docker Desktop > Settings > Resources; with Colima, `colima stop && colima start --cpu 4 --memory 8`, because its default VM is 2 GiB). On a 2 GiB VM, ClickHouse and RabbitMQ were OOM-killed shortly after a start that reported success. `make stack-up` prints a warning below 8 GiB; the threshold is a recommendation, not a measured minimum.
 - Signed in to the image registry once: `docker login ghcr.io`.
-- The CF images are prebuilt on GHCR; only the CE is built locally. Tags and platforms (`DOCKER_DEFAULT_PLATFORM`, `SCOPE_INFRA_PLATFORM`, `SCOPE_EVENT_EXPORTER_IMG_TAG`) are set in `cognition-fabric/.env`.
-- A model gateway key and base URL, and a value for `NEXTAUTH_SECRET`, in `cognition-fabric/.env`.
+- The CF images are prebuilt on GHCR; only the CE is built locally. Tags and platforms (`DOCKER_DEFAULT_PLATFORM`, `SCOPE_INFRA_PLATFORM`, `SCOPE_EVENT_EXPORTER_IMG_TAG`) are set in `.env`.
+- A model gateway key and base URL, and a value for `NEXTAUTH_SECRET`, in `.env`.
 - `uv` and `make` for the experiments.
 
 **Steps**
 
 ```bash
-git clone --recurse-submodules https://github.com/cisco-eti/radar && cd radar   # 1
-make stack-setup                                                                # 2 creates the settings files, lists what is blank
-$EDITOR cognition-fabric/.env                                                            # 3 gateway keys and URL, NEXTAUTH_SECRET
+git clone https://github.com/cisco-eti/radar && cd radar                        # 1
+make stack-setup                                                                # 2 creates .env, lists what is blank
+$EDITOR .env                                                                     # 3 gateway keys and URL, NEXTAUTH_SECRET
 make stack-up                                                                           # 4 waits until services are ready
 curl -s localhost:9100/health                                                           # 5 CE health; "scope": "reachable" once the SCOPE API is up
 ```
 
-`make stack-up` checks submodules, settings, Compose version and free ports first and names whatever is missing. A first start downloads images and builds the CE and exporter images; later starts take under a minute.
+`make stack-up` checks the vendored compose file, settings, Compose version and free ports first and names whatever is missing. A first start downloads images and builds the CE and exporter images; later starts take under a minute.
 
 | Target | What it does |
 |--------|--------------|
-| `make stack-setup` | Creates `.env` and `cognition-fabric/.env` from their templates if absent (and `cognition-fabric/deploy/.secrets/`), never overwrites, never writes credentials. |
+| `make stack-setup` | Creates `.env` from `.env.example` if absent (and `deploy/.secrets/`), never overwrites, never writes credentials. `.env.example` holds this repo's `IOCCE_*` settings and, below them, the platform's own template. |
 | `make stack-up` | Starts everything and waits until ready; prints the endpoints. |
 | `make stack-down` | Removes containers and networks; **keeps** stored data (the CF named volumes). |
 | `make stack-clean` | Same as `stack-down`, and **deletes** the stored data. |
@@ -120,18 +110,24 @@ curl -s localhost:9100/metrics | grep '^callback_events_total'       # counts pe
 **Troubleshooting**
 
 - *CE stopped or unreachable*: everything else keeps running. The exporter logs `callback to http://ioc-radar:9100/callback failed: ... connection refused` (`docker compose logs event-exporter`) for each missed delivery.
-- *Wrong or missing gateway credentials*: the platform, collector and CE still start; the SCOPE workers that call the model fail or restart. Fix the key and URL in `cognition-fabric/.env` and run `make stack-up` again.
+- *Wrong or missing gateway credentials*: the platform, collector and CE still start; the SCOPE workers that call the model fail or restart. Fix the key and URL in `.env` and run `make stack-up` again.
 - *Image pull denied*: run `docker login ghcr.io`.
 - *`ioc-analytics-api` (the SCOPE API) unreachable for a minute or two after start*: it waits for Neo4j, Postgres and ClickHouse; the CE health check turns `reachable` on its next 30 s cycle.
 - *CE not listed in CFN*: registration retries in the background (`docker compose logs ioc-radar`); check that `ioc-scale-cfn-svc` is healthy.
 - Containers disappearing after a start: check Docker's memory limit (see prerequisites).
 
-**Migrating from the old layout** (the platform used to come from a standalone deployment submodule at the repo root, now removed; `cognition-fabric` replaces it)
+### Vendored platform files
 
-1. Before updating, note the four values in the `.env` file of the old deployment submodule (`OPENAI_API_KEY`, `AI_GATEWAY_API_KEY`, `AI_GATEWAY_BASE_URL`, `NEXTAUTH_SECRET`). That untracked file goes away with the old directory, and no script copies it.
-2. Update the submodules: `git submodule update --init --recursive`. If a stale directory of the old submodule is left at the repo root, delete it; the stack ignores it.
-3. Run `make stack-setup`: it creates `cognition-fabric/.env` and `cognition-fabric/deploy/.secrets/`.
-4. Put the four values in `cognition-fabric/.env`, then run `make stack-up`.
+The platform compose file and the files it mounts or builds are copied byte for byte from [`ioc-project/cognition-fabric`](https://github.com/ioc-project/cognition-fabric) (its `deploy/` folder) into this repository's `deploy/` folder: same relative paths, so the platform file's own `env_file: ../.env` is this repo's `.env`. [`deploy/cognition-fabric.lock`](deploy/cognition-fabric.lock) records the source repository, the source commit and every copied file (`deploy/Makefile`, `README.md`, `.gitignore` and `enforcement/` of the upstream folder are not used and not copied). The platform block of `.env.example` (between its BEGIN and END lines) is upstream's `.env.example`, verbatim.
+
+These files change only by re-copying. `scripts/bash/check-compose-drift.sh` (in `make ci` and the `compose-drift` job of `.github/workflows/schema-drift.yml`, which also runs twice a week) fails when a copied file or the template block differs from upstream `main`, and prints how to update. The license-header, old-name and lint checks skip the copied files.
+
+**Migrating from the `cognition-fabric` submodule** (details in [the migration note](docs/migrations/016-vendor-cognition-fabric-compose.md))
+
+1. Back up `cognition-fabric/.env`: it is untracked and holds your gateway key. Nothing deletes it for you.
+2. Pull. The submodule is gone from the index; the directory stays on disk as an untracked leftover that the stack ignores.
+3. Run `make stack-setup`: it creates `.env` from the merged `.env.example` (an existing `.env` is kept; add the platform keys from `.env.example` to it by hand).
+4. Copy the values you changed (at least `OPENAI_API_KEY`, `AI_GATEWAY_API_KEY`, `AI_GATEWAY_BASE_URL`, `NEXTAUTH_SECRET`) from the backup into `.env`, run `make stack-up`, then delete `cognition-fabric/`.
 
 ## Upgrading from the previous project name
 

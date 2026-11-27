@@ -82,20 +82,17 @@ cleanup_fixture() { [ -n "$FIXTURE" ] && rm -rf "$FIXTURE"; FIXTURE=""; }
 
 # --- config tests (run against the real tree: include paths are relative to it) ---
 
-# The compose files require two settings files: the CF compose file's own
-# cognition-fabric/.env and this repo's .env (env_file in docker-compose.yml). A fresh clone has
-# neither. Create each from its .env.example template only when absent and remove exactly what was
-# created on exit. Both paths are git-ignored. The values do not matter: compose only needs the
-# files to exist, and interpolation comes from --env-file .env.example.
+# The compose files require one settings file: this repo's .env (env_file in docker-compose.yml, and
+# `../.env` in the vendored platform compose file, which resolves to it from deploy/). A fresh clone has
+# none. Create it from the .env.example template only when absent and remove exactly what was created on
+# exit. The path is git-ignored. The values do not matter: compose only needs the file to exist, and
+# interpolation comes from --env-file .env.example.
 CREATED_ENVS=""
-ensure_submodule_envs() {
-  local f
-  for f in cognition-fabric/.env .env; do
-    if [ ! -e "$ROOT/$f" ]; then
-      cp "$ROOT/$f.example" "$ROOT/$f"
-      CREATED_ENVS="$CREATED_ENVS $ROOT/$f"
-    fi
-  done
+ensure_envs() {
+  if [ ! -e "$ROOT/.env" ]; then
+    cp "$ROOT/.env.example" "$ROOT/.env"
+    CREATED_ENVS="$CREATED_ENVS $ROOT/.env"
+  fi
 }
 remove_created_envs() {
   local f
@@ -109,7 +106,7 @@ CONFIG_ERR=""
 CONFIG_RC=0
 load_config() {
   [ -n "$CONFIG_JSON" ] && return 0
-  ensure_submodule_envs
+  ensure_envs
   CONFIG_ERR="$(mktemp "${TMPDIR:-/tmp}/stack-cfg.XXXXXX")"
   CONFIG_JSON="$(cd "$ROOT" && EVENT_EXPORTER_CONFIG_FILE="$ROOT/deploy/event-exporter-rules.yaml" \
     docker compose --env-file .env.example config --format json 2>"$CONFIG_ERR")"
@@ -135,7 +132,7 @@ print("exporter_rules=" + str((os.environ["ROOT"] + "/deploy/event-exporter-rule
 print("exporter_image=" + str(exp.get("image")))
 print("exporter_build=" + str(exp.get("build")))
 col = svcs.get("otel-collector", {})
-print("collector_mounts_ours=" + str(any(str(v.get("source", "")).startswith(os.environ["ROOT"] + "/deploy/") for v in col.get("volumes", []))))
+print("collector_deploy_mounts=" + ",".join(sorted(os.path.relpath(str(v.get("source", "")), os.environ["ROOT"] + "/deploy") for v in col.get("volumes", []) if str(v.get("source", "")).startswith(os.environ["ROOT"] + "/deploy/"))))
 ce = svcs.get("ioc-radar", {}).get("environment", {})
 print("ce_port=" + str(ce.get("IOCCE_PORT")))
 print("ce_scope=" + str(ce.get("IOCCE_SCOPE_API_BASE_URL")))
@@ -169,7 +166,7 @@ test_11_config_wiring() {
   assert_eq "exporter mounts the absolute rules path on /config.yaml (one mount)" "True:1" "$(fact exporter_rules)"
   assert_contains "exporter runs the platform's published image" "$(fact exporter_image)" "scope-cognition-fabric-event-exporter"
   assert_eq "exporter is not built here" "None" "$(fact exporter_build)"
-  assert_eq "collector config comes from the platform (no mount of this repo)" "False" "$(fact collector_mounts_ours)"
+  assert_eq "collector config is the vendored platform file (no other file of this repo is mounted)" "otel-collector-config.yaml" "$(fact collector_deploy_mounts)"
   local old_api="ox""p-api"
   assert_not_contains "retired SCOPE API service name is gone" ",$services," ",$old_api,"
   assert_eq "CE listens on 9100" "9100" "$(fact ce_port)"
@@ -285,15 +282,23 @@ STUB
   chmod +x "$FIXTURE/bin/docker"
 }
 
-# A complete, valid layout: scripts, template files, submodule markers, filled settings files.
+# Copies the template to $2 with the four required keys filled in (or set to the given values).
+# fill_settings <template> <file> [OPENAI_API_KEY AI_GATEWAY_API_KEY AI_GATEWAY_BASE_URL NEXTAUTH_SECRET]
+fill_settings() {
+  sed -e "s|^OPENAI_API_KEY=.*|OPENAI_API_KEY=${3-test-key}|" \
+    -e "s|^AI_GATEWAY_API_KEY=.*|AI_GATEWAY_API_KEY=${4-test-key}|" \
+    -e "s|^AI_GATEWAY_BASE_URL=.*|AI_GATEWAY_BASE_URL=${5-https://gateway.example.test/v1}|" \
+    -e "s|^NEXTAUTH_SECRET=.*|NEXTAUTH_SECRET=${6-test-secret}|" "$1" >"$2"
+}
+
+# A complete, valid layout: scripts, template file, vendored compose file marker, filled settings file.
 new_stack_fixture() {
   new_fixture
   cp "$ROOT/scripts/bash/stack.sh" "$FIXTURE/scripts/bash/stack.sh" 2>/dev/null
   cp "$ROOT/.env.example" "$FIXTURE/.env.example"
-  cp "$ROOT/.env.example" "$FIXTURE/.env"
-  mkdir -p "$FIXTURE/cognition-fabric/deploy" "$FIXTURE/ioc-radar"
-  : >"$FIXTURE/cognition-fabric/deploy/docker-compose.yml"
-  printf 'OPENAI_API_KEY=test-key\nAI_GATEWAY_API_KEY=test-key\nAI_GATEWAY_BASE_URL=https://gateway.example.test/v1\nNEXTAUTH_SECRET=test-secret\n' >"$FIXTURE/cognition-fabric/.env"
+  fill_settings "$ROOT/.env.example" "$FIXTURE/.env"
+  mkdir -p "$FIXTURE/deploy" "$FIXTURE/ioc-radar"
+  : >"$FIXTURE/deploy/docker-compose.yml"
   write_docker_stub
   : >"$FIXTURE/docker.log"
 }
@@ -392,12 +397,12 @@ test_25_up_service_not_ready() {
   cleanup_fixture
 }
 
-test_26_up_missing_service_after_submodule_update() {
+test_26_up_missing_service_after_platform_update() {
   new_stack_fixture
   run_stack up "STACK_PORTS=59999:x" "STUB_SERVICES=ioc-analytics-api ioc-scale-db ioc-scale-cfn-svc ioc-scale-cf-mgmt-svc otel-collector clickhouse-server ioc-radar"
   assert_nonzero "missing service fails" "$RC"
   assert_contains "names the missing service" "$OUT" "event-exporter"
-  assert_contains "says a submodule update removed it" "$OUT" "submodule"
+  assert_contains "says a platform file update removed it" "$OUT" "deploy/docker-compose.yml"
   assert_not_contains "no container started" "$(docker_calls)" " up "
   cleanup_fixture
 }
@@ -430,16 +435,15 @@ test_29_up_warns_on_low_docker_memory() {
   cleanup_fixture
 }
 
-# --- setup, submodule and credential checks (US3) ---
+# --- setup, vendored-file and credential checks (US3) ---
 
-# Fresh clone: templates present, no settings files yet.
+# Fresh clone: template present, no settings file yet.
 new_setup_fixture() {
   new_stack_fixture
-  rm -f "$FIXTURE/.env" "$FIXTURE/cognition-fabric/.env"
-  cp "$ROOT/cognition-fabric/.env.example" "$FIXTURE/cognition-fabric/.env.example"
+  rm -f "$FIXTURE/.env"
 }
 
-SETTINGS_FILES=".env cognition-fabric/.env"
+SETTINGS_FILES=".env"
 
 settings_sums() {
   local f
@@ -456,12 +460,11 @@ test_30_setup_creates_files() {
     assert_mode_600 "mode 0600 on $f" "$FIXTURE/$f"
   done
   assert_same_file ".env is an unmodified copy of its template" "$FIXTURE/.env.example" "$FIXTURE/.env"
-  assert_same_file "CF .env is an unmodified copy" "$FIXTURE/cognition-fabric/.env.example" "$FIXTURE/cognition-fabric/.env"
-  assert_contains "lists CF key to fill in" "$OUT" "cognition-fabric/.env: OPENAI_API_KEY"
-  assert_contains "lists CF gateway key" "$OUT" "cognition-fabric/.env: AI_GATEWAY_API_KEY"
-  assert_contains "lists CF gateway URL" "$OUT" "cognition-fabric/.env: AI_GATEWAY_BASE_URL"
-  assert_contains "lists the UI secret" "$OUT" "cognition-fabric/.env: NEXTAUTH_SECRET"
-  assert_eq "creates the CF secrets directory" "yes" "$([ -d "$FIXTURE/cognition-fabric/deploy/.secrets" ] && echo yes)"
+  assert_contains "lists the key to fill in" "$OUT" ".env: OPENAI_API_KEY"
+  assert_contains "lists the gateway key" "$OUT" ".env: AI_GATEWAY_API_KEY"
+  assert_contains "lists the gateway URL" "$OUT" ".env: AI_GATEWAY_BASE_URL"
+  assert_contains "lists the UI secret" "$OUT" ".env: NEXTAUTH_SECRET"
+  assert_eq "creates the secrets directory" "yes" "$([ -d "$FIXTURE/deploy/.secrets" ] && echo yes)"
   assert_not_contains "no docker call in setup" "$(docker_calls)" "compose"
   cleanup_fixture
 }
@@ -469,29 +472,29 @@ test_30_setup_creates_files() {
 test_31_setup_is_idempotent_and_never_overwrites() {
   new_setup_fixture
   run_stack setup
-  printf 'CUSTOM=1\n' >>"$FIXTURE/cognition-fabric/.env"
+  printf 'CUSTOM=1\n' >>"$FIXTURE/.env"
   local before after
   before="$(settings_sums)"
   run_stack setup
   after="$(settings_sums)"
   assert_eq "second run changes no file" "$before" "$after"
-  assert_contains "custom content survives" "$(cat "$FIXTURE/cognition-fabric/.env")" "CUSTOM=1"
+  assert_contains "custom content survives" "$(cat "$FIXTURE/.env")" "CUSTOM=1"
   assert_contains "existing files are reported as kept" "$OUT" "kept"
   cleanup_fixture
 }
 
-test_32_missing_submodule() {
+test_32_missing_vendored_compose_file() {
   new_setup_fixture
-  rm -f "$FIXTURE/cognition-fabric/deploy/docker-compose.yml"
+  rm -f "$FIXTURE/deploy/docker-compose.yml"
   run_stack setup
-  assert_nonzero "setup fails on a missing submodule" "$RC"
-  assert_contains "setup names the path" "$OUT" "cognition-fabric"
-  assert_contains "setup says how to fetch it" "$OUT" "git submodule update --init --recursive"
+  assert_nonzero "setup fails on a missing vendored compose file" "$RC"
+  assert_contains "setup names the path" "$OUT" "deploy/docker-compose.yml"
+  assert_contains "setup says how to restore it" "$OUT" "git checkout -- deploy"
   run_stack up
-  assert_nonzero "up fails on a missing submodule" "$RC"
-  assert_contains "up names the path" "$OUT" "cognition-fabric"
-  assert_contains "up says how to fetch it" "$OUT" "git submodule update --init --recursive"
-  assert_eq "no docker call before the submodule check" "" "$(docker_calls)"
+  assert_nonzero "up fails on a missing vendored compose file" "$RC"
+  assert_contains "up names the path" "$OUT" "deploy/docker-compose.yml"
+  assert_contains "up says how to restore it" "$OUT" "git checkout -- deploy"
+  assert_eq "no docker call before the vendored file check" "" "$(docker_calls)"
   cleanup_fixture
 }
 
@@ -505,15 +508,15 @@ test_32a_retired_submodule_is_ignored() {
   assert_eq "setup succeeds with a stale old directory" "0" "$RC"
   assert_not_contains "setup output never names the old path" "$OUT" "$old"
   assert_eq "setup does not touch the old directory" "" "$(ls -A "$FIXTURE/$old")"
-  rm -f "$FIXTURE/cognition-fabric/deploy/docker-compose.yml"
+  rm -f "$FIXTURE/deploy/docker-compose.yml"
   run_stack up
-  assert_nonzero "up still fails on the missing new submodule" "$RC"
+  assert_nonzero "up still fails on the missing vendored compose file" "$RC"
   assert_not_contains "up output never names the old path" "$OUT" "$old"
   cleanup_fixture
 }
 
-# Feature 015: the event schema is vendored in ioc-radar/schema/, so no submodule other than
-# cognition-fabric is needed: setup and up pass the submodule check without any `scope` directory.
+# Feature 015: the event schema is vendored in ioc-radar/schema/, so no `scope` submodule is needed
+# (feature 016: no submodule at all): setup passes without any `scope` directory.
 test_32b_no_scope_submodule_needed() {
   new_setup_fixture
   assert_eq "the fixture has no scope directory" "" "$(ls -d "$FIXTURE/scope" 2>/dev/null)"
@@ -532,19 +535,40 @@ test_32c_previous_exporter_submodule_is_ignored() {
   run_stack setup
   assert_eq "setup succeeds with a stale old directory" "0" "$RC"
   assert_not_contains "setup output never names the old path" "$OUT" "$old"
-  rm -f "$FIXTURE/cognition-fabric/deploy/docker-compose.yml"
+  rm -f "$FIXTURE/deploy/docker-compose.yml"
   run_stack up
-  assert_nonzero "up still fails on the missing platform submodule" "$RC"
+  assert_nonzero "up still fails on the missing vendored compose file" "$RC"
   assert_not_contains "up output never names the old path" "$OUT" "$old"
+  cleanup_fixture
+}
+
+# Feature 016: a leftover cognition-fabric/ directory (the former submodule, untracked, holding the
+# developer's old .env) is never read, changed or deleted; setup only mentions it.
+test_32d_leftover_cognition_fabric_directory() {
+  new_setup_fixture
+  mkdir -p "$FIXTURE/cognition-fabric/deploy"
+  printf 'OPENAI_API_KEY=old-real-key\nAI_GATEWAY_API_KEY=old-real-key\nAI_GATEWAY_BASE_URL=https://old.example.test/v1\nNEXTAUTH_SECRET=old-real\n' >"$FIXTURE/cognition-fabric/.env"
+  local before
+  before="$(cksum "$FIXTURE/cognition-fabric/.env")"
+  run_stack setup
+  assert_eq "setup succeeds with a leftover directory" "0" "$RC"
+  assert_contains "setup notes the leftover directory" "$OUT" "cognition-fabric/"
+  assert_contains "setup points at the migration note" "$OUT" "docs/migrations/016-vendor-cognition-fabric-compose.md"
+  assert_eq "the leftover .env is unchanged" "$before" "$(cksum "$FIXTURE/cognition-fabric/.env")"
+  assert_contains "the new .env still lists the unfilled keys" "$OUT" ".env: OPENAI_API_KEY"
+  assert_not_contains "old values are never printed" "$OUT" "old-real"
+  run_stack up
+  assert_nonzero "up does not use credentials from the leftover directory" "$RC"
+  assert_contains "up still reports the unfilled key in .env" "$OUT" ".env: OPENAI_API_KEY"
   cleanup_fixture
 }
 
 test_33_up_needs_settings_files() {
   new_stack_fixture
-  rm -f "$FIXTURE/cognition-fabric/.env"
+  rm -f "$FIXTURE/.env"
   run_stack up
-  assert_nonzero "up fails when a settings file is missing" "$RC"
-  assert_contains "names the file" "$OUT" "cognition-fabric/.env"
+  assert_nonzero "up fails when the settings file is missing" "$RC"
+  assert_contains "names the file" "$OUT" ".env"
   assert_contains "points at setup" "$OUT" "make stack-setup"
   assert_eq "no docker call" "" "$(docker_calls)"
   cleanup_fixture
@@ -552,13 +576,13 @@ test_33_up_needs_settings_files() {
 
 test_34_up_blank_credentials() {
   new_stack_fixture
-  printf 'OPENAI_API_KEY=\nAI_GATEWAY_API_KEY=your-api-key-here\nAI_GATEWAY_BASE_URL=https://your-ai-gateway-url.com/v1\nNEXTAUTH_SECRET=real\n' >"$FIXTURE/cognition-fabric/.env"
+  fill_settings "$ROOT/.env.example" "$FIXTURE/.env" "" "your-api-key-here" "https://your-ai-gateway-url.com/v1" "real"
   run_stack up
   assert_nonzero "up fails on blank or placeholder credentials" "$RC"
-  assert_contains "blank key" "$OUT" "cognition-fabric/.env: OPENAI_API_KEY"
-  assert_contains "placeholder gateway key" "$OUT" "cognition-fabric/.env: AI_GATEWAY_API_KEY"
-  assert_contains "placeholder gateway URL" "$OUT" "cognition-fabric/.env: AI_GATEWAY_BASE_URL"
-  assert_not_contains "a filled value is not reported" "$OUT" "cognition-fabric/.env: NEXTAUTH_SECRET"
+  assert_contains "blank key" "$OUT" ".env: OPENAI_API_KEY"
+  assert_contains "placeholder gateway key" "$OUT" ".env: AI_GATEWAY_API_KEY"
+  assert_contains "placeholder gateway URL" "$OUT" ".env: AI_GATEWAY_BASE_URL"
+  assert_not_contains "a filled value is not reported" "$OUT" ".env: NEXTAUTH_SECRET"
   assert_not_contains "values are never printed" "$OUT" "your-api-key-here"
   assert_eq "no docker call before credentials are checked" "" "$(docker_calls)"
   cleanup_fixture
