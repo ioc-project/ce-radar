@@ -98,7 +98,13 @@ export function Layout({
     }
     resetInvestigationRuns();
     queryClient.clear();
-    window.location.reload();
+    try {
+      sessionStorage.removeItem("detective-pages-route");
+    } catch {
+      // Private mode can block sessionStorage; the home redirect still works.
+    }
+    // Reload the applications home, not the current (often deleted) investigation URL.
+    window.location.replace("/#/applications");
   }
 
   function handleInteractiveTour() {

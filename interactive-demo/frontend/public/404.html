@@ -6,13 +6,15 @@
     <title>Detective Agent</title>
     <script>
       (function () {
-        var base = "";
-        var path = window.location.pathname;
-        var route = path || "/";
-        var query = window.location.search;
-        var hash = window.location.hash;
-        sessionStorage.setItem("detective-pages-route", route + query + hash);
-        window.location.replace("/");
+        var path = window.location.pathname || "/";
+        var query = window.location.search || "";
+        var hash = window.location.hash || "";
+        if (hash.indexOf("#/") === 0) {
+          window.location.replace("/" + hash);
+          return;
+        }
+        var route = path + query;
+        window.location.replace(route === "/" ? "/#/applications" : "/#" + route);
       })();
     </script>
   </head>

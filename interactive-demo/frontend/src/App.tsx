@@ -1,4 +1,4 @@
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { HashRouter, Navigate, Route, Routes } from "react-router-dom";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -59,12 +59,9 @@ function PagesRouteRestore() {
 }
 
 export function App() {
-  // Served from the domain root, both locally and on GitHub Pages.
-  const basename = "/";
-
   return (
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter basename={basename}>
+      <HashRouter>
         <ScrollToTop />
         <PagesRouteRestore />
         <InteractiveTour />
@@ -84,7 +81,7 @@ export function App() {
           <Route path="/settings" element={<Settings />} />
           <Route path="*" element={<Navigate to="/applications" replace />} />
         </Routes>
-      </BrowserRouter>
+      </HashRouter>
     </QueryClientProvider>
   );
 }

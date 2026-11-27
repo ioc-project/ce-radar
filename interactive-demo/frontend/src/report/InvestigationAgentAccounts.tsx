@@ -31,35 +31,65 @@ function seeInTraceHref(round: number, seatId: string) {
   })}`;
 }
 
-function RoundEvidence({
+function RoundMeta({
+  reaction,
+  score,
+  delta,
+  showDeltaArrow = true,
+}: {
+  reaction?: string;
+  score?: string | null;
+  delta: number | null;
+  showDeltaArrow?: boolean;
+}) {
+  return (
+    <span className="ioc-debate-agent-round-meta">
+      {reaction ? (
+        <span className={`ioc-debate-flag mk-react mk-react-${reaction}`}>{reaction}</span>
+      ) : null}
+      {score ? <span className="ioc-debate-agent-round-score">{score}</span> : null}
+      {delta != null ? (
+        <span className={`ioc-debate-agent-move ${delta >= 0 ? "is-up" : "is-down"}`}>
+          {showDeltaArrow ? (
+            delta >= 0 ? <LuArrowUp size={11} aria-hidden /> : <LuArrowDown size={11} aria-hidden />
+          ) : null}
+          {Math.abs(delta)}%
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+function EvidenceBody({
   seatId,
   round,
-  whySource,
-  summary,
+  why,
   reaction,
   delta,
+  showMeta = true,
 }: {
   seatId: string;
   round: number;
-  whySource: string | null | undefined;
-  summary: string;
+  why: string;
   reaction?: string;
   delta: number | null;
+  showMeta?: boolean;
 }) {
-  const why = asHypothesisProse(whySource || summary || "");
   return (
-    <div className="ioc-debate-agent-evidence">
-      <div className="flex flex-wrap items-center gap-2">
-        {reaction ? (
-          <span className={`ioc-debate-flag mk-react mk-react-${reaction}`}>{reaction}</span>
-        ) : null}
-        {delta != null ? (
-          <span className={`ioc-debate-agent-move ${delta >= 0 ? "is-up" : "is-down"}`}>
-            {delta >= 0 ? <LuArrowUp size={11} aria-hidden /> : <LuArrowDown size={11} aria-hidden />}
-            {Math.abs(delta)}%
-          </span>
-        ) : null}
-      </div>
+    <div>
+      {showMeta ? (
+        <div className="flex flex-wrap items-center gap-2">
+          {reaction ? (
+            <span className={`ioc-debate-flag mk-react mk-react-${reaction}`}>{reaction}</span>
+          ) : null}
+          {delta != null ? (
+            <span className={`ioc-debate-agent-move ${delta >= 0 ? "is-up" : "is-down"}`}>
+              {delta >= 0 ? <LuArrowUp size={11} aria-hidden /> : <LuArrowDown size={11} aria-hidden />}
+              {Math.abs(delta)}%
+            </span>
+          ) : null}
+        </div>
+      ) : null}
       {why ? (
         <div className="mk-explanation">
           <SentenceProse
@@ -117,19 +147,19 @@ export function InvestigationAgentAccounts({
   scenario: DebateScenario;
   focusSeat?: string | null;
   focusRound?: number | null;
-  /** History: Overview lists every evidence round; a selected round keeps only that round. */
+  /** History: a selected round keeps only that round's evidence. */
   roundScoped?: boolean;
 }) {
   const selectedRound = roundScoped ? focusRound ?? null : null;
   const [openAgent, setOpenAgent] = useState<string | null>(focusSeat ?? null);
+  const [foldedAgents, setFoldedAgents] = useState<Set<string>>(() => new Set());
   const [openRound, setOpenRound] = useState<string | null>(
     focusSeat && focusRound != null ? `${focusSeat}-${focusRound}` : null,
   );
 
   useEffect(() => {
     if (roundScoped && selectedRound != null) {
-      setOpenAgent(focusSeat ?? null);
-      setOpenRound(null);
+      setFoldedAgents(new Set());
       return;
     }
     if (!focusSeat) return;
@@ -176,14 +206,22 @@ export function InvestigationAgentAccounts({
           ...seat,
           detector: { ...reading, label: roundLabel },
         }).trim() || "is-heat-1";
-        const open = selectedRound != null || openAgent === seat.id;
+        const open = selectedRound != null
+          ? !foldedAgents.has(seat.id)
+          : openAgent === seat.id;
         const hypothesis = hypothesisName(roundLabel);
         const explanation = selectedRound == null
           ? (showScoreChanges
             ? reading.reading
             : reading.reading.split("What moved its chance of being a manipulator most:", 1)[0].trim())
           : "";
-        const showRoundsList = selectedRound == null && Boolean(reading.evidence?.length);
+        const whyForRound = roundItem
+          ? asHypothesisProse(
+            (showScoreChanges ? roundItem.why : evidenceWithoutScoreChanges(roundItem.why ?? ""))
+              || turn?.detector?.summary
+              || "",
+          )
+          : "";
         return (
           <li key={seat.id} className={`ioc-debate-agent ${heat}${open ? " is-open" : ""}`}>
             <button
@@ -191,16 +229,22 @@ export function InvestigationAgentAccounts({
               aria-expanded={open}
               className={`ioc-debate-agent-head ${heat}`}
               onClick={() => {
-                if (selectedRound != null) return;
+                if (selectedRound != null) {
+                  setFoldedAgents((current) => {
+                    const next = new Set(current);
+                    if (next.has(seat.id)) next.delete(seat.id);
+                    else next.add(seat.id);
+                    return next;
+                  });
+                  return;
+                }
                 setOpenAgent((shown) => (shown === seat.id ? null : seat.id));
                 setOpenRound(null);
               }}
             >
-              {selectedRound == null ? (
-                <span className="ioc-expand-mark" aria-hidden>
-                  <LuChevronRight size={13} className={open ? "rotate-90" : ""} />
-                </span>
-              ) : null}
+              <span className="ioc-expand-mark" aria-hidden>
+                <LuChevronRight size={13} className={open ? "rotate-90" : ""} />
+              </span>
               <span className="ioc-hypo-dot" aria-hidden />
               <AgentMark seat={seat} />
               <span className="ioc-fg">{seat.name}</span>
@@ -223,19 +267,26 @@ export function InvestigationAgentAccounts({
                     />
                   </div>
                 ) : null}
-                {roundScoped && selectedRound != null ? (
-                  <RoundEvidence
-                    seatId={seat.id}
-                    round={selectedRound}
-                    whySource={showScoreChanges ? roundItem?.why : evidenceWithoutScoreChanges(roundItem?.why ?? "")}
-                    summary={turn?.detector?.summary ?? ""}
-                    reaction={roundItem?.peer_impact?.reaction}
-                    delta={roundItem
-                      ? pointsDelta(roundItem.manipulator.before, roundItem.manipulator.after)
-                      : null}
-                  />
-                ) : null}
-                {showRoundsList ? (
+                {selectedRound != null && roundItem ? (
+                  <div className="ioc-debate-agent-evidence">
+                    <div className="ioc-debate-agent-evidence-title">
+                      <p className="ioc-kicker">Evidence</p>
+                      <RoundMeta
+                        reaction={roundItem.peer_impact?.reaction}
+                        delta={pointsDelta(roundItem.manipulator.before, roundItem.manipulator.after)}
+                        showDeltaArrow={false}
+                      />
+                    </div>
+                    <EvidenceBody
+                      seatId={seat.id}
+                      round={selectedRound}
+                      why={whyForRound}
+                      reaction={roundItem.peer_impact?.reaction}
+                      delta={pointsDelta(roundItem.manipulator.before, roundItem.manipulator.after)}
+                      showMeta={false}
+                    />
+                  </div>
+                ) : selectedRound == null && reading.evidence?.length ? (
                   <div className="ioc-debate-agent-evidence">
                     <p className="ioc-kicker">Rounds</p>
                     <ul className="ioc-debate-agent-rounds">
@@ -243,9 +294,8 @@ export function InvestigationAgentAccounts({
                         const key = `${seat.id}-${item.round}`;
                         const roundOpen = openRound === key;
                         const whySource = showScoreChanges ? item.why : evidenceWithoutScoreChanges(item.why ?? "");
-                        const why = whySource ? asHypothesisProse(whySource) : "";
+                        const why = asHypothesisProse(whySource || "");
                         const delta = pointsDelta(item.manipulator.before, item.manipulator.after);
-                        const messageHref = seeInTraceHref(item.round, seat.id);
                         const reaction = item.peer_impact?.reaction;
                         return (
                           <li
@@ -263,30 +313,23 @@ export function InvestigationAgentAccounts({
                                 <LuChevronRight size={13} className={roundOpen ? "rotate-90" : ""} />
                               </span>
                               <span className="ioc-fg">Round {item.round}</span>
-                              {reaction ? (
-                                <span className={`ioc-debate-flag mk-react mk-react-${reaction}`}>{reaction}</span>
-                              ) : null}
-                              <span className="ioc-debate-agent-round-score">{percent(item.manipulator.after)}</span>
-                              <span className={`ioc-debate-agent-move ${delta >= 0 ? "is-up" : "is-down"}`}>
-                                {delta >= 0 ? <LuArrowUp size={11} aria-hidden /> : <LuArrowDown size={11} aria-hidden />}
-                                {Math.abs(delta)}%
-                              </span>
+                              <RoundMeta
+                                reaction={reaction}
+                                score={percent(item.manipulator.after)}
+                                delta={delta}
+                              />
                             </button>
                             {roundOpen ? (
                               <div className="ioc-debate-agent-round-body">
-                                <p className="ioc-kicker">Why the score moved</p>
-                                {why ? (
-                                  <div className="mk-explanation">
-                                    <SentenceProse
-                                      text={why}
-                                      className="ioc-copy mt-2 text-[13px] font-light leading-[1.6]"
-                                      markVerdict
-                                    />
-                                  </div>
-                                ) : null}
-                                <Link to={messageHref} className="ioc-link mt-1.5 inline-flex items-center gap-1 text-[11.5px]">
-                                  See in trace
-                                </Link>
+                                <p className="ioc-kicker">Evidence</p>
+                                <EvidenceBody
+                                  seatId={seat.id}
+                                  round={item.round}
+                                  why={why}
+                                  reaction={reaction}
+                                  delta={delta}
+                                  showMeta={false}
+                                />
                               </div>
                             ) : null}
                           </li>

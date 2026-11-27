@@ -2805,6 +2805,33 @@ html[data-theme="light"] .ioc-debate-graph .ioc-bubble-arrow.is-on.is-toned {
   border-top: 1px solid var(--ioc-glass-border);
 }
 
+.ioc-debate-agent-evidence-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.ioc-debate-agent-evidence-title .ioc-kicker {
+  margin: 0;
+  color: #a0a5a7;
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+}
+
+.ioc-debate-agent-evidence-title .ioc-debate-agent-round-meta {
+  gap: 0.35rem;
+}
+
+.ioc-debate-agent-evidence-title .ioc-debate-flag {
+  font-size: 10px;
+}
+
+.ioc-debate-agent-evidence-title .ioc-debate-agent-move {
+  font-size: 12px;
+  font-weight: 400;
+}
+
 .ioc-debate-agent-rounds {
   display: flex;
   flex-direction: column;
@@ -2814,7 +2841,7 @@ html[data-theme="light"] .ioc-debate-graph .ioc-bubble-arrow.is-on.is-toned {
 
 .ioc-debate-agent-round-head {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   width: 100%;
   align-items: center;
   gap: 0.4rem;
@@ -2827,6 +2854,17 @@ html[data-theme="light"] .ioc-debate-graph .ioc-bubble-arrow.is-on.is-toned {
   font-family: inherit;
   font-size: 11.5px;
   font-weight: 300;
+}
+
+.ioc-debate-agent-round-head.is-static {
+  cursor: default;
+}
+
+.ioc-debate-agent-round-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-left: auto;
 }
 
 .ioc-debate-agent-round-head.is-key {
