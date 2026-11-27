@@ -112,6 +112,7 @@ curl -s localhost:9100/metrics | grep '^callback_events_total'       # counts pe
 - *CE stopped or unreachable*: everything else keeps running. The exporter logs `callback to http://ioc-radar:9100/callback failed: ... connection refused` (`docker compose logs event-exporter`) for each missed delivery.
 - *Wrong or missing gateway credentials*: the platform, collector and CE still start; the SCOPE workers that call the model fail or restart. Fix the key and URL in `.env` and run `make stack-up` again.
 - *Image pull denied*: run `docker login ghcr.io`.
+- *`compose up` says `container ...-init exited (0)`*: Compose 5.x stops waiting when a one-shot init container (`ioc-scale-db-init`, `scope-clickhouse-init`, `scope-rabbitmq-init`) finishes. `make stack-up` tolerates a clean exit (code 0): it then waits until every other container is running and healthy, and fails on any other state, an exit with another code, or after `STACK_WAIT_TIMEOUT` seconds (default 600).
 - *`ioc-analytics-api` (the SCOPE API) unreachable for a minute or two after start*: it waits for Neo4j, Postgres and ClickHouse; the CE health check turns `reachable` on its next 30 s cycle.
 - *CE not listed in CFN*: registration retries in the background (`docker compose logs ioc-radar`); check that `ioc-scale-cfn-svc` is healthy.
 - Containers disappearing after a start: check Docker's memory limit (see prerequisites).

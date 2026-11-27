@@ -389,11 +389,68 @@ test_24_up_registry_denied() {
 test_25_up_service_not_ready() {
   new_stack_fixture
   run_stack up "STACK_PORTS=59999:x" "STUB_UP_FAIL=dependency failed to start: container neo4j is unhealthy" \
-    "STUB_PS_ALL=norm running \nneo4j running starting\nredis running healthy\nmce exited \n"
+    "STUB_PS_ALL=norm|running||0\nneo4j|running|starting|0\nredis|running|healthy|0\nmce|exited||1\n"
   assert_nonzero "unready service fails" "$RC"
   assert_contains "names the unhealthy service" "$OUT" "neo4j"
   assert_contains "names the exited service" "$OUT" "mce"
   assert_not_contains "does not list a healthy service" "$OUT" "redis running"
+  cleanup_fixture
+}
+
+# Compose 5.x `up --wait` stops with "container X exited (0)" when a one-shot init container
+# (restart: "no") finishes. That is not a failure when every other container is ready; any other
+# problem, or a failure that is not about a clean exit, still fails.
+CLEAN_EXIT_FAIL="container ioc-scale-scope-rabbitmq-init exited (0)"
+READY_PS="norm|running||0\nneo4j|running|healthy|0\ninit|exited||0\nscope-init|exited||0\n"
+
+test_25a_up_ignores_clean_exit_of_one_shot_containers() {
+  new_stack_fixture
+  run_stack up "STACK_PORTS=59999:x" "STUB_UP_FAIL=$CLEAN_EXIT_FAIL" "STUB_PS_ALL=$READY_PS"
+  assert_eq "up succeeds when only one-shot containers exited with code 0" "0" "$RC"
+  assert_contains "says why the wait stopped" "$OUT" "exited with code 0"
+  assert_contains "endpoint table is printed" "$OUT" "http://localhost:9100/health"
+  cleanup_fixture
+}
+
+test_25b_up_still_fails_on_a_failed_exit() {
+  new_stack_fixture
+  run_stack up "STACK_PORTS=59999:x" "STUB_UP_FAIL=$CLEAN_EXIT_FAIL" "STUB_PS_ALL=${READY_PS}mce|exited||1\n"
+  assert_nonzero "an exit with a non-zero code fails" "$RC"
+  assert_contains "names the failed container" "$OUT" "mce"
+  assert_contains "shows its exit code" "$OUT" "exit 1"
+  cleanup_fixture
+}
+
+test_25c_up_still_fails_on_an_unhealthy_service() {
+  new_stack_fixture
+  run_stack up "STACK_PORTS=59999:x" "STUB_UP_FAIL=$CLEAN_EXIT_FAIL" "STUB_PS_ALL=${READY_PS}api|running|unhealthy|0\n"
+  assert_nonzero "an unhealthy service fails" "$RC"
+  assert_contains "names it" "$OUT" "api running unhealthy"
+  cleanup_fixture
+}
+
+test_25d_up_fails_when_nothing_is_running() {
+  new_stack_fixture
+  run_stack up "STACK_PORTS=59999:x" "STUB_UP_FAIL=$CLEAN_EXIT_FAIL" "STUB_PS_ALL="
+  assert_nonzero "no containers at all fails" "$RC"
+  cleanup_fixture
+}
+
+test_25e_up_does_not_mask_other_failures() {
+  new_stack_fixture
+  # A failure that is not about a clean exit (here a build error) must fail even when the containers
+  # of an earlier run look ready.
+  run_stack up "STACK_PORTS=59999:x" "STUB_UP_FAIL=failed to solve: process did not complete successfully: exit code: 1" "STUB_PS_ALL=$READY_PS"
+  assert_nonzero "a build failure fails even if the old containers look ready" "$RC"
+  cleanup_fixture
+}
+
+test_25f_up_waits_for_starting_services_then_gives_up() {
+  new_stack_fixture
+  run_stack up "STACK_PORTS=59999:x" "STUB_UP_FAIL=$CLEAN_EXIT_FAIL" "STUB_PS_ALL=${READY_PS}api|running|starting|0\n" \
+    STACK_WAIT_TIMEOUT=1 STACK_POLL_SECONDS=1
+  assert_nonzero "a service that stays in 'starting' fails after the timeout" "$RC"
+  assert_contains "names it" "$OUT" "api running starting"
   cleanup_fixture
 }
 
