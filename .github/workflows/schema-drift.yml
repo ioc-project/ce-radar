@@ -4,7 +4,7 @@ name: schema-drift
 
 # ioc-radar/schema/realtime-client-event.schema.json is copied from the SCOPE repository. This
 # fails when the copy differs from that repository's main branch, so an upstream change shows up
-# as a red run (daily, and on every pull request touching the schema or this check).
+# as a red run (twice a week, and on every pull request touching the schema or this check).
 on:
   pull_request:
     branches: ['main']
@@ -14,7 +14,7 @@ on:
       - 'scripts/bash/test-check-schema-drift.sh'
       - '.github/workflows/schema-drift.yml'
   schedule:
-    - cron: '17 6 * * *'
+    - cron: '17 6 * * 1,4'
   workflow_dispatch:
 
 permissions:

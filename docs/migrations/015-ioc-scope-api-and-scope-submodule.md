@@ -161,4 +161,4 @@ The only file RADAR used from the `scope` submodule was the event schema
 | `scripts/bash/check-no-old-name.sh` | the `:!scope` exclusion is removed |
 | `.gitmodules` | only `cognition-fabric` remains |
 
-Drift: `scripts/bash/check-schema-drift.sh` compares the copy with the `main` branch of `ioc-project/scope` and exits 1 on a difference (2 if the upstream cannot be fetched). It runs in `.github/workflows/schema-drift.yml` daily and on pull requests touching the schema, and as `make ci-schema`. A red run means the SCOPE repository changed the schema: copy the new file, update the source commit and re-run the callback tests.
+Drift: `scripts/bash/check-schema-drift.sh` compares the copy with the `main` branch of `ioc-project/scope` and exits 1 on a difference (2 if the upstream cannot be fetched). It runs in `.github/workflows/schema-drift.yml` twice a week (Monday and Thursday) and on pull requests touching the schema, and as `make ci-schema`. A red run means the SCOPE repository changed the schema: copy the new file, update the source commit and re-run the callback tests.
