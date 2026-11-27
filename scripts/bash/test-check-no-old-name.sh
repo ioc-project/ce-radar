@@ -38,7 +38,7 @@ trap cleanup EXIT
 # check only looks at tracked files.
 new_repo() {
   TMP="$(mktemp -d "${TMPDIR:-/tmp}/check-names.XXXXXX")"
-  mkdir -p "$TMP/scripts/bash" "$TMP/specs" "$TMP/docs/migrations" "$TMP/cognition-fabric" "$TMP/scope" "$TMP/src" "$TMP/deploy"
+  mkdir -p "$TMP/scripts/bash" "$TMP/specs" "$TMP/docs/migrations" "$TMP/cognition-fabric" "$TMP/src" "$TMP/deploy"
   cp "$CHECK" "$TMP/scripts/bash/check-no-old-name.sh"
   printf '# readme\n' >"$TMP/README.md"
   printf 'clean\n' >"$TMP/src/module.py"
@@ -183,13 +183,12 @@ run_check
 assert_rc 1 "a spec folder name in code fails"
 cleanup
 
-# (k) the submodules and history stay excluded for the new names
+# (k) the submodule and history stay excluded for the new names
 new_repo
-printf '%s\n' "$OXP" >"$TMP/scope/file.md"
 printf '%s\n' "$OXP" >"$TMP/specs/old.md"
 printf '%s\n' "$OLD_SUB" >"$TMP/docs/migrations/note.md"
 run_check
-assert_rc 0 "scope/, specs/ and docs/migrations/ are excluded for the new names"
+assert_rc 0 "specs/ and docs/migrations/ are excluded for the new names"
 cleanup
 
 echo

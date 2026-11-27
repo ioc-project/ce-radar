@@ -291,9 +291,8 @@ new_stack_fixture() {
   cp "$ROOT/scripts/bash/stack.sh" "$FIXTURE/scripts/bash/stack.sh" 2>/dev/null
   cp "$ROOT/.env.example" "$FIXTURE/.env.example"
   cp "$ROOT/.env.example" "$FIXTURE/.env"
-  mkdir -p "$FIXTURE/cognition-fabric/deploy" "$FIXTURE/scope/integrations/cognition-fabric/event-exporter/internal/otlp" "$FIXTURE/ioc-radar"
+  mkdir -p "$FIXTURE/cognition-fabric/deploy" "$FIXTURE/ioc-radar"
   : >"$FIXTURE/cognition-fabric/deploy/docker-compose.yml"
-  : >"$FIXTURE/scope/integrations/cognition-fabric/event-exporter/internal/otlp/realtime-client-event.schema.json"
   printf 'OPENAI_API_KEY=test-key\nAI_GATEWAY_API_KEY=test-key\nAI_GATEWAY_BASE_URL=https://gateway.example.test/v1\nNEXTAUTH_SECRET=test-secret\n' >"$FIXTURE/cognition-fabric/.env"
   write_docker_stub
   : >"$FIXTURE/docker.log"
@@ -513,19 +512,14 @@ test_32a_retired_submodule_is_ignored() {
   cleanup_fixture
 }
 
-# Feature 015: the event schema comes from the scope submodule. Without it, setup and up fail
-# naming it and the fetch command, before any docker call.
-test_32b_missing_scope_submodule() {
+# Feature 015: the event schema is vendored in ioc-radar/schema/, so no submodule other than
+# cognition-fabric is needed: setup and up pass the submodule check without any `scope` directory.
+test_32b_no_scope_submodule_needed() {
   new_setup_fixture
-  rm -f "$FIXTURE/scope/integrations/cognition-fabric/event-exporter/internal/otlp/realtime-client-event.schema.json"
+  assert_eq "the fixture has no scope directory" "" "$(ls -d "$FIXTURE/scope" 2>/dev/null)"
   run_stack setup
-  assert_nonzero "setup fails when the scope submodule is missing" "$RC"
-  assert_contains "setup names the submodule" "$OUT" "scope (expected scope/integrations/cognition-fabric/event-exporter/internal/otlp/realtime-client-event.schema.json)"
-  assert_contains "setup says how to fetch it" "$OUT" "git submodule update --init --recursive"
-  run_stack up
-  assert_nonzero "up fails when the scope submodule is missing" "$RC"
-  assert_contains "up names the submodule" "$OUT" "scope (expected scope/integrations/cognition-fabric/event-exporter/internal/otlp/realtime-client-event.schema.json)"
-  assert_eq "no docker call before the submodule check" "" "$(docker_calls)"
+  assert_eq "setup succeeds without a scope submodule" "0" "$RC"
+  assert_not_contains "setup does not mention scope as missing" "$OUT" "not checked out"
   cleanup_fixture
 }
 
@@ -538,9 +532,9 @@ test_32c_previous_exporter_submodule_is_ignored() {
   run_stack setup
   assert_eq "setup succeeds with a stale old directory" "0" "$RC"
   assert_not_contains "setup output never names the old path" "$OUT" "$old"
-  rm -f "$FIXTURE/scope/integrations/cognition-fabric/event-exporter/internal/otlp/realtime-client-event.schema.json"
+  rm -f "$FIXTURE/cognition-fabric/deploy/docker-compose.yml"
   run_stack up
-  assert_nonzero "up still fails on the missing scope submodule" "$RC"
+  assert_nonzero "up still fails on the missing platform submodule" "$RC"
   assert_not_contains "up output never names the old path" "$OUT" "$old"
   cleanup_fixture
 }

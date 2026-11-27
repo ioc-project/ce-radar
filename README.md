@@ -6,8 +6,7 @@ Workspace for RADAR (Rogue Agents Detection, Attribution, and Response), the Cog
 
 | Path | What it is |
 |------|------------|
-| [`ioc-radar/`](ioc-radar/README.md) | The application in this repo: a FastAPI service (Python 3.13, uv), including the rogue-agent detector (`ioc_radar.belief_rogue_detector`). Dockerfile and docker-compose included. |
-| `scope/` | Submodule: the SCOPE repository (`ioc-project/scope`). Supplies the event schema this service validates against (`integrations/cognition-fabric/event-exporter/internal/otlp/`). The full stack runs the exporter from the platform's published image, not from this submodule. Read only; not modified here. |
+| [`ioc-radar/`](ioc-radar/README.md) | The application in this repo (its event schema, `schema/`, is copied from the SCOPE repository and checked against it in CI): a FastAPI service (Python 3.13, uv), including the rogue-agent detector (`ioc_radar.belief_rogue_detector`). Dockerfile and docker-compose included. |
 | [`mad_attack_env/`](mad_attack_env/README.md) | Multi-agent debate generator and attack runner (Python 3.12, uv). Produces the benign and attacked traffic the full stack feeds to the CE. A standalone project with its own tests. |
 | `cognition-fabric/` | Submodule: Cognition Fabric. Its `deploy/docker-compose.yml` is the basis of the full-stack environment (CFN, management plane, SCOPE API and workers, Postgres, RabbitMQ, Neo4j, ClickHouse, OTel collector). Read only; not modified here. |
 | `docker-compose.yml`, `deploy/`, `.env.example`, `scripts/bash/stack.sh` | The [full-stack local environment](#full-stack-local-environment): root compose file, collector config and compose overrides, exporter rules, and the script behind `make stack-*`. |

@@ -2,13 +2,13 @@
 #  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
 #  SPDX-License-Identifier: Apache-2.0
 # Builds and runs the service with docker compose and checks the container scenarios of
-# specs/002-event-exporter-callback (User Story 5). Needs Docker and the scope submodule.
+# specs/002-event-exporter-callback (User Story 5). Needs Docker.
 # Uses its own compose project and port so it never touches a deployment you are running.
 set -euo pipefail
 
 APP="$(cd "$(dirname "$0")/.." && pwd)"
 ROOT="$(dirname "$APP")"
-SCHEMA="$ROOT/scope/integrations/cognition-fabric/event-exporter/internal/otlp/realtime-client-event.schema.json"
+SCHEMA="$APP/schema/realtime-client-event.schema.json"
 EVENTS="$APP/tests/fixtures/events"
 SVC=ioc-radar
 PORT="${SMOKE_PORT:-18080}"
@@ -47,7 +47,7 @@ wait_for() { # wait_for <state> <timeout seconds>; prints elapsed seconds
   echo $((SECONDS - start))
 }
 
-[ -f "$SCHEMA" ] || fail "event schema missing: run 'git submodule update --init scope'"
+[ -f "$SCHEMA" ] || fail "event schema missing: expected at ioc-radar/schema/"
 pass "event schema present"
 
 out="$(env -u IOCCE_SCOPE_API_BASE_URL docker compose -f "$APP/docker-compose.yml" --env-file /dev/null config 2>&1)" \

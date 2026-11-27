@@ -130,7 +130,7 @@ Also not exercised: a write by the new build read back by the previous build. Th
 - `cognition-fabric` is untouched (its tracked files are never edited). Its own legacy names (the `oxp_*` volume keys, `OXP_API_URL` in the demo CE) are not referenced here, so the naming check needs no allowlist entry for them.
 - The folder names and contents of earlier specs and this migration note still say OXP (history).
 - The running stack on the developer machine still runs the previous RADAR build until `make stack-up` rebuilds it. After that, update dashboards and alerts as listed under "Operator actions".
-- CI: the new `fetch the scope submodule` step and the removal of the registry settings are untested until the pull request runs.
+- CI: the removal of the registry settings and the new `schema-drift` workflow are untested until the pull request runs.
 - The package's other capabilities (its database-backed `LocalClient`, the backend API) are not used; if a remote client appears in a later `ioc-scope-api`, `ioc_radar/scope_api.py` is the one place to change.
 
 ## cognition-fabric bump (`a5d8370` to `36ffa6d`)
@@ -144,4 +144,21 @@ The platform renamed its stack from OXP to SCOPE, so this repository followed it
 | Platform variables `OXP_INFRA_PLATFORM`, `CLARIS_WORKER_PLATFORM` are now `SCOPE_INFRA_PLATFORM`, `SCOPE_WORKER_PLATFORM` | README names the new ones; the allowlist entries for the old names are removed. |
 | Removed upstream: the extra workers, `noa-trip-planner`, the enforcement proxy; added `ioc-scale-db-init` | Comments and the "sample app is not started" assertion removed. |
 
-Consequence: the exporter now follows `SCOPE_EVENT_EXPORTER_IMG_TAG` (default `latest`), not the pinned `scope` commit, while the CE validates against the schema in the `scope` submodule. Pin the tag in `cognition-fabric/.env` if the two must not drift. The `scope` submodule is still required for the schema (the CE image, the config default, CI and the smoke test); `stack.sh` now checks for the schema file instead of the exporter Dockerfile.
+Consequence: the exporter now follows `SCOPE_EVENT_EXPORTER_IMG_TAG` (default `latest`), not the pinned `scope` commit, while the CE validates against its vendored copy of the schema (see the next section). Pin the tag in `cognition-fabric/.env` if the two must not drift.
+
+## Schema vendored, `scope` submodule removed
+
+The only file RADAR used from the `scope` submodule was the event schema
+(`integrations/cognition-fabric/event-exporter/internal/otlp/realtime-client-event.schema.json`, 9 KB, byte-identical to the one the exporter validates against). The submodule is gone; the file lives in `ioc-radar/schema/` (source commit in `ioc-radar/schema/README.md`).
+
+| Where | Change |
+|---|---|
+| `ioc-radar/src/ioc_radar/config.py`, `.env.example`, `README.md` | `IOCCE_EVENT_SCHEMA_PATH` default is `schema/realtime-client-event.schema.json` |
+| `ioc-radar/Dockerfile`, `Dockerfile.dockerignore` | copy `ioc-radar/schema/...`; no submodule in the build context |
+| `ioc-radar/tests/conftest.py`, `scripts/smoke-container.sh` | read the vendored file |
+| `scripts/bash/stack.sh`, `test-stack.sh` | `SUBMODULE_FILES` lists only `cognition-fabric`; tests 32b/32c adjusted |
+| `.github/workflows/ci.yml` | the `fetch the scope submodule` step is removed |
+| `scripts/bash/check-no-old-name.sh` | the `:!scope` exclusion is removed |
+| `.gitmodules` | only `cognition-fabric` remains |
+
+Drift: `scripts/bash/check-schema-drift.sh` compares the copy with the `main` branch of `ioc-project/scope` and exits 1 on a difference (2 if the upstream cannot be fetched). It runs in `.github/workflows/schema-drift.yml` daily and on pull requests touching the schema, and as `make ci-schema`. A red run means the SCOPE repository changed the schema: copy the new file, update the source commit and re-run the callback tests.

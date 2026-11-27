@@ -75,7 +75,7 @@ All settings are environment variables (or `.env`). Invalid configuration exits 
 | `IOCCE_HOST` | `0.0.0.0` | Listen address |
 | `IOCCE_PORT` | `8080` | Listen port, 1-65535 |
 | `IOCCE_LOG_LEVEL` | `info` | `debug`, `info`, `warning`, `error` or `critical` (case-insensitive). Applies to the service and uvicorn logs. An invalid value exits with code 2. |
-| `IOCCE_EVENT_SCHEMA_PATH` | `../scope/integrations/cognition-fabric/event-exporter/internal/otlp/realtime-client-event.schema.json` | Event schema file. The service exits with code 2 if it cannot be loaded. The container sets it to `/app/schema/...`. |
+| `IOCCE_EVENT_SCHEMA_PATH` | `schema/realtime-client-event.schema.json` | Event schema file. The service exits with code 2 if it cannot be loaded. The container sets it to `/app/schema/...`. |
 | `IOCCE_CALLBACK_PATH` | `/callback` | Must start with `/` and not be `/health` or `/metrics` |
 | `IOCCE_MAX_BODY_BYTES` | `1048576` | Largest accepted callback body; must be > 0 |
 | `IOCCE_MAX_EVENTS_PER_SESSION` | `10000` | Events kept per session; the oldest are dropped first. Must be > 0. |
@@ -111,7 +111,7 @@ All settings are environment variables (or `.env`). Invalid configuration exits 
 
 ## Callback
 
-`POST /callback` takes a JSON body that conforms to the event exporter's `realtime-client-event.schema.json` (owned by the `scope` submodule, read as-is). The exporter's shipped configuration posts to `http://localhost:9100/callback`, so start the service with `IOCCE_PORT=9100` to receive its events without changing the exporter.
+`POST /callback` takes a JSON body that conforms to the event exporter's `realtime-client-event.schema.json` (owned by the SCOPE repository, vendored unchanged in `schema/`; CI checks it against that repository's `main`). The exporter's shipped configuration posts to `http://localhost:9100/callback`, so start the service with `IOCCE_PORT=9100` to receive its events without changing the exporter.
 
 | Status | When |
 |--------|------|
@@ -126,7 +126,7 @@ Rejections (400, 413, 415, 422) return `{"status":"rejected","reason":...,"error
 
 ## Container
 
-Build from the repository root (the schema lives in the submodule, so `git submodule update --init scope` first). Compose does this for you:
+Build from the repository root (the vendored schema is in the build context). Compose does this for you:
 
 ```bash
 cd ioc-radar

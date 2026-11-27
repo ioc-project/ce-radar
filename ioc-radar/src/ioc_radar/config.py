@@ -17,10 +17,7 @@ RESERVED_PATHS = ("/health", "/metrics")
 # This CE detects; the type is announced at registration and returned by GetInfo, never configured.
 CE_TYPE: Final = "DETECTIVE"
 DEFAULT_CE_NAME = "ioc-radar"
-DEFAULT_SCHEMA_PATH = (
-    "../scope/integrations/cognition-fabric/event-exporter"
-    "/internal/otlp/realtime-client-event.schema.json"
-)
+DEFAULT_SCHEMA_PATH = "schema/realtime-client-event.schema.json"
 
 
 def _package_version() -> str:

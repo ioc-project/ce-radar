@@ -34,8 +34,7 @@ SETTINGS_FILES=".env|.env.example|
 cognition-fabric/.env|cognition-fabric/.env.example|OPENAI_API_KEY AI_GATEWAY_API_KEY AI_GATEWAY_BASE_URL NEXTAUTH_SECRET"
 
 # Submodule files that must exist (FR-012): "<submodule path>|<file inside it>".
-SUBMODULE_FILES="cognition-fabric|cognition-fabric/deploy/docker-compose.yml
-scope|scope/integrations/cognition-fabric/event-exporter/internal/otlp/realtime-client-event.schema.json"
+SUBMODULE_FILES="cognition-fabric|cognition-fabric/deploy/docker-compose.yml"
 
 # Services this repo depends on in the merged config; a submodule update could remove one.
 REQUIRED_SERVICES="ioc-analytics-api ioc-scale-db ioc-scale-cfn-svc ioc-scale-cf-mgmt-svc clickhouse-server otel-collector event-exporter ioc-radar"

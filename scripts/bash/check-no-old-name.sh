@@ -27,13 +27,13 @@ pattern='ioc_ce_security_detections|ioc-ce-security-detections|ioc\.ce\.security
 ALLOW="$(printf '%s\n' \
   'README.md	[0-9][0-9][0-9]-[a-z0-9-]*oxp[a-z0-9-]*' \
   'ioc-radar/README.md	[0-9][0-9][0-9]-[a-z0-9-]*oxp[a-z0-9-]*' \
+  'ioc-radar/tests/contract/health_report.openapi.yaml	[0-9][0-9][0-9]-[a-z0-9-]*oxp[a-z0-9-]*' \
   'scripts/bash/test-stack.sh	oxp-worker-norm|cisco-eti/oxp/')"
 
 matches=$(git grep -n -I -i -E "$pattern" -- . \
   ':!specs' \
   ':!docs/migrations' \
   ':!cognition-fabric' \
-  ':!scope' \
   ':!scripts/bash/check-no-old-name.sh' \
   ':!scripts/bash/test-check-no-old-name.sh' || true)
 

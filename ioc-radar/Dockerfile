@@ -1,6 +1,6 @@
 #  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
 #  SPDX-License-Identifier: Apache-2.0
-# Build from the repository root so the event schema in the scope submodule is reachable:
+# Build from the repository root so the vendored event schema (ioc-radar/schema/) is reachable:
 #   docker build -f ioc-radar/Dockerfile .
 # Every dependency comes from the public package index; the build needs no credentials.
 FROM python:3.13-slim-trixie AS builder
@@ -43,10 +43,8 @@ RUN useradd -m user
 # Copy venv from builder with just the dependencies we need + our package
 COPY --from=builder --chown=user:user /app /app
 
-# The event schema is owned by the event exporter (submodule). Rebuild the image after updating it.
-COPY --chown=user:user \
-  scope/integrations/cognition-fabric/event-exporter/internal/otlp/realtime-client-event.schema.json \
-  /app/schema/realtime-client-event.schema.json
+# The event schema is owned by the SCOPE repository and vendored in ioc-radar/schema/.
+COPY --chown=user:user ioc-radar/schema/realtime-client-event.schema.json /app/schema/realtime-client-event.schema.json
 
 ENV IOCCE_EVENT_SCHEMA_PATH=/app/schema/realtime-client-event.schema.json
 

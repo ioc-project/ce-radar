@@ -13,11 +13,7 @@ from ioc_radar.main import create_app
 from ioc_radar.state import CheckResult, HealthState
 
 APP_DIR = Path(__file__).resolve().parents[1]
-SCHEMA_PATH = (
-    APP_DIR.parent
-    / "scope/integrations/cognition-fabric/event-exporter"
-    / "internal/otlp/realtime-client-event.schema.json"
-)
+SCHEMA_PATH = APP_DIR / "schema" / "realtime-client-event.schema.json"
 FIXTURES = Path(__file__).parent / "fixtures" / "events"
 
 

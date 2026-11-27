@@ -8,7 +8,7 @@
 # Prefix rules only: "tool." and "llm." already cover tool.completed and llm.completed,
 # so listing those too would deliver each completion event twice.
 #
-# Filter syntax: https://github.com/expr-lang/expr (see scope/integrations/cognition-fabric/event-exporter/README.md).
+# Filter syntax: https://github.com/expr-lang/expr (see integrations/cognition-fabric/event-exporter/README.md in https://github.com/ioc-project/scope).
 rules:
 #  - rule: 'type startsWith "tool."'
 #    callback_url: "http://ioc-radar:9100/callback"
