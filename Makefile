@@ -1,4 +1,4 @@
-.PHONY: help stack-setup stack-up ce-build stack-down stack-clean stack-experiment stack-store-query stack-mas-onboard test-stack ci ci-fix ci-md ci-yaml ci-py ci-json ci-license ci-schema
+.PHONY: help stack-setup stack-up ce-build stack-down stack-clean stack-experiment stack-store-query stack-store-list stack-mas-onboard test-stack ci ci-fix ci-md ci-yaml ci-py ci-json ci-license ci-schema
 
 TEMPLATE_DIR := .specify/templates/commands
 
@@ -27,6 +27,9 @@ stack-experiment: ## Run a traced experiment from deploy/mad_attack_env/ (instal
 
 stack-store-query: ## Show a session's item stored by the CE (SESSION_ID=<id> required; STORE_ITEM=output[default]|input|state|history; SCOPE_URL, IOCCE_CE_ID optional: the ce_id to query, default the id CFN issued to the running CE)
 	@scripts/bash/stack.sh store-query
+
+stack-store-list: ## List the sessions with a non-empty item in the cognition store (STORE_ITEM=output[default]|input|state|history; LIST_FORMAT=table[default]|json to print the values; SCOPE_URL, IOCCE_CE_ID optional)
+	@scripts/bash/stack.sh store-list
 
 stack-mas-onboard: ## Register a MAS declaration with the management API (MAS_FILE default: HiddenBench colluding; MGMT_URL, WORKSPACE_ID optional; MAS_UPDATE=1 updates an existing MAS)
 	@scripts/bash/stack.sh mas-onboard

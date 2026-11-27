@@ -757,6 +757,76 @@ test_60_store_query() {
   cleanup_fixture
 }
 
+# --- store list (make stack-store-list) ---
+
+test_60b_store_list() {
+  new_experiment_fixture
+  # curl stub: logs its arguments, answers STUB_BODY (default an empty list) and STUB_STATUS.
+  printf '#!/usr/bin/env bash\necho "curl $*" >>"$FIXTURE_LOG"\n[ -z "${STUB_APP_DOWN:-}" ] || exit 7\nprintf "%%s\\n%%s" "${STUB_BODY:-[]}" "${STUB_STATUS:-200}"\n' >"$FIXTURE/bin/curl"
+  local ce=11111111-1111-1111-1111-111111111111
+  local body='[{"ce_id":"'$ce'","namespace":"ioc.ce.radar.output","key":"s-null","value":null,"timestamp":"2026-01-01T00:00:00Z"},{"ce_id":"'$ce'","namespace":"ioc.ce.radar.output","key":"s-str","value":"","timestamp":"2026-01-01T00:00:01Z"},{"ce_id":"'$ce'","namespace":"ioc.ce.radar.output","key":"s-obj","value":{},"timestamp":"2026-01-01T00:00:02Z"},{"ce_id":"'$ce'","namespace":"ioc.ce.radar.output","key":"s-list","value":[],"timestamp":"2026-01-01T00:00:03Z"},{"ce_id":"'$ce'","namespace":"ioc.ce.radar.output","key":"s-one","value":{"verdict":"secret-verdict","score":1},"timestamp":"2026-01-02T00:00:00Z"},{"ce_id":"'$ce'","namespace":"ioc.ce.radar.output","key":"s-two","value":{"verdict":"other-secret"},"timestamp":"2026-01-03T00:00:00Z"}]'
+
+  run_stack store-list "FIXTURE_LOG=$FIXTURE/tool.log" "IOCCE_CE_ID=$ce" "STUB_BODY=$body"
+  assert_eq "the list succeeds" "0" "$RC"
+  local log
+  log="$(cat "$FIXTURE/tool.log")"
+  assert_contains "asks the SCOPE API" "$log" "http://localhost:8081/api/v1/cognition-store/store"
+  assert_contains "queries the output namespace by default" "$log" "namespace=ioc.ce.radar.output"
+  assert_contains "filters on the CE" "$log" "ce_id=$ce"
+  assert_not_contains "does not ask for one key" "$log" "key="
+  assert_not_contains "does not ask for one session" "$log" "metadata.session_id"
+  assert_contains "lists a non-empty output" "$OUT" "s-one"
+  assert_contains "lists the other non-empty output" "$OUT" "s-two"
+  assert_contains "shows the timestamp" "$OUT" "2026-01-02T00:00:00Z"
+  for empty in s-null s-str s-obj s-list; do
+    assert_not_contains "skips the empty output $empty" "$OUT" "$empty"
+  done
+  assert_not_contains "does not show the value text" "$OUT" "secret-verdict"
+
+  run_stack store-list "FIXTURE_LOG=$FIXTURE/tool.log" "IOCCE_CE_ID=$ce" "STUB_BODY=$body" LIST_FORMAT=json
+  assert_eq "json format succeeds" "0" "$RC"
+  assert_contains "json format prints the value" "$OUT" "secret-verdict"
+  assert_not_contains "json format still skips the empty outputs" "$OUT" "s-obj"
+
+  # No CE id known (CFN configured, CE not registered): list across CEs and say so.
+  run_stack store-list "FIXTURE_LOG=$FIXTURE/tool.log" "STUB_BODY=$body"
+  assert_eq "an unresolved ce_id does not fail the list" "0" "$RC"
+  assert_not_contains "no ce_id is sent" "$(tail -n 1 "$FIXTURE/tool.log")" "ce_id="
+  assert_contains "says the list is not limited to one CE" "$OUT" "all CEs"
+
+  run_stack store-list "FIXTURE_LOG=$FIXTURE/tool.log" "IOCCE_CE_ID=$ce"
+  assert_eq "an empty store succeeds" "0" "$RC"
+  assert_contains "says nothing is stored" "$OUT" "nothing stored in ioc.ce.radar.output"
+  run_stack store-list "FIXTURE_LOG=$FIXTURE/tool.log" "IOCCE_CE_ID=$ce" \
+    'STUB_BODY=[{"ce_id":"x","namespace":"n","key":"k","value":{},"timestamp":"t"}]'
+  assert_eq "an all-empty store succeeds" "0" "$RC"
+  assert_contains "says every item is empty" "$OUT" "no non-empty items (1 listed, all empty)"
+
+  run_stack store-list "FIXTURE_LOG=$FIXTURE/tool.log" "IOCCE_CE_ID=$ce" STORE_ITEM=history "STUB_BODY=$body"
+  assert_contains "STORE_ITEM picks the namespace" "$(grep namespace "$FIXTURE/tool.log" | tail -n 1)" "namespace=ioc.ce.radar.history"
+  run_stack store-list "FIXTURE_LOG=$FIXTURE/tool.log" "IOCCE_CE_ID=$ce" STORE_ITEM=outputs
+  assert_nonzero "an unknown STORE_ITEM fails" "$RC"
+  assert_contains "names the valid kinds" "$OUT" "input, state, output or history"
+  run_stack store-list "FIXTURE_LOG=$FIXTURE/tool.log" "IOCCE_CE_ID=$ce" LIST_FORMAT=xml
+  assert_nonzero "an unknown LIST_FORMAT fails" "$RC"
+  assert_contains "names the valid formats" "$OUT" "LIST_FORMAT must be table or json"
+
+  run_stack store-list "FIXTURE_LOG=$FIXTURE/tool.log" "IOCCE_CE_ID=$ce" SCOPE_URL=http://scope.test:1
+  assert_contains "honours SCOPE_URL" "$(tail -n 1 "$FIXTURE/tool.log")" "http://scope.test:1/api"
+  run_stack store-list "FIXTURE_LOG=$FIXTURE/tool.log" "IOCCE_CE_ID=$ce" STUB_APP_DOWN=1
+  assert_nonzero "unreachable SCOPE fails" "$RC"
+  assert_contains "names the URL" "$OUT" "http://localhost:8081"
+  run_stack store-list "FIXTURE_LOG=$FIXTURE/tool.log" "IOCCE_CE_ID=$ce" STUB_STATUS=404
+  assert_nonzero "a 404 fails" "$RC"
+  assert_contains "explains the old image" "$OUT" "predates the cognition store"
+  run_stack store-list "FIXTURE_LOG=$FIXTURE/tool.log" "IOCCE_CE_ID=$ce" STUB_STATUS=500
+  assert_nonzero "a 500 fails" "$RC"
+  assert_contains "reports the status" "$OUT" "HTTP 500"
+  run_stack store-list "FIXTURE_LOG=$FIXTURE/tool.log" "IOCCE_CE_ID=$ce" 'STUB_BODY=not json'
+  assert_nonzero "a body that is not a JSON list fails" "$RC"
+  cleanup_fixture
+}
+
 # --- MAS onboarding (make stack-mas-onboard) ---
 
 # curl stub: logs "METHOD URL", answers by method. STUB_POST_STATUS picks the POST status, STUB_API_DOWN fails.

@@ -328,42 +328,61 @@ registered_ce_id() {
     sed -n 's/.*CE registered: ce_id=\([^ ]*\).*/\1/p' | tail -n 1
 }
 
-cmd_store_query() {
-  [ -n "${SESSION_ID:-}" ] || die "SESSION_ID is required, e.g.: make stack-store-query SESSION_ID=<session id>"
-  # The store identifies an item by namespace and key: the kind of item is in the namespace
-  # (ioc.ce.radar.<kind>) and the key is the session id.
-  local item="${STORE_ITEM:-output}"
-  case "$item" in
-    input | state | output | history) ;;
-    *) die "STORE_ITEM must be input, state, output or history (got '$item')" ;;
-  esac
-  local namespace="ioc.ce.radar.$item"
-  local scope_url="${SCOPE_URL:-http://localhost:8081}"
+# The ce_id the store items are filtered on: IOCCE_CE_ID, else the id the running CE logged, else the
+# env file's default (only when no CFN is configured). Prints nothing when a CFN is configured but the
+# CE has not registered yet.
+resolve_ce_id() {
   local ce_id="${IOCCE_CE_ID:-}"
   # The running CE's log is the truth: it may be registered with CFN although the env file does
   # not say so (IOCCE_CFN_URL can come from the compose file or the shell).
   [ -n "$ce_id" ] || ce_id="$(registered_ce_id)"
   if [ -z "$ce_id" ] && [ -n "$(setting_value "$(env_file)" IOCCE_CFN_URL)" ]; then
-    die "no CFN-issued ce_id found in the CE log (not registered yet?); wait and retry, or set IOCCE_CE_ID"
+    return 0
   fi
   [ -n "$ce_id" ] || ce_id="$(setting_value "$(env_file)" IOCCE_DEFAULT_CE_ID)"
-  ce_id="${ce_id:-$DEFAULT_CE_ID}"
-  local body
-  local url="$scope_url/api/v1/cognition-store/store" status
-  body="$(curl -sS --max-time 10 -G "$url" \
-    --data-urlencode "key=$SESSION_ID" \
-    --data-urlencode "namespace=$namespace" \
-    --data-urlencode "ce_id=$ce_id" \
-    --data-urlencode "metadata.session_id=$SESSION_ID" \
-    -w '\n%{http_code}')" ||
+  printf '%s' "${ce_id:-$DEFAULT_CE_ID}"
+}
+
+# The namespace of one kind of item (STORE_ITEM, default output): ioc.ce.radar.<kind>.
+store_namespace() {
+  local item="${STORE_ITEM:-output}"
+  case "$item" in
+    input | state | output | history) ;;
+    *) die "STORE_ITEM must be input, state, output or history (got '$item')" ;;
+  esac
+  printf 'ioc.ce.radar.%s' "$item"
+}
+
+# GET on the cognition store with the given curl arguments; sets STORE_BODY, dies on any failure.
+store_get() { # scope_url curl-args...
+  local scope_url="$1" url status out
+  shift
+  url="$scope_url/api/v1/cognition-store/store"
+  out="$(curl -sS --max-time 10 -G "$url" "$@" -w '\n%{http_code}')" ||
     die "could not reach SCOPE at $scope_url (not running, or still starting); start the stack with: make stack-up"
-  status="${body##*$'\n'}"
-  body="${body%$'\n'*}"
+  status="${out##*$'\n'}"
+  STORE_BODY="${out%$'\n'*}"
   case "$status" in
     2??) ;;
     404) die "SCOPE at $scope_url has no $url endpoint: the running ioc-analytics-api image predates the cognition store 'store' API; rebuild or pull a newer ioc-analytics-api image" ;;
     *) die "the cognition store query failed with HTTP $status" ;;
   esac
+}
+
+cmd_store_query() {
+  [ -n "${SESSION_ID:-}" ] || die "SESSION_ID is required, e.g.: make stack-store-query SESSION_ID=<session id>"
+  # The store identifies an item by namespace and key: the kind of item is in the namespace
+  # (ioc.ce.radar.<kind>) and the key is the session id.
+  local namespace scope_url="${SCOPE_URL:-http://localhost:8081}" ce_id
+  namespace="$(store_namespace)"
+  ce_id="$(resolve_ce_id)"
+  [ -n "$ce_id" ] || die "no CFN-issued ce_id found in the CE log (not registered yet?); wait and retry, or set IOCCE_CE_ID"
+  store_get "$scope_url" \
+    --data-urlencode "key=$SESSION_ID" \
+    --data-urlencode "namespace=$namespace" \
+    --data-urlencode "ce_id=$ce_id" \
+    --data-urlencode "metadata.session_id=$SESSION_ID"
+  local body="$STORE_BODY"
   case "$body" in
     "" | "[]") echo "nothing stored for session $SESSION_ID in $namespace (the CE writes after the session's events were collected; every session has its own items)" >&2 ;;
   esac
@@ -371,6 +390,56 @@ cmd_store_query() {
     return 0
   fi
   printf '%s\n' "$body"
+}
+
+# Lists the non-empty items of one namespace (default ioc.ce.radar.output), one line per session, or as
+# JSON with LIST_FORMAT=json. The values are never printed in the table: they hold model-derived text.
+cmd_store_list() {
+  local format="${LIST_FORMAT:-table}"
+  case "$format" in
+    table | json) ;;
+    *) die "LIST_FORMAT must be table or json (got '$format')" ;;
+  esac
+  local namespace scope_url="${SCOPE_URL:-http://localhost:8081}" ce_id
+  namespace="$(store_namespace)"
+  ce_id="$(resolve_ce_id)"
+  local args=(--data-urlencode "namespace=$namespace")
+  if [ -n "$ce_id" ]; then
+    args+=(--data-urlencode "ce_id=$ce_id")
+  else
+    echo "no CFN-issued ce_id found (CE not registered yet?): listing the items of all CEs" >&2
+  fi
+  store_get "$scope_url" "${args[@]}"
+  printf '%s' "$STORE_BODY" | python3 -I -c 'import json, sys
+fmt, namespace = sys.argv[1], sys.argv[2]
+try:
+    items = json.load(sys.stdin)
+    assert isinstance(items, list) and all(isinstance(i, dict) for i in items)
+except Exception:
+    sys.exit("the cognition store answered something that is not a list of items")
+full = [i for i in items if i.get("value") not in (None, "", {}, [])]
+if not items:
+    print("nothing stored in " + namespace, file=sys.stderr)
+elif not full:
+    print("no non-empty items (%d listed, all empty)" % len(items), file=sys.stderr)
+if fmt == "json":
+    if full:
+        print(json.dumps(full, indent=2))
+elif full:
+    def size(v):
+        if isinstance(v, dict):
+            return "%d keys" % len(v)
+        if isinstance(v, list):
+            return "%d items" % len(v)
+        if isinstance(v, str):
+            return "%d chars" % len(v)
+        return type(v).__name__
+    rows = [("SESSION", "TIMESTAMP", "VALUE")] + [
+        (str(i.get("key", "")), str(i.get("timestamp", "")), size(i["value"])) for i in full
+    ]
+    widths = [max(len(r[c]) for r in rows) for c in range(3)]
+    for r in rows:
+        print("  ".join(r[c].ljust(widths[c]) for c in range(3)).rstrip())' "$format" "$namespace"
 }
 
 # JSON field of a document on stdin: json_get <python expression over d>. Prints nothing on any error.
@@ -456,6 +525,7 @@ case "${1:-}" in
   clean) cmd_clean ;;
   experiment) cmd_experiment ;;
   store-query) cmd_store_query ;;
+  store-list) cmd_store_list ;;
   mas-onboard) cmd_mas_onboard ;;
-  *) die "usage: stack.sh {setup|up|build-ce|down|clean|experiment|store-query|mas-onboard}" ;;
+  *) die "usage: stack.sh {setup|up|build-ce|down|clean|experiment|store-query|store-list|mas-onboard}" ;;
 esac
