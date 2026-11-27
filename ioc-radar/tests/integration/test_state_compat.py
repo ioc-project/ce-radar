@@ -12,13 +12,13 @@ from typing import Any
 
 import httpx
 import pytest
-from oxp_client import Client
 
 from ioc_radar.config import Settings
 from ioc_radar.detection.cache import StateCache
 from ioc_radar.detection.mapping import build_input
 from ioc_radar.detection.service import DetectionService
 from ioc_radar.metrics import Metrics
+from ioc_radar.scope_api import ScopeApi
 from tests.detection_fakes import CE_ID, FakeStore, debate
 from tests.integration import golden_scenarios as g
 
@@ -50,12 +50,10 @@ def run_to_round_four(state: dict[str, Any] | None) -> tuple[FakeStore, Any, str
                 "metadata": {"session_id": SESSION},
             }
         )
-    client = Client(
-        base_url="http://oxp.test:8000",
-        raise_on_unexpected_status=False,
-        httpx_args={"transport": httpx.MockTransport(store)},
+    client = ScopeApi("http://scope.test:8000", 10.0, transport=httpx.MockTransport(store))
+    settings = Settings(
+        _env_file=None, scope_api_base_url="http://scope.test:8000", detector_model="m"
     )
-    settings = Settings(_env_file=None, oxp_api_base_url="http://oxp.test:8000", detector_model="m")
     service = DetectionService(detector, settings, Metrics(), StateCache(10_000_000), lambda: CE_ID)
     outcome = asyncio.run(service.run(client, SESSION, events, ended=False))
     return store, model, outcome

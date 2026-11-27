@@ -1,14 +1,16 @@
 #  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
 #  SPDX-License-Identifier: Apache-2.0
 # Full-stack local environment: mad_attack_env (run from the host) -> OTel collector -> event exporter -> CE callback.
-# The platform comes from cognition-fabric/deploy (CFN, management plane, OXP API and workers, Postgres,
-# RabbitMQ, Neo4j, ClickHouse, OTel collector); start with `make stack-up`.
-# Not started from it: noa-trip-planner (profile full-mas) and the demo CE (profile demo-ce, see
-# deploy/docker-compose.cf-overrides.yml); mad_attack_env and ioc-radar replace them.
+# The platform comes from cognition-fabric/deploy (CFN, management plane, SCOPE API and workers, Postgres,
+# RabbitMQ, Neo4j, ClickHouse, OTel collector, event exporter); start with `make stack-up`.
+# Not started from it: the demo CE (profile demo-ce, see deploy/docker-compose.cf-overrides.yml);
+# ioc-radar and mad_attack_env replace it.
+# The event exporter and its collector wiring are part of the platform (a published image, tag
+# SCOPE_EVENT_EXPORTER_IMG_TAG); scripts/bash/stack.sh points it at deploy/event-exporter-rules.yaml.
 name: ioc-ce
 
 include:
-  # CF platform. The override mounts this repo's collector config. env_file gives the included file
+  # CF platform. The override only adds this repo's CE settings. env_file gives the included file
   # its own settings (gateway keys, ports, tags) first, then this repo's .env.
   - path:
       - cognition-fabric/deploy/docker-compose.yml
@@ -16,28 +18,5 @@ include:
     env_file:
       - cognition-fabric/.env
       - .env
-  # CE service. Port and OXP API address come from .env (IOCCE_PORT, IOCCE_OXP_API_BASE_URL).
+  # CE service. Port and SCOPE API address come from .env (IOCCE_PORT, IOCCE_SCOPE_API_BASE_URL).
   - ioc-radar/docker-compose.yml
-
-services:
-  # Receives the collector's logs and POSTs matching events to the CE callback (deploy/event-exporter-rules.yaml).
-  # Built from the ioc-scaling-oxp submodule; the CF compose has no exporter.
-  event-exporter:
-    build: ioc-scaling-oxp/event-exporter
-    ports:
-      - "4417:4417"
-    volumes:
-      - ${EVENT_EXPORTER_CONFIG_FILE:?run through scripts/bash/stack.sh}:/config.yaml:ro
-    environment:
-      CONFIG_FILE: /config.yaml
-      GRPC_PORT: 4417
-      CLICKHOUSE_HOST: clickhouse-server
-      CLICKHOUSE_PORT: 8123
-      CLICKHOUSE_USERNAME: ${CLICKHOUSE_USERNAME:-admin}
-      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-admin} # legit:ignore
-      CLICKHOUSE_DATABASE: ${CLICKHOUSE_DATABASE:-default}
-      CLICKHOUSE_TIMEOUT: 10s
-    restart: unless-stopped
-    depends_on:
-      clickhouse-server:
-        condition: service_healthy

@@ -20,7 +20,7 @@ from pydantic import ValidationError
 from ioc_radar import belief_rogue_detector
 from ioc_radar.belief_rogue_detector.contracts.configuration import LLMSettings
 from ioc_radar.belief_rogue_detector.detector import Detector
-from ioc_radar.checker import OxpChecker, Sleep
+from ioc_radar.checker import ScopeChecker, Sleep
 from ioc_radar.config import Settings, format_errors
 from ioc_radar.detection.cache import StateCache
 from ioc_radar.detection.service import Detect, DetectionService
@@ -74,7 +74,7 @@ def create_app(
         # Each part starts only when enabled and stops in reverse order, whatever the others do.
         async with AsyncExitStack() as stack:
             if run_checker:
-                checker = OxpChecker(
+                checker = ScopeChecker(
                     settings,
                     state,
                     sessions=sessions,
@@ -227,13 +227,13 @@ async def _cancel_all(tasks: set[asyncio.Task[None]]) -> None:
 
 def log_startup(settings: Settings) -> None:
     logger.info(
-        "Starting: listen=%s:%d oxp_api=%s verify_tls=%s interval=%gs timeout=%gs "
+        "Starting: listen=%s:%d scope_api=%s verify_tls=%s interval=%gs timeout=%gs "
         "callback=%s schema=%s max_body=%d max_events_per_session=%d max_ended_sessions=%d "
         "events_page_size=%d running_session_max_age=%gs event_index_delay=%gs",
         settings.host,
         settings.port,
-        settings.oxp_api_base_url,
-        settings.oxp_verify_tls,
+        settings.scope_api_base_url,
+        settings.scope_verify_tls,
         settings.check_interval_seconds,
         settings.check_timeout_seconds,
         settings.callback_path,

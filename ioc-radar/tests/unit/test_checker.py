@@ -3,17 +3,14 @@
 """Client construction and library integration. Collection behaviour: test_collector.py."""
 
 import httpx
-import oxp_client
 import pytest
-from oxp_client.api.v1 import (
-    get_session_events_api_v1_realtime_sessions_session_id_events_get as ep,
-)
 
-from ioc_radar.checker import OxpChecker
+from ioc_radar.checker import ScopeChecker
 from ioc_radar.config import Settings
+from ioc_radar.scope_api import ScopeApi
 from ioc_radar.sessions import STARTED, SessionStore
 from ioc_radar.state import HealthState
-from tests.fake_oxp import FakeOxp
+from tests.fake_scope import FakeScope
 
 
 @pytest.fixture
@@ -24,69 +21,71 @@ async def closer():
         await c.aclose()
 
 
-def build(oxp, base_url="http://oxp.test:8000", **settings):
+def build(scope, base_url="http://scope.test:8000", **settings):
     store = SessionStore()
     store.apply_event(STARTED, "s1")
-    checker = OxpChecker(
-        Settings(_env_file=None, oxp_api_base_url=base_url, **settings),
+    checker = ScopeChecker(
+        Settings(_env_file=None, scope_api_base_url=base_url, **settings),
         HealthState(),
         sessions=store,
-        transport=httpx.MockTransport(oxp),
+        transport=httpx.MockTransport(scope),
     )
     return checker, store
 
 
 async def test_tls_verify_flag_is_passed_to_client(closer):
-    settings = Settings(_env_file=None, oxp_api_base_url="https://oxp.test", oxp_verify_tls=False)
-    checker = OxpChecker(settings, HealthState())
+    settings = Settings(
+        _env_file=None, scope_api_base_url="https://scope.test", scope_verify_tls=False
+    )
+    checker = ScopeChecker(settings, HealthState())
     closer(checker)
     assert checker.verify_tls is False
-    assert checker.client._verify_ssl is False
+    assert checker.client.verify_tls is False
 
 
 @pytest.mark.parametrize(
     ("base_url", "prefix"),
     [
-        ("http://oxp.test:8000", "http://oxp.test:8000/api/v1/"),
-        ("http://oxp.test:8000/", "http://oxp.test:8000/api/v1/"),
-        ("https://gw.test/oxp", "https://gw.test/oxp/api/v1/"),
-        ("https://gw.test/oxp/", "https://gw.test/oxp/api/v1/"),
+        ("http://scope.test:8000", "http://scope.test:8000/api/v1/"),
+        ("http://scope.test:8000/", "http://scope.test:8000/api/v1/"),
+        ("https://gw.test/scope", "https://gw.test/scope/api/v1/"),
+        ("https://gw.test/scope/", "https://gw.test/scope/api/v1/"),
     ],
 )
 async def test_requests_go_under_the_configured_base_url(closer, base_url, prefix):
-    oxp = FakeOxp()
-    checker, _ = build(oxp, base_url=base_url)
+    scope = FakeScope()
+    checker, _ = build(scope, base_url=base_url)
     closer(checker)
     await checker.run_round()
-    assert str(oxp.requests[0].url).startswith(prefix + "realtime/sessions/s1/events")
+    assert str(scope.requests[0].url).startswith(prefix + "realtime/sessions/s1/events")
 
 
-async def test_collection_goes_through_oxp_client(closer, monkeypatch):
+async def test_collection_goes_through_scope_api(closer, monkeypatch):
     calls = []
-    original = ep.asyncio_detailed
+    original = ScopeApi.get_session_events
 
-    async def spy(session_id, **kwargs):
-        calls.append((session_id, kwargs["client"]))
-        return await original(session_id, **kwargs)
+    async def spy(self, session_id, **kwargs):
+        calls.append((session_id, self))
+        return await original(self, session_id, **kwargs)
 
-    monkeypatch.setattr(ep, "asyncio_detailed", spy)
-    checker, _ = build(FakeOxp())
+    monkeypatch.setattr(ScopeApi, "get_session_events", spy)
+    checker, _ = build(FakeScope())
     closer(checker)
-    assert isinstance(checker.client, oxp_client.Client)
+    assert isinstance(checker.client, ScopeApi)
     await checker.run_round()
     assert calls == [("s1", checker.client)]
 
 
 async def test_library_error_reason_is_class_name_only(closer, monkeypatch):
-    async def boom(session_id, **kwargs):
-        raise oxp_client.errors.UnexpectedStatus(500, b"secret body http://user:pw@host")
+    async def boom(self, session_id, **kwargs):
+        raise RuntimeError("secret body http://user:pw@host")
 
-    monkeypatch.setattr(ep, "asyncio_detailed", boom)
-    checker, _ = build(FakeOxp())
+    monkeypatch.setattr(ScopeApi, "get_session_events", boom)
+    checker, _ = build(FakeScope())
     closer(checker)
     summary = await checker.run_round()
     assert summary.outcome == "failed"
-    assert checker._state.latest.reason == "unexpected error: UnexpectedStatus"
+    assert checker._state.latest.reason == "unexpected error: RuntimeError"
     assert "secret" not in checker._state.latest.reason
 
 
@@ -95,5 +94,5 @@ async def test_an_unparseable_200_is_a_failure(closer):
     closer(checker)
     summary = await checker.run_round()
     assert summary.outcome == "failed"
-    assert checker._state.oxp_status == "unreachable"
+    assert checker._state.scope_status == "unreachable"
     assert len(store.get("s1").events) == 0

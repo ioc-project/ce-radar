@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import sys
 import types
+from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
@@ -18,6 +19,7 @@ from debate.config import ObservabilitySettings
 def _reset(monkeypatch):
     monkeypatch.setattr(observability, "_active", False)
     monkeypatch.delenv("OTLP_HTTP_ENDPOINT", raising=False)
+    monkeypatch.delenv("IOCCE_MGMT_URL", raising=False)
 
 
 def _fake_observe(monkeypatch):
@@ -165,3 +167,125 @@ def test_propagate_context_hands_the_submitting_threads_context_to_a_worker():
         detach(token)
     assert plain is None
     assert carried == "s-1"
+
+
+# --- MAS registration with the management API (runs inside init_observability) ---
+
+
+def _spy_register(monkeypatch, *, fail: Exception | None = None):
+    calls: list[tuple] = []
+
+    def fake(mgmt_url, mas_file, workspace_id=None, update_existing=False, **kw):
+        calls.append((mgmt_url, mas_file, workspace_id, update_existing))
+        if fail:
+            raise fail
+        return "created MAS 'x' (id 1) in workspace ws"
+
+    monkeypatch.setattr(observability, "register_mas", fake)
+    return calls
+
+
+def _settings(**kw):
+    return ObservabilitySettings(enabled=True, **kw)
+
+
+def test_no_url_means_no_registration(monkeypatch):
+    _fake_observe(monkeypatch)
+    calls = _spy_register(monkeypatch)
+    assert observability.init_observability(_settings(mas_file="mas.json"))
+    assert calls == []
+
+
+def test_registration_runs_after_observe_init(monkeypatch):
+    order: list[str] = []
+    _fake_observe(monkeypatch)
+    sys.modules["ioa_observe.sdk"].Observe = types.SimpleNamespace(
+        init=lambda *a, **k: order.append("observe")
+    )
+    monkeypatch.setattr(
+        observability, "register_mas", lambda *a, **k: order.append("register") or "ok"
+    )
+    settings = _settings(mgmt_url="http://mgmt:9000", mas_file="mas.json")
+    assert observability.init_observability(settings)
+    assert order == ["observe", "register"]
+
+
+def test_registration_arguments_come_from_settings(monkeypatch):
+    _fake_observe(monkeypatch)
+    calls = _spy_register(monkeypatch)
+    observability.init_observability(
+        _settings(
+            mgmt_url="http://mgmt:9000",
+            mas_file="mas.json",
+            workspace_id="ws-3",
+            update_existing=True,
+        )
+    )
+    assert calls == [("http://mgmt:9000", Path("mas.json"), "ws-3", True)]
+
+
+def test_env_url_is_used_and_settings_win(monkeypatch):
+    _fake_observe(monkeypatch)
+    calls = _spy_register(monkeypatch)
+    monkeypatch.setenv("IOCCE_MGMT_URL", "http://env:9000")
+    observability.init_observability(_settings(mas_file="mas.json"))
+    assert calls[0][0] == "http://env:9000"
+    assert observability.resolve_mgmt_url("http://yaml:9000") == "http://yaml:9000"
+    monkeypatch.delenv("IOCCE_MGMT_URL")
+    assert observability.resolve_mgmt_url(None) is None
+
+
+def test_url_without_a_file_warns_and_skips(monkeypatch, caplog):
+    _fake_observe(monkeypatch)
+    calls = _spy_register(monkeypatch)
+    assert observability.init_observability(_settings(mgmt_url="http://mgmt:9000"))
+    assert calls == []
+    assert "mas_file" in caplog.text
+
+
+def test_registration_failure_warns_and_tracing_stays_on(monkeypatch, caplog):
+    _fake_observe(monkeypatch)
+    _spy_register(monkeypatch, fail=RuntimeError("down"))
+    settings = _settings(mgmt_url="http://mgmt:9000", mas_file="mas.json")
+    assert observability.init_observability(settings) is True
+    assert observability.is_active()
+    assert "registration" in caplog.text and "down" in caplog.text
+
+
+def test_registers_once_per_process(monkeypatch):
+    _fake_observe(monkeypatch)
+    calls = _spy_register(monkeypatch)
+    settings = _settings(mgmt_url="http://mgmt:9000", mas_file="mas.json")
+    observability.init_observability(settings)
+    observability.init_observability(settings)
+    assert len(calls) == 1
+
+
+def test_disabled_never_registers(monkeypatch):
+    calls = _spy_register(monkeypatch)
+    assert (
+        observability.init_observability(
+            ObservabilitySettings(mgmt_url="http://mgmt:9000", mas_file="mas.json")
+        )
+        is False
+    )
+    assert calls == []
+
+
+def test_registration_settings_defaults_and_unknown_keys():
+    s = ObservabilitySettings()
+    assert (s.mgmt_url, s.mas_file, s.workspace_id, s.update_existing) == (None, None, None, False)
+    with pytest.raises(ValidationError):
+        ObservabilitySettings(mgmt_urls="x")
+
+
+@pytest.mark.parametrize("name", ["hiddenbench", "mmlupro"])
+def test_stack_configs_register_their_declaration(name):
+    from runtime.batch_runner import load_mad_config
+
+    root = Path(__file__).resolve().parents[2]
+    config = load_mad_config(root / "deploy" / "mad_attack_env" / f"{name}-colluding.yaml")
+    obs = config.observability
+    assert obs.mgmt_url == "http://localhost:9000" and obs.update_existing is True
+    assert obs.mas_file is not None and obs.mas_file.is_absolute() and obs.mas_file.is_file()
+    assert obs.mas_file.name == f"mad-attack-{name}-colluding-mas.json"

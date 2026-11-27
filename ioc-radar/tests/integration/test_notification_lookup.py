@@ -10,13 +10,13 @@ from fastapi.testclient import TestClient
 from ioc_radar.config import Settings
 from ioc_radar.main import create_app
 from tests.fake_cfn import FakeCfn, sample_mas
-from tests.fake_oxp import FakeOxp
+from tests.fake_scope import FakeScope
 
 
 def make_settings(**overrides) -> Settings:
     values = {
         "_env_file": None,
-        "oxp_api_base_url": "http://oxp.test:8000",
+        "scope_api_base_url": "http://scope.test:8000",
         "cfn_url": "http://cfn.test:9002",
     } | overrides
     return Settings(**values)
@@ -107,20 +107,20 @@ def test_non_string_mas_id_means_no_lookup():
     assert cfn.requests == []
 
 
-def test_never_requests_oxp_and_counts_notifications():
-    oxp = FakeOxp()
+def test_never_requests_scope_and_counts_notifications():
+    scope = FakeScope()
     cfn = FakeCfn(handler=lambda request: httpx.Response(200, json=sample_mas()))
     app = create_app(
         make_settings(),
         cfn_transport=cfn.transport,
-        transport=httpx.MockTransport(oxp),
+        transport=httpx.MockTransport(scope),
         sleep=lambda s: asyncio.sleep(0.01),
     )
     with TestClient(app) as client:
         post(client)
         post(client)
         assert b"notifications_total 2.0" in client.get("/metrics").content
-    assert oxp.requests == [] and oxp.stored == []
+    assert scope.requests == [] and scope.stored == []
 
 
 def test_shutdown_cancels_a_lookup_in_flight():

@@ -1,0 +1,41 @@
+{
+  "args": {
+    "ce_id": "11111111-1111-1111-1111-111111111111",
+    "kind": "state",
+    "session_id": "s-1",
+    "trace_id": "trace-1",
+    "value": {
+      "n": 0,
+      "ok": false,
+      "state": {
+        "list": [
+          1,
+          null,
+          "x"
+        ],
+        "missing": null
+      }
+    }
+  },
+  "body": {
+    "ce_id": "11111111-1111-1111-1111-111111111111",
+    "key": "s-1",
+    "metadata": {
+      "session_id": "s-1",
+      "trace_id": "trace-1"
+    },
+    "namespace": "ioc.ce.radar.state",
+    "value": {
+      "n": 0,
+      "ok": false,
+      "state": {
+        "list": [
+          1,
+          null,
+          "x"
+        ],
+        "missing": null
+      }
+    }
+  }
+}

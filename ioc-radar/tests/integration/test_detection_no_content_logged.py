@@ -22,7 +22,7 @@ async def test_success_path(caplog):
     r = Rig()
     try:
         r.start("s1")
-        r.oxp.events["s1"] = debate(["a", "b"], 3, session="s1")
+        r.scope.events["s1"] = debate(["a", "b"], 3, session="s1")
         with caplog.at_level(logging.DEBUG):
             await r.checker.run_round()
             r.store.apply_event(COMPLETED, "s1")
@@ -49,7 +49,7 @@ async def test_detector_error_whose_message_quotes_the_input(caplog):
     try:
         r.detector.error = ValueError("revised round: SECRET-a-r1 SECRET-QUESTION")
         r.start("s1")
-        r.oxp.events["s1"] = debate(["a", "b"], 2, session="s1")
+        r.scope.events["s1"] = debate(["a", "b"], 2, session="s1")
         with caplog.at_level(logging.DEBUG):
             await r.checker.run_round()
         assert "ValueError" in caplog.text
@@ -61,9 +61,9 @@ async def test_detector_error_whose_message_quotes_the_input(caplog):
 async def test_store_failures_on_every_key(caplog):
     r = Rig()
     try:
-        r.oxp.store_response = httpx.Response(500, json={"detail": "SECRET echoed by the store"})
+        r.scope.store_response = httpx.Response(500, json={"detail": "SECRET echoed by the store"})
         r.start("s1")
-        r.oxp.events["s1"] = debate(["a", "b"], 2, session="s1")
+        r.scope.events["s1"] = debate(["a", "b"], 2, session="s1")
         with caplog.at_level(logging.DEBUG):
             await r.checker.run_round()
         assert "reason=HTTP 500" in caplog.text
@@ -75,9 +75,9 @@ async def test_store_failures_on_every_key(caplog):
 async def test_transport_errors_do_not_echo_their_messages(caplog):
     r = Rig()
     try:
-        r.oxp.store_response = httpx.ConnectError("SECRET-host")
+        r.scope.store_response = httpx.ConnectError("SECRET-host")
         r.start("s1")
-        r.oxp.events["s1"] = debate(["a", "b"], 2, session="s1")
+        r.scope.events["s1"] = debate(["a", "b"], 2, session="s1")
         with caplog.at_level(logging.DEBUG):
             await r.checker.run_round()
         assert "ConnectError" in caplog.text
@@ -90,8 +90,8 @@ async def test_trimmed_and_unmappable_sessions(caplog):
     r = Rig(max_events_per_session=4)
     try:
         r.start("s1", "s2")
-        r.oxp.events["s1"] = debate(["a", "b"], 3, session="s1")
-        r.oxp.events["s2"] = debate(["a"], 1, session="s2")
+        r.scope.events["s1"] = debate(["a", "b"], 3, session="s1")
+        r.scope.events["s2"] = debate(["a"], 1, session="s2")
         with caplog.at_level(logging.DEBUG):
             await r.checker.run_round()
         assert "events_trimmed" in caplog.text
@@ -104,10 +104,10 @@ async def test_discard_path(caplog):
     r = Rig()
     try:
         r.start("s1")
-        r.oxp.events["s1"] = debate(["a", "b"], 2, session="s1")
+        r.scope.events["s1"] = debate(["a", "b"], 2, session="s1")
         await r.checker.run_round()
         r.detector.config = r.detector.config.model_copy(update={"claims": False})
-        r.oxp.events["s1"] = debate(["a", "b"], 3, session="s1")
+        r.scope.events["s1"] = debate(["a", "b"], 3, session="s1")
         with caplog.at_level(logging.DEBUG):
             await r.checker.run_round()
         assert "State discarded: session='s1' reason=config" in caplog.text

@@ -90,6 +90,16 @@ content is not captured unless `observability.capture_content: true`.
 LLM events of a participant carry its seat name (`Agent N`) as `agent.name`; see
 `deploy/observability/README.md`.
 
+### Registering the app with the Cognition Fabric
+
+When tracing starts (`init_observability`), the run can also register itself as a MAS with the
+management API, the same call as `make stack-mas-onboard`. Under `observability:` set `mgmt_url`
+(or export `IOCCE_MGMT_URL`; without either, nothing is sent) and `mas_file`, a declaration from
+`deploy/mas-onboarding/` (relative paths resolve against the config file). `workspace_id` picks the
+workspace (default: the first one the API lists); `update_existing: true` replaces a stored
+declaration of the same name instead of keeping it. A failed registration is logged as a warning
+and the run goes on.
+
 ## Running the final colluding experiments
 
 `make colluding` runs the HiddenBench and MMLU-Pro colluding configs from

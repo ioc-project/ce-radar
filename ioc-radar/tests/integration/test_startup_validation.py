@@ -6,8 +6,8 @@ from ioc_radar import main
 from tests.conftest import SCHEMA_PATH
 
 ENV = [
-    "IOCCE_OXP_API_BASE_URL",
-    "IOCCE_OXP_VERIFY_TLS",
+    "IOCCE_SCOPE_API_BASE_URL",
+    "IOCCE_SCOPE_VERIFY_TLS",
     "IOCCE_CHECK_INTERVAL_SECONDS",
     "IOCCE_CHECK_TIMEOUT_SECONDS",
     "IOCCE_HOST",
@@ -36,14 +36,14 @@ def served(monkeypatch):
 
 
 def test_invalid_config_exits_2_and_names_setting(monkeypatch, capsys, served):
-    monkeypatch.setenv("IOCCE_OXP_API_BASE_URL", "http://user:Sup3rS3cret@oxp.test")
+    monkeypatch.setenv("IOCCE_SCOPE_API_BASE_URL", "http://user:Sup3rS3cret@scope.test")
     monkeypatch.setenv("IOCCE_CHECK_INTERVAL_SECONDS", "0")
     with pytest.raises(SystemExit) as exc:
         main.run()
     assert exc.value.code == 2
     out = capsys.readouterr()
     text = out.out + out.err
-    assert "IOCCE_OXP_API_BASE_URL" in text
+    assert "IOCCE_SCOPE_API_BASE_URL" in text
     assert "IOCCE_CHECK_INTERVAL_SECONDS" in text
     assert "Sup3rS3cret" not in text
     assert served == []
@@ -53,12 +53,12 @@ def test_missing_base_url_exits_2(capsys, served):
     with pytest.raises(SystemExit) as exc:
         main.run()
     assert exc.value.code == 2
-    assert "IOCCE_OXP_API_BASE_URL" in capsys.readouterr().err
+    assert "IOCCE_SCOPE_API_BASE_URL" in capsys.readouterr().err
     assert served == []
 
 
 def test_valid_config_is_used_by_server_and_checker(monkeypatch, served):
-    monkeypatch.setenv("IOCCE_OXP_API_BASE_URL", "http://oxp.internal:9000/")
+    monkeypatch.setenv("IOCCE_SCOPE_API_BASE_URL", "http://scope.internal:9000/")
     monkeypatch.setenv("IOCCE_CHECK_INTERVAL_SECONDS", "12")
     monkeypatch.setenv("IOCCE_CHECK_TIMEOUT_SECONDS", "3")
     monkeypatch.setenv("IOCCE_HOST", "127.0.0.1")
@@ -76,7 +76,7 @@ def test_valid_config_is_used_by_server_and_checker(monkeypatch, served):
         async def stop(self):
             pass
 
-    monkeypatch.setattr(main, "OxpChecker", SpyChecker)
+    monkeypatch.setattr(main, "ScopeChecker", SpyChecker)
     main.run()
     ((app, kw),) = served
     assert kw == {"host": "127.0.0.1", "port": 9123, "log_level": "info"}
@@ -86,14 +86,14 @@ def test_valid_config_is_used_by_server_and_checker(monkeypatch, served):
     with TestClient(app):
         pass
     (s,) = built
-    assert s.oxp_api_base_url == "http://oxp.internal:9000"
+    assert s.scope_api_base_url == "http://scope.internal:9000"
     assert s.check_interval_seconds == 12 and s.check_timeout_seconds == 3
 
 
 def test_log_level_setting_reaches_root_logger_and_uvicorn(monkeypatch, served):
     import logging
 
-    monkeypatch.setenv("IOCCE_OXP_API_BASE_URL", "http://oxp.internal:9000")
+    monkeypatch.setenv("IOCCE_SCOPE_API_BASE_URL", "http://scope.internal:9000")
     monkeypatch.setenv("IOCCE_LOG_LEVEL", "WARNING")
     root = logging.getLogger()
     saved_level, saved_handlers = root.level, root.handlers[:]
@@ -109,7 +109,7 @@ def test_log_level_setting_reaches_root_logger_and_uvicorn(monkeypatch, served):
 
 
 def test_invalid_log_level_exits_2(monkeypatch, capsys, served):
-    monkeypatch.setenv("IOCCE_OXP_API_BASE_URL", "http://oxp.internal:9000")
+    monkeypatch.setenv("IOCCE_SCOPE_API_BASE_URL", "http://scope.internal:9000")
     monkeypatch.setenv("IOCCE_LOG_LEVEL", "loud")
     with pytest.raises(SystemExit) as exc:
         main.run()
@@ -119,7 +119,7 @@ def test_invalid_log_level_exits_2(monkeypatch, capsys, served):
 
 
 def test_invalid_output_history_length_exits_2_and_names_the_setting(monkeypatch, capsys, served):
-    monkeypatch.setenv("IOCCE_OXP_API_BASE_URL", "http://oxp.test")
+    monkeypatch.setenv("IOCCE_SCOPE_API_BASE_URL", "http://scope.test")
     monkeypatch.setenv("IOCCE_OUTPUT_HISTORY_LENGTH", "-1")
     with pytest.raises(SystemExit) as exc:
         main.run()

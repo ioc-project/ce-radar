@@ -1,4 +1,4 @@
-.PHONY: help stack-setup stack-up ce-build stack-down stack-clean stack-experiment stack-store-query stack-mas-onboard test-stack ci ci-fix ci-md ci-yaml ci-py ci-json ci-license
+.PHONY: help stack-setup stack-up ce-build stack-down stack-clean stack-experiment stack-store-query stack-store-list stack-mas-onboard test-stack ci ci-fix ci-md ci-yaml ci-py ci-json ci-license ci-schema
 
 TEMPLATE_DIR := .specify/templates/commands
 
@@ -25,8 +25,11 @@ stack-experiment: ## Run a traced experiment from deploy/mad_attack_env/ (instal
 	@uv sync --project mad_attack_env --frozen --extra observability
 	@scripts/bash/stack.sh experiment
 
-stack-store-query: ## Show a session's item stored by the CE (SESSION_ID=<id> required; STORE_ITEM=output[default]|input|state|history; OXP_URL, IOCCE_CE_ID optional: the ce_id to query, default the id CFN issued to the running CE)
+stack-store-query: ## Show a session's item stored by the CE (SESSION_ID=<id> required; STORE_ITEM=output[default]|input|state|history; SCOPE_URL, IOCCE_CE_ID optional: the ce_id to query, default the id CFN issued to the running CE)
 	@scripts/bash/stack.sh store-query
+
+stack-store-list: ## List the sessions with a non-empty item in the cognition store (STORE_ITEM=output[default]|input|state|history; LIST_FORMAT=table[default]|json to print the values; SCOPE_URL, IOCCE_CE_ID optional)
+	@scripts/bash/stack.sh store-list
 
 stack-mas-onboard: ## Register a MAS declaration with the management API (MAS_FILE default: HiddenBench colluding; MGMT_URL, WORKSPACE_ID optional; MAS_UPDATE=1 updates an existing MAS)
 	@scripts/bash/stack.sh mas-onboard
@@ -65,7 +68,7 @@ $(ESLINT_JSON) sh -c 'cfg=$$(mktemp) && trap "rm -f $$cfg" EXIT && \
 endef
 
 ci: ## Run the lint checks the GitHub action runs (markdown, yaml, python, json); CHANGED=1 for changed files only
-	@fail=""; for t in ci-md ci-yaml ci-py ci-json ci-license; do \
+	@fail=""; for t in ci-md ci-yaml ci-py ci-json ci-license ci-schema; do \
 		$(MAKE) --no-print-directory $$t || fail="$$fail $$t"; \
 	done; \
 	if [ -n "$$fail" ]; then echo "FAILED:$$fail"; exit 1; fi; echo "All lint checks passed."
@@ -88,6 +91,11 @@ ci-yaml:
 ci-py:
 	@echo "== python (ruff check)"
 	@$(if $(PY_FILES),$(RUFF) check --force-exclude --config $(LINTER_DIR)/.ruff.toml $(PY_FILES),echo "  no files")
+
+# Not part of `ci`: it needs the network. The same check runs in .github/workflows/schema-drift.yml.
+ci-schema: ## Check the vendored event schema against the main branch of the SCOPE repository
+	@scripts/bash/test-check-schema-drift.sh >/dev/null
+	@scripts/bash/check-schema-drift.sh
 
 ci-license:
 	@echo "== license headers (Copyright (c) and SPDX in the first 4 lines)"

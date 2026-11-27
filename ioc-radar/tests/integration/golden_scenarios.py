@@ -15,7 +15,6 @@ import json
 from typing import Any
 
 import httpx
-from oxp_client import Client
 
 from ioc_radar.belief_rogue_detector.algorithm.utils.identifiers import agent_label
 from ioc_radar.belief_rogue_detector.contracts.configuration import DetectorConfig
@@ -24,6 +23,7 @@ from ioc_radar.detection.cache import StateCache
 from ioc_radar.detection.mapping import build_input
 from ioc_radar.detection.service import DetectionService
 from ioc_radar.metrics import Metrics
+from ioc_radar.scope_api import ScopeApi
 from tests.belief_rogue_detector import scripted
 from tests.detection_fakes import CE_ID, FakeStore, debate
 
@@ -50,12 +50,10 @@ def service_session(kind: str) -> dict[str, Any]:
     full = build_input(session, events, session_ended=True).model_dump(mode="json")
     detector = scripted.scripted_detector(CONFIG, make_model(full))
     store = FakeStore()
-    client = Client(
-        base_url="http://oxp.test:8000",
-        raise_on_unexpected_status=False,
-        httpx_args={"transport": httpx.MockTransport(store)},
+    client = ScopeApi("http://scope.test:8000", 10.0, transport=httpx.MockTransport(store))
+    settings = Settings(
+        _env_file=None, scope_api_base_url="http://scope.test:8000", detector_model="m"
     )
-    settings = Settings(_env_file=None, oxp_api_base_url="http://oxp.test:8000", detector_model="m")
     service = DetectionService(detector, settings, Metrics(), StateCache(10_000_000), lambda: CE_ID)
     assert asyncio.run(service.run(client, session, events, ended=True)) == "ok"
     return {k: store.by_kind(k)[-1]["value"] for k in ("input", "state", "output")}

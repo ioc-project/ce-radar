@@ -1,0 +1,33 @@
+{
+  "args": {
+    "ce_id": "11111111-1111-1111-1111-111111111111",
+    "kind": "history",
+    "session_id": "s-3",
+    "trace_id": "t",
+    "value": [
+      {
+        "a": null
+      },
+      {
+        "b": []
+      }
+    ]
+  },
+  "body": {
+    "ce_id": "11111111-1111-1111-1111-111111111111",
+    "key": "s-3",
+    "metadata": {
+      "session_id": "s-3",
+      "trace_id": "t"
+    },
+    "namespace": "ioc.ce.radar.history",
+    "value": [
+      {
+        "a": null
+      },
+      {
+        "b": []
+      }
+    ]
+  }
+}

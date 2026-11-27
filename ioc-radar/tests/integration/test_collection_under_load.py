@@ -13,7 +13,7 @@ from ioc_radar.config import Settings
 from ioc_radar.main import create_app
 from ioc_radar.state import HealthState
 from tests.conftest import FIXTURES
-from tests.fake_oxp import FakeOxp
+from tests.fake_scope import FakeScope
 
 HEADERS = {"content-type": "application/json"}
 
@@ -23,15 +23,15 @@ async def fast_sleep(_delay):
 
 
 def test_callback_and_endpoints_stay_fast_while_fifty_sessions_are_collected(validator):
-    oxp = FakeOxp()
+    scope = FakeScope()
     for n in range(50):
-        oxp.add(f"load-{n}", 1, 20)
-    settings = Settings(_env_file=None, oxp_api_base_url="http://oxp.test", events_page_size=10)
+        scope.add(f"load-{n}", 1, 20)
+    settings = Settings(_env_file=None, scope_api_base_url="http://scope.test", events_page_size=10)
     app = create_app(
         settings,
         HealthState(),
         validator=validator,
-        transport=httpx.MockTransport(oxp),
+        transport=httpx.MockTransport(scope),
         sleep=fast_sleep,
     )
     started = json.loads((FIXTURES / "valid" / "topology.session.started.json").read_text())

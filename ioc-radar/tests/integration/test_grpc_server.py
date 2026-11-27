@@ -15,7 +15,7 @@ from ioc_radar.generated import ce_pb2, ce_pb2_grpc
 from ioc_radar.grpc_server import GrpcServer, GrpcStartError
 from ioc_radar.main import create_app
 from ioc_radar.metrics import Metrics
-from tests.fake_oxp import FakeOxp
+from tests.fake_scope import FakeScope
 from tests.unit.test_metrics import samples, val
 
 
@@ -26,7 +26,7 @@ def free_port() -> int:
 
 
 def make_settings(**overrides) -> Settings:
-    return Settings(_env_file=None, oxp_api_base_url="http://oxp.test:8000", **overrides)
+    return Settings(_env_file=None, scope_api_base_url="http://scope.test:8000", **overrides)
 
 
 def request() -> ce_pb2.EvaluateRequest:
@@ -88,13 +88,13 @@ async def test_a_busy_port_fails_startup_naming_the_setting():
             await server.start()
 
 
-def test_app_serves_grpc_and_a_call_never_causes_an_oxp_request():
+def test_app_serves_grpc_and_a_call_never_causes_an_scope_request():
     port = free_port()
-    oxp = FakeOxp()
+    scope = FakeScope()
     app = create_app(
         make_settings(grpc_port=port),
         run_grpc=True,
-        transport=httpx.MockTransport(oxp),
+        transport=httpx.MockTransport(scope),
         sleep=lambda s: asyncio.sleep(0.01),
     )
 
@@ -107,7 +107,7 @@ def test_app_serves_grpc_and_a_call_never_causes_an_oxp_request():
         assert response.outcome == ce_pb2.DECISION_ALLOW
         assert client.get("/health").status_code == 200
         assert b'evaluate_decisions_total{outcome="allow"} 1.0' in client.get("/metrics").content
-    assert oxp.requests == [] and oxp.stored == []
+    assert scope.requests == [] and scope.stored == []
 
 
 def test_run_grpc_defaults_to_off():

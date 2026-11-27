@@ -17,19 +17,19 @@ def _result(success: bool, reason: str | None = None) -> CheckResult:
 def test_initial_state_is_unknown():
     state = HealthState()
     assert state.latest is None
-    assert state.oxp_status == "unknown"
+    assert state.scope_status == "unknown"
 
 
 def test_success_is_reachable():
     state = HealthState()
     state.update(_result(True))
-    assert state.oxp_status == "reachable"
+    assert state.scope_status == "reachable"
 
 
 def test_failure_is_unreachable():
     state = HealthState()
     state.update(_result(False, "HTTP 500"))
-    assert state.oxp_status == "unreachable"
+    assert state.scope_status == "unreachable"
     assert state.latest is not None and state.latest.reason == "HTTP 500"
 
 
@@ -37,7 +37,7 @@ def test_update_replaces_latest():
     state = HealthState()
     state.update(_result(False, "HTTP 500"))
     state.update(_result(True))
-    assert state.oxp_status == "reachable"
+    assert state.scope_status == "reachable"
     assert state.latest is not None and state.latest.reason is None
 
 

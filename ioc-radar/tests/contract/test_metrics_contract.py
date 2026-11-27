@@ -17,7 +17,7 @@ def test_metrics_is_scrapeable_text_before_any_check(settings, state):
         r = c.get("/metrics")
     assert r.status_code == 200
     assert r.headers["content-type"].startswith("text/plain")
-    assert {"oxp_checks", "oxp_check_duration_seconds"} <= names(r.text)
+    assert {"scope_checks", "scope_check_duration_seconds"} <= names(r.text)
 
 
 def test_metrics_exposes_required_series_after_requests(settings, state):
@@ -39,14 +39,14 @@ def test_metrics_exposes_required_series_after_requests(settings, state):
     app.state.sessions.apply_event("topology.session.started", "s-1")
     with TestClient(app) as c:
         deadline = time.monotonic() + 3
-        while time.monotonic() < deadline and "oxp_up" not in c.get("/metrics").text:
+        while time.monotonic() < deadline and "scope_up" not in c.get("/metrics").text:
             time.sleep(0.01)
         text = c.get("/metrics").text
     assert {
-        "oxp_checks",
-        "oxp_check_duration_seconds",
-        "oxp_up",
-        "oxp_last_success_timestamp_seconds",
+        "scope_checks",
+        "scope_check_duration_seconds",
+        "scope_up",
+        "scope_last_success_timestamp_seconds",
     } <= names(text)
 
 
@@ -88,8 +88,8 @@ def test_existing_series_are_still_exposed(settings, state):
     with TestClient(create_app(settings, state, run_checker=False)) as c:
         text = c.get("/metrics").text
     assert {
-        "oxp_checks",
-        "oxp_check_duration_seconds",
+        "scope_checks",
+        "scope_check_duration_seconds",
         "callback_events",
         "callback_rejected",
     } <= names(text)

@@ -2,7 +2,8 @@
 #  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
 #  SPDX-License-Identifier: Apache-2.0
 # test-check-no-old-name.sh — shows that check-no-old-name.sh passes on a clean tree and fails when a
-# reference to the previous project name or to the removed techniques repository comes back.
+# reference to the previous project name, to the removed techniques repository or to a retired OXP
+# name comes back, and that the allowlist and the exclusions work.
 # Usage: scripts/bash/test-check-no-old-name.sh
 #   Builds a throwaway git repository in a temporary folder (nothing in this repository is touched),
 #   copies the check script into it and runs the check against planted files.
@@ -14,6 +15,15 @@ CHECK="$ROOT/scripts/bash/check-no-old-name.sh"
 # Spelled in parts so this file never contains the strings the check looks for.
 TECHNIQUES="ioc-governance-security-detections-""techniques"
 OLD_NAME="ioc-ce-security-""detections"
+OXP="ox""p"
+OXP_UP="OX""P"
+OXP_MIX="Ox""p"
+OLD_SUB="ioc-scaling-""$OXP"
+OLD_CLIENT="$OXP""-client"
+REGISTRY="outshift""-pypi"
+CREDS="ARTIFACTORY""_USERNAME"
+UV_CREDS="UV_INDEX_OUTSHIFT""_PYPI_USERNAME"
+REG_HOST="artifactory.devhub""-cloud.cisco.com"
 
 FAILED=0
 TMP=""
@@ -28,7 +38,7 @@ trap cleanup EXIT
 # check only looks at tracked files.
 new_repo() {
   TMP="$(mktemp -d "${TMPDIR:-/tmp}/check-names.XXXXXX")"
-  mkdir -p "$TMP/scripts/bash" "$TMP/specs" "$TMP/docs/migrations" "$TMP/cognition-fabric" "$TMP/src"
+  mkdir -p "$TMP/scripts/bash" "$TMP/specs" "$TMP/docs/migrations" "$TMP/cognition-fabric" "$TMP/src" "$TMP/deploy"
   cp "$CHECK" "$TMP/scripts/bash/check-no-old-name.sh"
   printf '# readme\n' >"$TMP/README.md"
   printf 'clean\n' >"$TMP/src/module.py"
@@ -106,6 +116,79 @@ mkdir -p "$TMP/docs/other"
 printf '%s\n' "$TECHNIQUES" >"$TMP/docs/other/note.md"
 run_check
 assert_rc 1 "a mention elsewhere under docs/ fails"
+cleanup
+
+# (h) the retired OXP names fail in any case (feature 015)
+new_repo
+printf 'lower %s\n' "$OXP" >"$TMP/src/module.py"
+run_check
+assert_rc 1 "oxp in lower case fails"
+assert_out_contains "src/module.py:1" "the failure names the file and line"
+cleanup
+
+new_repo
+printf 'UPPER %s\n' "$OXP_UP" >"$TMP/src/module.py"
+run_check
+assert_rc 1 "OXP in upper case fails"
+cleanup
+
+new_repo
+printf 'Mixed %s\n' "$OXP_MIX" >"$TMP/src/module.py"
+run_check
+assert_rc 1 "Oxp in mixed case fails"
+cleanup
+
+# (i) the retired package, registry and submodule names fail
+for name in "$OLD_CLIENT" "$REGISTRY" "$CREDS" "$UV_CREDS" "$REG_HOST" "$OLD_SUB"; do
+  new_repo
+  printf 'x = %s\n' "$name" >"$TMP/src/module.py"
+  run_check
+  assert_rc 1 "$name fails"
+  cleanup
+done
+
+# (j) the allowlist lets a platform image path pass, only in its listed file and only when
+# nothing else on the line is a retired name
+new_repo
+mkdir -p "$TMP/scripts/bash"
+printf 'image: ghcr.io/cisco-eti/%s/container-images/%s-worker-norm\n' "$OXP" "$OXP" >"$TMP/scripts/bash/test-stack.sh"
+run_check
+assert_rc 0 "the platform image path passes in its listed file"
+cleanup
+
+new_repo
+printf 'image: ghcr.io/cisco-eti/%s/container-images/%s-worker-norm\n' "$OXP" "$OXP" >"$TMP/src/module.py"
+run_check
+assert_rc 1 "the platform image path fails in a file that is not listed"
+assert_out_contains "src/module.py:1" "the failure names the unlisted file"
+cleanup
+
+new_repo
+mkdir -p "$TMP/scripts/bash"
+printf 'image: cisco-eti/%s/ and %s_up\n' "$OXP" "$OXP" >"$TMP/scripts/bash/test-stack.sh"
+run_check
+assert_rc 1 "a listed file with another retired name on the same line fails"
+cleanup
+
+# (j2) a spec folder name linked from the README is history and passes; the same name in code fails
+new_repo
+printf 'see specs/001-%s-health-monitor/spec.md\n' "$OXP" >"$TMP/README.md"
+run_check
+assert_rc 0 "a spec folder name linked from the README passes"
+cleanup
+
+new_repo
+printf 'see specs/001-%s-health-monitor/spec.md\n' "$OXP" >"$TMP/src/module.py"
+run_check
+assert_rc 1 "a spec folder name in code fails"
+cleanup
+
+# (k) the submodule and history stay excluded for the new names
+new_repo
+printf '%s\n' "$OXP" >"$TMP/specs/old.md"
+printf '%s\n' "$OLD_SUB" >"$TMP/docs/migrations/note.md"
+run_check
+assert_rc 0 "specs/ and docs/migrations/ are excluded for the new names"
 cleanup
 
 echo

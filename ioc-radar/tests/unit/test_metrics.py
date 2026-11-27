@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 import httpx
 from prometheus_client.parser import text_string_to_metric_families
 
-from ioc_radar.checker import OxpChecker
+from ioc_radar.checker import ScopeChecker
 from ioc_radar.config import Settings
 from ioc_radar.metrics import Metrics
 from ioc_radar.state import CheckResult, HealthState
@@ -34,11 +34,11 @@ def val(s, name, **labels):
 
 def test_before_any_check_counts_are_zero_and_gauges_absent():
     s = samples(Metrics())
-    assert val(s, "oxp_checks_total", outcome="success") == 0
-    assert val(s, "oxp_checks_total", outcome="failure") == 0
-    assert val(s, "oxp_check_duration_seconds_count") == 0
-    assert not [k for k in s if k[0] == "oxp_up"]
-    assert not [k for k in s if k[0] == "oxp_last_success_timestamp_seconds"]
+    assert val(s, "scope_checks_total", outcome="success") == 0
+    assert val(s, "scope_checks_total", outcome="failure") == 0
+    assert val(s, "scope_check_duration_seconds_count") == 0
+    assert not [k for k in s if k[0] == "scope_up"]
+    assert not [k for k in s if k[0] == "scope_last_success_timestamp_seconds"]
 
 
 def test_counts_split_by_outcome():
@@ -46,8 +46,8 @@ def test_counts_split_by_outcome():
     for ok in (True, True, False):
         m.record(result(ok))
     s = samples(m)
-    assert val(s, "oxp_checks_total", outcome="success") == 2
-    assert val(s, "oxp_checks_total", outcome="failure") == 1
+    assert val(s, "scope_checks_total", outcome="success") == 2
+    assert val(s, "scope_checks_total", outcome="failure") == 1
 
 
 def test_duration_histogram_observes_each_check():
@@ -55,16 +55,16 @@ def test_duration_histogram_observes_each_check():
     m.record(result(True, duration=0.25))
     m.record(result(False, duration=1.5))
     s = samples(m)
-    assert val(s, "oxp_check_duration_seconds_count") == 2
-    assert val(s, "oxp_check_duration_seconds_sum") == 1.75
+    assert val(s, "scope_check_duration_seconds_count") == 2
+    assert val(s, "scope_check_duration_seconds_sum") == 1.75
 
 
-def test_oxp_up_follows_latest_check():
+def test_scope_up_follows_latest_check():
     m = Metrics()
     m.record(result(True))
-    assert val(samples(m), "oxp_up") == 1
+    assert val(samples(m), "scope_up") == 1
     m.record(result(False))
-    assert val(samples(m), "oxp_up") == 0
+    assert val(samples(m), "scope_up") == 0
 
 
 def test_last_success_timestamp_only_moves_on_success():
@@ -72,10 +72,10 @@ def test_last_success_timestamp_only_moves_on_success():
     t1 = datetime(2026, 10, 14, 12, 0, tzinfo=UTC)
     t2 = datetime(2026, 10, 14, 12, 5, tzinfo=UTC)
     m.record(result(False, at=t1))
-    assert not [k for k in samples(m) if k[0] == "oxp_last_success_timestamp_seconds"]
+    assert not [k for k in samples(m) if k[0] == "scope_last_success_timestamp_seconds"]
     m.record(result(True, at=t1))
     m.record(result(False, at=t2))
-    assert val(samples(m), "oxp_last_success_timestamp_seconds") == t1.timestamp()
+    assert val(samples(m), "scope_last_success_timestamp_seconds") == t1.timestamp()
 
 
 def test_series_count_does_not_grow_with_failures():
@@ -89,25 +89,25 @@ def test_series_count_does_not_grow_with_failures():
 
 async def test_checker_records_each_request_in_metrics():
     from ioc_radar.sessions import STARTED, SessionStore
-    from tests.fake_oxp import FakeOxp
+    from tests.fake_scope import FakeScope
 
     m = Metrics()
-    settings = Settings(_env_file=None, oxp_api_base_url="http://oxp.test")
-    oxp = FakeOxp()
-    oxp.add("s1", 1, 2)
+    settings = Settings(_env_file=None, scope_api_base_url="http://scope.test")
+    scope = FakeScope()
+    scope.add("s1", 1, 2)
     store = SessionStore()
     store.apply_event(STARTED, "s1")
-    checker = OxpChecker(
-        settings, HealthState(), sessions=store, metrics=m, transport=httpx.MockTransport(oxp)
+    checker = ScopeChecker(
+        settings, HealthState(), sessions=store, metrics=m, transport=httpx.MockTransport(scope)
     )
     await checker.run_round()
-    oxp.fail["s1"] = httpx.Response(500)
+    scope.fail["s1"] = httpx.Response(500)
     await checker.run_round()
     await checker.aclose()
     s = samples(m)
-    assert val(s, "oxp_checks_total", outcome="success") == 1
-    assert val(s, "oxp_checks_total", outcome="failure") == 1
-    assert val(s, "oxp_up") == 0
+    assert val(s, "scope_checks_total", outcome="success") == 1
+    assert val(s, "scope_checks_total", outcome="failure") == 1
+    assert val(s, "scope_up") == 0
     assert val(s, "collection_rounds_total", outcome="ok") == 1
     assert val(s, "collection_rounds_total", outcome="failed") == 1
     assert val(s, "collected_events_total") == 2

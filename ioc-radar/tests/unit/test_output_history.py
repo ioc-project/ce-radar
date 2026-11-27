@@ -2,7 +2,7 @@
 #  SPDX-License-Identifier: Apache-2.0
 """The history item: the superseded detection results of a session, newest last (specs/011).
 
-Runs against ``FakeStore``, which replaces an item on a repeated (namespace, key) like OXP.
+Runs against ``FakeStore``, which replaces an item on a repeated (namespace, key) like SCOPE.
 The fake detector's result is ``{"verdict": "ok", "round": <rounds>}``, so a run over N rounds
 produces the result with ``round == N``.
 """
@@ -11,12 +11,12 @@ import logging
 
 import httpx
 import pytest
-from oxp_client import Client
 
 from ioc_radar.config import Settings
 from ioc_radar.detection.cache import StateCache
 from ioc_radar.detection.service import DetectionService
 from ioc_radar.metrics import Metrics
+from ioc_radar.scope_api import ScopeApi
 from tests.detection_fakes import CE_ID, SESSION, FakeDetector, FakeResult, FakeStore, debate
 
 TRACE = "0123456789abcdef0123456789abcdef"
@@ -25,13 +25,9 @@ TRACE = "0123456789abcdef0123456789abcdef"
 def build(length=10, store=None, *, detector=None, cache=None, metrics=None):
     store = store or FakeStore()
     detector = detector or FakeDetector()
-    client = Client(
-        base_url="http://oxp.test:8000",
-        raise_on_unexpected_status=False,
-        httpx_args={"transport": httpx.MockTransport(store)},
-    )
+    client = ScopeApi("http://scope.test:8000", 10.0, transport=httpx.MockTransport(store))
     settings = Settings(
-        _env_file=None, oxp_api_base_url="http://oxp.test:8000", output_history_length=length
+        _env_file=None, scope_api_base_url="http://scope.test:8000", output_history_length=length
     )
     metrics = metrics or Metrics()
     cache = cache if cache is not None else StateCache(1_000_000)
@@ -185,7 +181,7 @@ async def test_length_one_keeps_only_the_last_superseded_result():
 async def test_the_default_length_is_ten():
     service, store, client, *_ = build(
         length=Settings(
-            _env_file=None, oxp_api_base_url="http://oxp.test:8000"
+            _env_file=None, scope_api_base_url="http://scope.test:8000"
         ).output_history_length
     )
     for rounds in range(2, 16):

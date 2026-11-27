@@ -13,14 +13,14 @@ async def test_three_sessions_evict_the_least_recently_used_which_reloads_from_t
     try:
         for sid in ("s1", "s2", "s3"):
             r.start(sid)
-            r.oxp.events[sid] = debate(["a", "b"], 2, session=sid)
+            r.scope.events[sid] = debate(["a", "b"], 2, session=sid)
         await r.checker.run_round()
         assert r.cache.entries == 2 and r.cache.evictions == 1
         assert r.cache.get("s1") is None  # the oldest was evicted
-        reads = r.oxp.reads_of("state")  # one empty read per first run
-        r.oxp.events["s1"] = debate(["a", "b"], 3, session="s1")
+        reads = r.scope.reads_of("state")  # one empty read per first run
+        r.scope.events["s1"] = debate(["a", "b"], 3, session="s1")
         await r.checker.run_round()
-        assert r.oxp.reads_of("state") - reads == 1  # exactly one reload, for s1
+        assert r.scope.reads_of("state") - reads == 1  # exactly one reload, for s1
         s1_call = [c for c in r.detector.calls if c[0].session_id == "s1"][-1]
         assert s1_call[1] == state_doc(2, "s1")
         assert r.cache.bytes <= 2 * ONE_STATE + 5
@@ -32,14 +32,14 @@ async def test_a_state_larger_than_the_limit_is_stored_but_never_cached_and_evic
     r = Rig(cache_bytes=ONE_STATE - 1)
     try:
         r.start("s1")
-        r.oxp.events["s1"] = debate(["a", "b"], 2, session="s1")
+        r.scope.events["s1"] = debate(["a", "b"], 2, session="s1")
         await r.checker.run_round()
         assert r.cache.entries == 0 and r.cache.evictions == 0
-        assert len(r.oxp.stored_by_kind("state")) == 1
-        reads = r.oxp.reads_of("state")
-        r.oxp.events["s1"] = debate(["a", "b"], 3, session="s1")
+        assert len(r.scope.stored_by_kind("state")) == 1
+        reads = r.scope.reads_of("state")
+        r.scope.events["s1"] = debate(["a", "b"], 3, session="s1")
         await r.checker.run_round()
-        assert r.oxp.reads_of("state") - reads == 1  # read back from the store
+        assert r.scope.reads_of("state") - reads == 1  # read back from the store
         assert r.detector.calls[-1][1] == state_doc(2, "s1")
         assert r.cache.evictions == 0
     finally:

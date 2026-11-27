@@ -1,11 +1,10 @@
 #  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
 #  SPDX-License-Identifier: Apache-2.0
-"""Writes and reads the CE's items (``input``, ``state``, ``output``, ``history``) in the OXP
+"""Writes and reads the CE's items (``input``, ``state``, ``output``, ``history``) in the SCOPE
 cognition store.
 
-The request goes through ``oxp-client`` (``create_store_item``), which owns the base URL, TLS
-settings and redirect policy. Failure reasons are status codes or class names only; payloads are
-never logged.
+The requests go through ``scope_api``, which owns the base URL, TLS settings and redirect
+policy. Failure reasons are status codes or class names only; payloads are never logged.
 """
 
 from __future__ import annotations
@@ -16,19 +15,12 @@ from typing import Any
 from uuid import UUID
 
 import httpx
-from oxp_client import Client
-from oxp_client.api.v1 import (
-    create_store_item_api_v1_cognition_store_store_post as create_store_item,
-)
-from oxp_client.api.v1 import (
-    list_store_items_api_v1_cognition_store_store_get as list_store_items,
-)
-from oxp_client.models import StoreItem, StoreItemRequest, StoreMetadata
-from oxp_client.types import UNSET
+from scope.models.cognition_store import StoreItem, StoreItemRequest, StoreMetadata
 
 from ioc_radar.config import Settings
+from ioc_radar.scope_api import ScopeApi, ScopeStatusError
 
-# The OXP cognition store identifies an item by (namespace, key) alone and replaces an existing
+# The SCOPE cognition store identifies an item by (namespace, key) alone and replaces an existing
 # item on a repeated pair, whatever its ce_id or metadata. The identity therefore carries the kind
 # of item (in the namespace) and the session (as the key): one item per kind and session.
 STORE_NAMESPACE = "ioc.ce.radar"
@@ -76,7 +68,7 @@ def build_item(
         namespace=item_namespace(kind),
         key=session_id,
         value=value,
-        metadata=StoreMetadata(session_id=session_id, trace_id=trace_id or UNSET),
+        metadata=StoreMetadata(session_id=session_id, trace_id=trace_id or None),
     )
 
 
@@ -107,7 +99,7 @@ def _newest(items: list[StoreItem]) -> StoreItem:
 
 
 async def read_item(
-    client: Client, settings: Settings, ce_id: str, session_id: str, kind: str
+    client: ScopeApi, settings: Settings, ce_id: str, session_id: str, kind: str
 ) -> ItemRead:
     """The session's item of ``kind``: namespace of that kind, key = the session id.
 
@@ -115,29 +107,27 @@ async def read_item(
     """
     try:
         async with asyncio.timeout(settings.check_timeout_seconds):
-            response = await list_store_items.asyncio_detailed(
-                client=client,
+            items = await client.list_store_items(
                 ce_id=UUID(ce_id),
                 namespace=item_namespace(kind),
                 key=session_id,
-                metadata_session_id=session_id,
+                session_id=session_id,
             )
+    except ScopeStatusError as exc:
+        return ItemRead(reason=f"HTTP {exc.status_code}")
     except (TimeoutError, httpx.TimeoutException):
         return ItemRead(reason=f"timeout after {settings.check_timeout_seconds:g}s")
     except httpx.HTTPError as exc:
         return ItemRead(reason=f"connection error: {type(exc).__name__}")
     except Exception as exc:
         return ItemRead(reason=f"unexpected error: {type(exc).__name__}")
-    items = response.parsed
-    if response.status_code != 200 or not isinstance(items, list):
-        return ItemRead(reason=f"HTTP {response.status_code}")
     if not items:
         return ItemRead()
     return ItemRead(value=_newest(items).value, found=True)
 
 
 async def read_state_item(
-    client: Client, settings: Settings, ce_id: str, session_id: str
+    client: ScopeApi, settings: Settings, ce_id: str, session_id: str
 ) -> StateRead:
     """The session's ``state`` item (see ``read_item``)."""
     read = await read_item(client, settings, ce_id, session_id, STATE_KEY)
@@ -154,15 +144,17 @@ def append_history(history: Any, superseded: Any, limit: int) -> list[Any]:
     return entries[-limit:] if limit > 0 else []
 
 
-async def write_item(client: Client, settings: Settings, body: StoreItemRequest) -> str | None:
+async def write_item(client: ScopeApi, settings: Settings, body: StoreItemRequest) -> str | None:
     """Write the item. Returns None on success, else a short reason without URLs or payloads."""
     try:
         async with asyncio.timeout(settings.check_timeout_seconds):
-            response = await create_store_item.asyncio_detailed(client=client, body=body)
+            await client.create_store_item(body)
+    except ScopeStatusError as exc:
+        return f"HTTP {exc.status_code}"
     except (TimeoutError, httpx.TimeoutException):
         return f"timeout after {settings.check_timeout_seconds:g}s"
     except httpx.HTTPError as exc:
         return f"connection error: {type(exc).__name__}"
     except Exception as exc:
         return f"unexpected error: {type(exc).__name__}"
-    return None if response.status_code == 200 else f"HTTP {response.status_code}"
+    return None

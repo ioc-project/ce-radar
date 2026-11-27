@@ -13,10 +13,7 @@ from ioc_radar.main import create_app
 from ioc_radar.state import CheckResult, HealthState
 
 APP_DIR = Path(__file__).resolve().parents[1]
-SCHEMA_PATH = (
-    APP_DIR.parent
-    / "ioc-scaling-oxp/event-exporter/internal/otlp/realtime-client-event.schema.json"
-)
+SCHEMA_PATH = APP_DIR / "schema" / "realtime-client-event.schema.json"
 FIXTURES = Path(__file__).parent / "fixtures" / "events"
 
 
@@ -32,7 +29,7 @@ def _detector_model(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture
 def settings() -> Settings:
-    return Settings(_env_file=None, oxp_api_base_url="http://oxp.test:8000")
+    return Settings(_env_file=None, scope_api_base_url="http://scope.test:8000")
 
 
 @pytest.fixture

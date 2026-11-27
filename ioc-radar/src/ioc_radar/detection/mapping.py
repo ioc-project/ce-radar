@@ -117,7 +117,7 @@ def _agent(event: Mapping[str, Any]) -> str | None:
 
 
 def _field(event: Mapping[str, Any], name: str) -> Any:
-    """``data.<name>`` of an event, or the top-level field some OXP responses use."""
+    """``data.<name>`` of an event, or the top-level field some SCOPE responses use."""
     data = event.get("data")
     if isinstance(data, Mapping) and name in data:
         return data[name]
