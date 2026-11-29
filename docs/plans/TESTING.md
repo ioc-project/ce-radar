@@ -101,6 +101,13 @@ Failed gates block merge. No exceptions without documented justification in the 
 | Compose drift check and its self-test | `scripts/bash/check-compose-drift.sh`, `scripts/bash/test-check-compose-drift.sh` | The vendored platform files and the platform block of `.env.example` equal `ioc-project/cognition-fabric` `main`; no key defined twice in `.env.example`; needs the network; run by `make ci` and the `compose-drift` job of `schema-drift.yml` |
 | License header check and its self-test | `scripts/bash/check-license-headers.sh`, `scripts/bash/test-check-license-headers.sh` | Every tracked, non-empty `.py`, `.sh`, `.yml` and `.yaml` file has `Copyright (c)` and `SPDX-License-Identifier` in its first 4 lines; run by `make ci` and the `license-headers` CI job |
 
+## Gates added by feature 017
+
+| Gate | Where | What it protects |
+|------|-------|------------------|
+| Strict documentation build | `make docs-build`, `.github/workflows/docs.yml` (`check` on pull requests, `build` on `main`) | The documentation site builds with no broken link, unknown anchor, missing include or page missing from the navigation |
+| Configuration reference check and its self-test | `scripts/bash/check-config-reference.sh`, `scripts/docs/check-config-reference.py`, `scripts/bash/test-check-config-reference.sh` | `docs/configuration/index.md` lists exactly the `IOCCE_*` settings `ioc_radar.config.Settings` reads; offline once `ioc-radar` is synced; run by `make ci-docs` (part of `make ci`) and `docs.yml` |
+
 ## Agentic Testing Considerations
 
 When AI agents implement code:

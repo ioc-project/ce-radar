@@ -26,11 +26,13 @@ pattern='ioc_ce_security_detections|ioc-ce-security-detections|ioc\.ce\.security
 # comment per group. Matching is on the lower-cased text.
 #  - "oxp-worker-norm" and "cisco-eti/oxp/": the platform's container image path, a test fixture.
 #  - spec folder names such as 001-oxp-health-monitor: history, linked from the READMEs.
+#  - ".ioc-chip.oxp": a CSS class of the documentation theme copied byte for byte from the SCOPE site.
 ALLOW="$(printf '%s\n' \
   'README.md	[0-9][0-9][0-9]-[a-z0-9-]*oxp[a-z0-9-]*' \
   'ioc-radar/README.md	[0-9][0-9][0-9]-[a-z0-9-]*oxp[a-z0-9-]*' \
   'ioc-radar/tests/contract/health_report.openapi.yaml	[0-9][0-9][0-9]-[a-z0-9-]*oxp[a-z0-9-]*' \
-  'scripts/bash/test-stack.sh	oxp-worker-norm|cisco-eti/oxp/')"
+  'scripts/bash/test-stack.sh	oxp-worker-norm|cisco-eti/oxp/' \
+  'docs/assets/extra.css	ioc-chip\.oxp')"
 
 # Pathspec exclusions for the vendored files (empty array expansion is safe on bash 3.2 this way).
 VENDORED=()

@@ -9,6 +9,7 @@ This directory is configured for **agentic-era software development**. It provid
 ```text
 .
 ├── docs/
+│   ├── (topic folders)          # Documentation site pages (built with mkdocs.yml, published by .github/workflows/docs.yml)
 │   └── plans/                   # Living documentation (this directory)
 │       ├── ARCHITECTURE.md      # This file
 │       ├── CHANGELOG.md         # Version history
