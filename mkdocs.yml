@@ -102,6 +102,7 @@ nav:
       - getting-started/index.md
       - Run the container: getting-started/standalone.md
       - Run the full stack: getting-started/full-stack.md
+      - Demo with the attack experiment: getting-started/demo.md
   - Detection:
       - detection/index.md
       - Sessions and the check loop: detection/sessions.md

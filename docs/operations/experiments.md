@@ -4,7 +4,7 @@ The experiments generate multi-agent debates, benign and adversarial, so that RA
 
 ## mad_attack_env
 
-`mad_attack_env/` is a standalone project with its own `pyproject.toml`, `uv.lock`, tests and CI job. It needs Python 3.12 or newer. Its own `mad_attack_env/README.md` describes the datasets, run configurations, output artifacts and checks. This page covers only how the stack runs it.
+`mad_attack_env/` is a standalone project with its own `pyproject.toml`, `uv.lock`, tests and CI job. It needs Python 3.12 or newer. Its own `mad_attack_env/README.md` describes the datasets, run configurations, output artifacts and checks. This page covers only how the stack runs it; for a guided first run see [Demo with the attack experiment](../getting-started/demo.md).
 
 ## Run an experiment against the stack
 

@@ -5,6 +5,8 @@ There are two ways to run RADAR.
 - [Run the container](standalone.md) builds the `ioc-radar` image and runs it alone. Use it to try the service against a SCOPE API you already have.
 - [Run the full stack](full-stack.md) starts the Cognition Fabric platform, SCOPE and RADAR together with Docker Compose. Use it to see RADAR register with the fabric and score sessions from generated traffic.
 
+- [Demo with the attack experiment](demo.md) runs the test app `mad_attack_env` against the full stack, so you can watch RADAR judge debates that include colluding attackers.
+
 ## Prerequisites
 
 | Requirement | Container alone | Full stack |
