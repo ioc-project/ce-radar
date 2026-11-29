@@ -1,0 +1,131 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
+#
+# RADAR documentation site (docs/ + this file), modeled on the SCOPE documentation site
+# (ioc-project/scope; copied assets and their commit: docs/assets/PROVENANCE.md).
+#
+# Built by .github/workflows/docs.yml and published with GitHub Pages.
+# Preview locally:  make docs-serve        Check as CI does:  make docs-build
+
+site_name: RADAR
+site_description: >-
+  Rogue Agents Detection, Attribution, and Response: a Cognition Engine for the Cognition Fabric.
+# The one place the site address is written. Confirm it against the page_url the deploy job prints.
+site_url: https://cisco-eti.github.io/radar/
+repo_url: https://github.com/cisco-eti/radar
+repo_name: cisco-eti/radar
+edit_uri: edit/main/docs/
+
+# Not part of the site: the build's pinned dependencies, the provenance note of the copied assets, and the
+# repository's maintenance records.
+exclude_docs: |
+  requirements.txt
+  assets/PROVENANCE.md
+  migrations/
+  plans/
+
+theme:
+  name: material
+  # Overrides partials/header.html to add the "Internet of Cognition /" link before the title.
+  custom_dir: overrides
+  language: en
+  # Outshift's wordmark, the same file the IoC documentation site uses.
+  logo: assets/outshift-logo.svg
+  font:
+    text: Inter
+    code: Roboto Mono
+  icon:
+    repo: fontawesome/brands/github
+  features:
+    - navigation.tabs
+    - navigation.tabs.sticky
+    - navigation.indexes
+    - navigation.top
+    - navigation.footer
+    - toc.follow
+    - content.code.copy
+    - content.action.edit
+    - search.suggest
+    - search.highlight
+  # One palette, deliberately: the styling in assets/extra.css is written for a dark ground.
+  palette:
+    scheme: slate
+    primary: black
+    accent: cyan
+
+markdown_extensions:
+  - abbr
+  - admonition
+  - attr_list
+  - def_list
+  - footnotes
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  # The detector documents live under ioc-radar/docs/ and are included, not copied.
+  - pymdownx.snippets:
+      base_path: ['.']
+      check_paths: true
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+
+plugins:
+  - search
+
+# Every build runs with --strict (make docs-build, docs.yml), so each of these warnings fails it.
+validation:
+  omitted_files: warn
+  absolute_links: warn
+  unrecognized_links: warn
+  anchors: warn
+
+extra:
+  ioc_home_url: https://ioc-project.github.io/
+  repo_license: Apache-2.0
+
+extra_css:
+  - assets/extra.css
+
+# The tabs of the header banner.
+nav:
+  - Overview: index.md
+  - Getting started:
+      - getting-started/index.md
+      - Run the container: getting-started/standalone.md
+      - Run the full stack: getting-started/full-stack.md
+  - Detection:
+      - detection/index.md
+      - Sessions and the check loop: detection/sessions.md
+      - Verdicts: detection/verdicts.md
+      - Cognition store: detection/store.md
+      - Detector:
+          - detection/detector/README.md
+          - Architecture: detection/detector/ARCHITECTURE.md
+          - Pipeline: detection/detector/PIPELINE.md
+  - Configuration:
+      - configuration/index.md
+  - Integration:
+      - integration/index.md
+      - HTTP endpoints: integration/http.md
+      - gRPC service: integration/grpc.md
+      - Cognition Fabric registration: integration/cfn.md
+      - SCOPE API use: integration/scope-api.md
+  - Operations:
+      - operations/index.md
+      - Health and metrics: operations/health-and-metrics.md
+      - The stack: operations/stack.md
+      - Attack experiments: operations/experiments.md
+  - Development:
+      - development/index.md
+      - Layout and tests: development/layout-and-tests.md
+      - CI and drift checks: development/ci.md
+      - Writing documentation: development/writing-docs.md

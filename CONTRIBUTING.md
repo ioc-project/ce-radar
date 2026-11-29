@@ -37,6 +37,11 @@ We expect new pull requests to include tests for any affected behavior, and, as
 we follow semantic versioning, we may reserve breaking changes until the next
 major version release.
 
+Documentation lives in `docs/` and is built with MkDocs. Preview it with
+`make docs-serve`, check it as CI does with `make docs-build`, and keep the
+configuration page in step with the service's settings (`make ci-docs`). See
+[Writing documentation](docs/development/writing-docs.md).
+
 ## Other Ways to Contribute
 
 We welcome anyone that wants to contribute to this repo to triage and

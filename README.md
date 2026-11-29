@@ -164,8 +164,21 @@ Conventions: [Conventional Commits](https://www.conventionalcommits.org/) with D
 | Workflow | Purpose |
 |----------|---------|
 | `ci.yml` | Lint, type-check and test the service (coverage floor 80%) on changes under `ioc-radar/`. |
+| `docs.yml` | Builds the documentation site strictly on pull requests; on `main` builds and deploys it to GitHub Pages. |
 | `generate-agent-files.yml` | Regenerates agent skill files when the spec-kit command templates change. |
 | `sync-template.yml`, `release.yml`, `verify-bootstrap.yml` | Template sync from `cisco-eti/repo-template`, tracked in `.specify/upstream.yml`. |
+
+## Documentation
+
+The documentation site (overview, getting started, detection, configuration, integration, operations, development) is built with MkDocs from `docs/` and `mkdocs.yml`, in the style of the SCOPE documentation, and published to GitHub Pages by `.github/workflows/docs.yml`.
+
+```bash
+make docs-serve   # preview at http://127.0.0.1:8000 (needs uv)
+make docs-build   # strict build: broken links, anchors, includes and unlisted pages fail
+make ci-docs      # the configuration page lists exactly the settings the service reads
+```
+
+See [Writing documentation](docs/development/writing-docs.md).
 
 ## Ownership
 

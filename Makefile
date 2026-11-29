@@ -1,4 +1,4 @@
-.PHONY: help stack-setup stack-up ce-build stack-down stack-clean stack-experiment stack-store-query stack-store-list stack-mas-onboard test-stack ci ci-fix ci-md ci-yaml ci-py ci-json ci-license ci-schema ci-compose
+.PHONY: help stack-setup stack-up ce-build stack-down stack-clean stack-experiment stack-store-query stack-store-list stack-mas-onboard test-stack docs-serve docs-build ci-docs ci ci-fix ci-md ci-yaml ci-py ci-json ci-license ci-schema ci-compose
 
 TEMPLATE_DIR := .specify/templates/commands
 
@@ -11,7 +11,7 @@ stack-setup: ## Create missing local settings files and list values to fill in
 stack-up: ## Start the full stack and wait until ready
 	@scripts/bash/stack.sh up
 
-ce-build: ## Build the ioc-radar image with the stack's compose config and registry credentials
+ce-build: ## Build the ioc-radar image with the stack's compose config
 	@scripts/bash/stack.sh build-ce
 
 stack-down: ## Stop the full stack and keep stored data
@@ -70,8 +70,16 @@ $(ESLINT_JSON) sh -c 'cfg=$$(mktemp) && trap "rm -f $$cfg" EXIT && \
 	NODE_PATH=$$nm eslint --no-eslintrc -c $$cfg --resolve-plugins-relative-to $$nm/.. --ext .json $(1) "$$@"' sh $(JSON_FILES)
 endef
 
+docs-serve: ## Preview the documentation site at http://127.0.0.1:8000 (needs uv; installs docs/requirements.txt on the fly)
+	@command -v uv >/dev/null 2>&1 || { echo "error: uv is required to preview the documentation; install it from https://docs.astral.sh/uv/" >&2; exit 1; }
+	@uv run --no-project --python 3.13 --with-requirements docs/requirements.txt mkdocs serve
+
+docs-build: ## Build the documentation site strictly (broken links, anchors, includes and unlisted pages fail); needs uv
+	@command -v uv >/dev/null 2>&1 || { echo "error: uv is required to build the documentation; install it from https://docs.astral.sh/uv/" >&2; exit 1; }
+	@d=$$(mktemp -d) && trap 'rm -rf "$$d"' EXIT && uv run --no-project --python 3.13 --with-requirements docs/requirements.txt mkdocs build --strict -f mkdocs.yml -d "$$d" && echo "documentation site builds"
+
 ci: ## Run the lint checks the GitHub action runs (markdown, yaml, python, json); CHANGED=1 for changed files only
-	@fail=""; for t in ci-md ci-yaml ci-py ci-json ci-license ci-schema ci-compose; do \
+	@fail=""; for t in ci-md ci-yaml ci-py ci-json ci-license ci-docs ci-schema ci-compose; do \
 		$(MAKE) --no-print-directory $$t || fail="$$fail $$t"; \
 	done; \
 	if [ -n "$$fail" ]; then echo "FAILED:$$fail"; exit 1; fi; echo "All lint checks passed."
@@ -109,6 +117,11 @@ ci-license:
 	@echo "== license headers (Copyright (c) and SPDX in the first 4 lines)"
 	@scripts/bash/test-check-license-headers.sh >/dev/null
 	@scripts/bash/check-license-headers.sh
+
+ci-docs: ## Check docs/configuration/index.md against the settings the service reads (needs uv and a synced ioc-radar environment, `uv sync` in ioc-radar/, when offline)
+	@echo "== configuration reference (docs/configuration/index.md vs ioc_radar.config.Settings)"
+	@scripts/bash/test-check-config-reference.sh >/dev/null
+	@scripts/bash/check-config-reference.sh
 
 ci-json:
 	@echo "== json (eslint + jsonc)"

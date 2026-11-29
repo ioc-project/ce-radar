@@ -1,0 +1,19 @@
+# Getting started
+
+There are two ways to run RADAR.
+
+- [Run the container](standalone.md) builds the `ioc-radar` image and runs it alone. Use it to try the service against a SCOPE API you already have.
+- [Run the full stack](full-stack.md) starts the Cognition Fabric platform, SCOPE and RADAR together with Docker Compose. Use it to see RADAR register with the fabric and score sessions from generated traffic.
+
+## Prerequisites
+
+| Requirement | Container alone | Full stack |
+|-------------|-----------------|------------|
+| Docker with Compose | yes | yes, Compose 2.24 or newer |
+| GNU Make and Bash | no | yes |
+| A reachable SCOPE API | yes, its base URL | no, the stack runs it |
+| Model endpoint and key (`OPENAI_BASE_URL`, `OPENAI_API_KEY`) | yes | yes, set in `.env` |
+| `uv` | no | only for `make stack-experiment` and `make docs-serve` |
+| Docker memory | not measured | about 8 GiB recommended |
+
+Settings are described in [Configuration](../configuration/index.md).
