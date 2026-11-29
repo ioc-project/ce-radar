@@ -7,7 +7,7 @@
 # Built by .github/workflows/docs.yml and published with GitHub Pages.
 # Preview locally:  make docs-serve        Check as CI does:  make docs-build
 
-site_name: RADAR
+site_name: Cognition Engines / RADAR
 site_description: >-
   Rogue Agents Detection, Attribution, and Response: a Cognition Engine for the Cognition Fabric.
 # The one place the site address is written. Confirm it against the page_url the deploy job prints.
@@ -91,6 +91,19 @@ validation:
 extra:
   ioc_home_url: https://ioc-project.github.io/
   repo_license: Apache-2.0
+  analytics:
+    provider: google
+    property: G-SRSXDZ0G92
+  consent:
+    title: Cookie consent
+    description: >-
+      We use cookies to recognize your repeated visits and preferences, as well
+      as to measure the effectiveness of our documentation and whether users
+      find what they're searching for. With your consent, you're helping us to
+      make our documentation better.
+    actions:
+      - accept
+      - reject
 
 extra_css:
   - assets/extra.css
