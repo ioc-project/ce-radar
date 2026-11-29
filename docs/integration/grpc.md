@@ -10,7 +10,7 @@ The service definition is `ioc-radar/proto/ce.proto`. If the port cannot be boun
 
 ## Evaluate
 
-`Evaluate` returns a fixed decision set by `IOCCE_EVALUATE_DECISION`: `allow` (the default) or `deny`. The response carries:
+`Evaluate` returns a fixed decision set by `IOCCE_EVALUATE_DECISION`: `allow` (the default) or `deny`. The next release of the detector is planned to include support for the evaluate decision. At the moment, the response carries:
 
 - `outcome`: `DECISION_ALLOW` or `DECISION_DENY`.
 - `reason`: `Configured policy: ALLOW` or `Configured policy: DENY`.

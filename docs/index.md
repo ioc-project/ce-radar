@@ -12,9 +12,9 @@
 
 ## How it fits
 
-![Agent events flow through SCOPE's event exporter to RADAR; RADAR collects session events from the SCOPE API, runs the detector and writes verdicts to the SCOPE cognition store; the Cognition Fabric registers RADAR and calls its gRPC service.](assets/diagrams/radar-architecture.svg)
+The architecture diagram for RADAR within the Cognition Fabric environment.
 
-In words: the agents of a multi-agent system emit events. SCOPE's event exporter posts them to RADAR's `/callback`. RADAR's check loop fetches each running session's events from the SCOPE API, the detector runs once per due session, and the store writer puts the input, the detector's state, the output and a short history into the SCOPE cognition store, keyed by session id. The Cognition Fabric registers RADAR, dials its gRPC service and sends notifications.
+![Agent events flow through SCOPE's event exporter to RADAR; RADAR collects session events from the SCOPE API, runs the detector and writes verdicts to the SCOPE cognition store; the Cognition Fabric registers RADAR and calls its gRPC service.](assets/diagrams/radar-architecture.svg)
 
 ## Where to go next
 

@@ -33,10 +33,6 @@ The Python package is `ioc_radar`, in `ioc-radar/src/ioc_radar/`. Its modules by
 
 For how these parts work together see [Sessions and the check loop](../detection/sessions.md).
 
-## Absorbed projects
-
-The detector (`belief_rogue_detector`) and the attack environment (`mad_attack_env`) used to live in a separate repository. They are now part of this one, with no submodule. The detector's tests are in `ioc-radar/tests/belief_rogue_detector`, its command-line tools in `ioc-radar/tools/detector_tools` and its documents in `ioc-radar/docs/belief-rogue-detector`. The source commit and the file mapping are in `docs/migrations/014-absorb-detector-attack-env.md`.
-
 ## Run the service tests
 
 From `ioc-radar/`, run what the `test` job of `.github/workflows/ci.yml` runs. It needs `uv`:
