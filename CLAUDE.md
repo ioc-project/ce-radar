@@ -94,7 +94,7 @@ A static web app next to the service. It reads the running stack (cognition stor
 ## Tech Stack (auto-generated from plan.md)
 
 - TypeScript 5 (existing app), POSIX sh (entrypoint), Dockerfile, Compose 2.24+
-- `node:22-alpine` (build stage), `nginxinc/nginx-unprivileged:1.29-alpine` (runtime); both public
+- `node:22-alpine` (build stage), `nginxinc/nginx-unprivileged:1.31-alpine` (runtime); both public
 - `scripts/bash/test-stack.sh` (config-level tests, no stack needed) extended first; `npm run build`;
 - Linux container, local Docker Desktop on macOS (the stack's platform)
 - web-application static frontend, added as a service of the existing compose stack

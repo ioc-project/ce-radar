@@ -18,7 +18,7 @@ Format: `- [ ] T### [P] [US#] description (file)`; [P] = can run in parallel.
 - [x] T004 [P] [US1] Allow-list build context (`frontend/Dockerfile.dockerignore`)
 - [x] T005 [P] [US1] nginx server: port 8080, SPA fallback, `no-store` for `index.html` and `runtime-config.js`,
   long cache for `/assets/`, security headers (`frontend/docker/nginx.conf`)
-- [x] T006 [US1] Two-stage image: `node:22-alpine` build (`npm ci`, `npm run build`) → `nginxinc/nginx-unprivileged:1.29-alpine`;
+- [x] T006 [US1] Two-stage image: `node:22-alpine` build (`npm ci`, `npm run build`) → `nginxinc/nginx-unprivileged:1.31-alpine`;
   web root writable by `nginx` for `runtime-config.js` only (`frontend/Dockerfile`)
 - [x] T007 [US1] Service `ioc-radar-ui`: build context, `IOCCE_UI_*` env with defaults, port
   `${IOCCE_UI_PORT:-3000}:8080`, healthcheck, `restart`, `cap_drop: ALL`, `no-new-privileges`

@@ -3,7 +3,7 @@
 ## R1. How the image serves a Vite static app
 
 - **Decision**: two-stage Dockerfile: `node:22-alpine` runs `npm ci` and `npm run build`; the runtime stage is
-  `nginxinc/nginx-unprivileged:1.29-alpine` serving `dist/` on port 8080 as user `nginx` (uid 101).
+  `nginxinc/nginx-unprivileged:1.31-alpine` serving `dist/` on port 8080 as user `nginx` (uid 101). The runtime stage runs `apk upgrade` at build: the base tag alone kept 20 HIGH/CRITICAL Alpine CVEs, none after the upgrade (Trivy, 2026-11-30).
 - **Rationale**: the build output is static files; nginx is the standard static server, small and fast; the
   unprivileged image runs non-root out of the box (the detector service drops all capabilities and sets
   `no-new-privileges`; the UI service does the same). Both images are public.

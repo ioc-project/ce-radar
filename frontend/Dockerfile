@@ -19,7 +19,11 @@ COPY public ./public
 COPY src ./src
 RUN npm run build
 
-FROM nginxinc/nginx-unprivileged:1.29-alpine
+FROM nginxinc/nginx-unprivileged:1.31-alpine
+
+# The base image's Alpine packages lag behind security fixes: take the current ones.
+USER root
+RUN apk upgrade --no-cache
 
 COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --chmod=0755 docker/runtime-config.sh /docker-entrypoint.d/40-radar-runtime-config.sh
