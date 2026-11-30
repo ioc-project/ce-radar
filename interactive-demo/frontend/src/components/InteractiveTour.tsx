@@ -6,26 +6,10 @@ import {
   ensureCompletedInvestigation,
   investigationIdFor,
 } from "../cms/investigationRuns";
+import { hasSeenWelcome, markWelcomeSeen } from "../utils/welcome";
 import { BRAND_TITLE } from "./Layout";
 
 export const INTERACTIVE_TOUR_EVENT = "radar:interactive-tour";
-const WELCOME_KEY = "radar:welcome-seen:v1";
-
-function hasSeenWelcome(): boolean {
-  try {
-    return window.localStorage.getItem(WELCOME_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
-function markWelcomeSeen(): void {
-  try {
-    window.localStorage.setItem(WELCOME_KEY, "1");
-  } catch {
-    // Private mode can block localStorage; the invite still closes.
-  }
-}
 
 type StepId =
   | "welcome"

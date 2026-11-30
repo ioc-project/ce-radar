@@ -21,7 +21,8 @@ Verdict colours are green for benign, yellow for suspicious, and red for malicio
 
 **Start investigation** (header, or a trace row) picks an application and a trace, then shows the
 saved result after a short run. **Interactive tour** walks through the pages; it is offered on the
-first visit. **Start again** clears the investigations, so every trace is "Not analyzed" again.
+first visit. **Start again** clears the investigations, so every trace is "Not analyzed" again, and
+offers the tour again.
 
 ### Applications
 

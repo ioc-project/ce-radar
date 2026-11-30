@@ -4,6 +4,7 @@ import { LuMap, LuRotateCcw } from "react-icons/lu";
 import { NavLink, useLocation } from "react-router-dom";
 import { resetInvestigationRuns } from "../cms/investigationRuns";
 import { queryClient } from "../query/client";
+import { forgetWelcomeSeen } from "../utils/welcome";
 import { useInvestigations } from "../hooks/useInvestigations";
 import { useApplications } from "../hooks/useApplications";
 import { useTraceManager } from "../hooks/useTraceManager";
@@ -97,6 +98,7 @@ export function Layout({
       return;
     }
     resetInvestigationRuns();
+    forgetWelcomeSeen();
     queryClient.clear();
     try {
       sessionStorage.removeItem("detective-pages-route");
@@ -104,7 +106,9 @@ export function Layout({
       // Private mode can block sessionStorage; the home redirect still works.
     }
     // Reload the applications home, not the current (often deleted) investigation URL.
+    // A hash-only replace does not reload, so reload explicitly: the welcome tour starts over.
     window.location.replace("/#/applications");
+    window.location.reload();
   }
 
   function handleInteractiveTour() {
