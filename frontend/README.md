@@ -13,7 +13,7 @@ every 10 seconds.
 
 Both ways need the stack: `make stack-up` at the repository root.
 
-**Container**: part of the stack, at http://localhost:3000.
+**Container**: part of the stack, at `http://localhost:3000`.
 
 **Dev server**: the stack without the UI container.
 
