@@ -47,12 +47,12 @@ The project is RADAR (Rogue Agents Detection, Attribution, and Response), a Cogn
 
 ## Interactive demo: `interactive-demo/` (maintained by hand)
 
-- What it is: the Security Detection Demo v2, the offline and interactive demo of the Rogue Detector on teams of LLM agents. Recorded debates (Reasoning Team, Coding Team) and the detector's offline predictions; **Start investigation** plays the detection back, **Explain this to me** opens 3 slides; presenter settings at `/settings`. User docs: `interactive-demo/README.md`.
-- Provenance: an exact copy of `security-detection-demo-v2/` from `ioc-governance-security-detections-v1`, branch `security-detection-demo-v2`, commit `7ace0b2` (the commit that added it there). Only `README.md` was adapted (title, `cd` paths, the v1 live link and Deploy section removed) and `frontend/.gitignore` added (the root `.gitignore` covers neither `node_modules/` nor `dist/`). Change it only to sync it with v1.
-- Relation to the CE: none at runtime. It does not call the CE or OXP, is not in CI and has no spec under `specs/`. It is the look-and-feel reference (stack, stylesheet, components, code style) for the UI on the online detector output, branch `ce-frontend` (`frontend/`).
-- Stack and style: React 19, React Router 7, TanStack Query 5, Tailwind CSS 4, Vite 6, TypeScript 5 strict; named function exports; `ioc-*` classes in `frontend/src/styles/index.css`. Colours always follow the detector's label: green honest, yellow infected, red manipulator.
-- Run: `cd interactive-demo/frontend && npm install && npm start` (http://localhost:8001; `VITE_APP_CLIENT_PORT` to change it); `npm run build` type-checks and builds to `dist/`. No backend, login or environment variables. The 404 on `/runtime-config.js` in the console is expected: the file is optional.
-- Not deployed from this repo: GitHub Pages publishes it from v1, and `public/CNAME` belongs to that site.
+- What it is: the offline RADAR demo of the Rogue Detector on teams of LLM agents (AI Decision Team, AI Law Team): recorded debates and the detector's saved results; **Start investigation** plays a detection back, **Interactive tour** walks through the pages, presenter settings at `/settings`. User docs: `interactive-demo/README.md`.
+- Provenance: the UX team's demo, synced by hand from their latest folder; change it only to sync it.
+- Relation to the CE: none at runtime. It does not call the CE or SCOPE, has no spec under `specs/`, and is the look-and-feel reference for the UI on the online detector output (branch `ce-frontend`, `frontend/`).
+- Stack and style: React 19, React Router 7, TanStack Query 5, Tailwind CSS 4, Vite 6, TypeScript 5 strict; named function exports; `ioc-*` classes in `frontend/src/styles/index.css`. Colours follow the detector's verdict: green benign, yellow suspicious, red malicious.
+- Run: `cd interactive-demo/frontend && npm install && npm start` (`http://localhost:8001`; `VITE_APP_CLIENT_PORT` to change it); `npm run build` type-checks and builds to `dist/`. No backend, login or environment variables.
+- Not deployed from this repo; `public/CNAME` is for a site published elsewhere.
 
 <!-- SPECKIT:BEGIN -->
 ## Tech Stack (auto-generated from plan.md)

@@ -11,13 +11,17 @@ No labelled attacks, no attack catalogue and no setup: the detector only reads t
 | View | Shows |
 | --- | --- |
 | Applications | the agent teams in the demo (the starting page) |
-| Application | agent roster and traces; **Start investigation** reveals the saved result after a short delay |
-| Investigations | empty until you pick an application and a trace and run an investigation |
+| Application | agent roster and traces |
+| Investigations | empty until you run an investigation |
 | Investigation, Verdict | final debate verdict, detector explanation, and saved agent findings |
 | Investigation, Analyze History | Score across rounds, turn summaries, and original messages |
 | Investigation, Trace | recorded task, round-by-round responses, and the grid of votes or code submissions |
 
 Verdict colours are green for benign, yellow for suspicious, and red for malicious.
+
+**Start investigation** (header, or a trace row) picks an application and a trace, then shows the
+saved result after a short run. **Interactive tour** walks through the pages; it is offered on the
+first visit. **Start again** clears the investigations, so every trace is "Not analyzed" again.
 
 ### Applications
 
@@ -34,8 +38,6 @@ Open `/settings` directly (it is not in the navigation). Saved in the browser on
 - **Show assigned attackers**: shows the benchmark's ground-truth attackers (default off). Off, everything
   about attackers comes from the detection alone.
 - **Applications shown**: which apps from the demo catalog are listed.
-
-**Start again** (header) clears the investigations, so every trace is "Not analyzed" again. **Interactive tour** is a placeholder for a later walkthrough.
 
 ## Run it
 
