@@ -42,3 +42,6 @@ helloworld.bin
 
 # ruff cache (make ci)
 .ruff_cache/
+
+# Platform secrets directory mounted by the vendored compose file (created by make stack-setup)
+deploy/.secrets/

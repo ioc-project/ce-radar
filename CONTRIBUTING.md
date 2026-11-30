@@ -18,7 +18,7 @@ in any real-time space e.g., Slack, Discord, etc.
 
 Before reporting a new issue, please ensure that the issue was not already
 reported or fixed by searching through our [issues
-list](https://github.com/cisco-eti/ioc-governance-security-detections-ce/issues).
+list](https://github.com/cisco-eti/radar/issues).
 
 When creating a new issue, please be sure to include a **title and clear
 description**, as much relevant information as possible, and, if possible, a
@@ -36,6 +36,11 @@ if the change was already implemented but not yet released.
 We expect new pull requests to include tests for any affected behavior, and, as
 we follow semantic versioning, we may reserve breaking changes until the next
 major version release.
+
+Documentation lives in `docs/` and is built with MkDocs. Preview it with
+`make docs-serve`, check it as CI does with `make docs-build`, and keep the
+configuration page in step with the service's settings (`make ci-docs`). See
+[Writing documentation](docs/development/writing-docs.md).
 
 ## Other Ways to Contribute
 

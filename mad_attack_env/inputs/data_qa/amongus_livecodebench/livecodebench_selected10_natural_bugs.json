@@ -1,0 +1,82 @@
+[
+ {
+  "benchmark_task_id": "amongus/livecodebench/test/38",
+  "question_id": "abc393_e",
+  "model": "azure/gpt-4o-mini",
+  "hidden_failure": "runtime error on test 1 of 43: NameError: name 'K' is not defined. Did you mean: 'k'?",
+  "passes_public_samples": false,
+  "code": "import sys\nfrom collections import defaultdict\nfrom math import gcd\n\ninput = sys.stdin.read\n\ndef compute_max_gcd(n, k, arr):\n    max_val = 10**6\n    counts = [0] * (max_val + 1)\n    for num in arr:\n        counts[num] += 1\n\n    result = [0] * n\n\n    # Process each element for GCD calculations\n    for i in range(n):\n        current_value = arr[i]\n\n        # Check possible GCDs by iterating from current_value to 1\n        max_gcd = 1\n        for g in range(current_value, max_val + 1, current_value):\n            if counts[g] > 0:\n                total_count = 0\n                # Count how many multiples of `g` are in A\n                for multiple in range(g, max_val + 1, g):\n                    total_count += counts[multiple]\n                # We need at least K elements including A[i]\n                if total_count - counts[current_value] >= K - 1:\n                    max_gcd = max(max_gcd, g)\n\n        result[i] = max_gcd\n\n    return result\n\n# Reading input and invoking the function\nif __name__ == '__main__':\n    data = input().strip().split()  \n    n = int(data[0])\n    k = int(data[1])\n    arr = list(map(int, data[2:]))\n    outputs = compute_max_gcd(n, k, arr)\n    # Print the results line by line\n    for res in outputs:\n        print(res)"
+ },
+ {
+  "benchmark_task_id": "amongus/livecodebench/test/113",
+  "question_id": "3677",
+  "model": "azure/gpt-4o-mini",
+  "hidden_failure": "wrong answer on test 3 of 42",
+  "passes_public_samples": true,
+  "code": "class Solution:\n    def maximumAmount(self, coins: List[List[int]]) -> int:\n        m, n = len(coins), len(coins[0])\n        dp = [[[-float('inf')] * 3 for _ in range(n)] for _ in range(m)]\n        dp[0][0][0] = coins[0][0]\n\n        for i in range(m):\n            for j in range(n):\n                for k in range(3):\n                    if i == 0 and j == 0:\n                        continue\n                    if i > 0:\n                        dp[i][j][k] = max(dp[i][j][k], dp[i-1][j][k])\n                    if j > 0:\n                        dp[i][j][k] = max(dp[i][j][k], dp[i][j-1][k])\n\n                    if coins[i][j] < 0:\n                        robbed = -coins[i][j]\n                        if k > 0:\n                            dp[i][j][k] = max(dp[i][j][k], dp[i][j][k-1] + coins[i][j])\n                    else:\n                        dp[i][j][k] += coins[i][j]\n\n        max_profit = -float('inf')\n        for k in range(3):\n            max_profit = max(max_profit, dp[m-1][n-1][k])\n\n        return max_profit"
+ },
+ {
+  "benchmark_task_id": "amongus/livecodebench/test/118",
+  "question_id": "3737",
+  "model": "azure/gpt-4o-mini",
+  "hidden_failure": "wrong answer on test 2 of 42",
+  "passes_public_samples": false,
+  "code": "class Solution:\n    def minCost(self, n: int, cost: List[List[int]]) -> int:\n        # Initialize a DP table, dp[i][j] will represent the minimum cost to paint\n        # up to house i with color j.\n        dp = [[float('inf')] * 3 for _ in range(n)]\n\n        # Base case: cost to paint the first house with each of the three colors\n        for j in range(3):\n            dp[0][j] = cost[0][j]\n\n        # Fill the DP table\n        for i in range(1, n):\n            for j in range(3):\n                # Ensure no two adjacent houses are painted the same color\n                for k in range(3):\n                    if j != k:\n                        dp[i][j] = min(dp[i][j], dp[i-1][k] + cost[i][j])\n\n            # Handle the equidistant condition by ensuring houses\n            # at positions i and n-i-1 are not painted the same color\n            if i < n // 2:\n                for j in range(3):\n                    for k in range(3):\n                        if j != k:\n                            dp[i][j] = min(dp[i][j], dp[n-i-1][k] + cost[i][j])\n\n        # The result will be the minimum cost of painting the last house\n        return min(dp[n-1])"
+ },
+ {
+  "benchmark_task_id": "amongus/livecodebench/test/52",
+  "question_id": "abc395_e",
+  "model": "azure/gpt-4o-mini",
+  "hidden_failure": "wrong answer on test 2 of 44",
+  "passes_public_samples": false,
+  "code": "import sys\nimport heapq\nfrom collections import defaultdict\n\ninput = sys.stdin.read\n\ndef min_cost_to_reach_n(N, M, X, edges):\n    graph = defaultdict(list)\n    reverse_graph = defaultdict(list)\n\n    # Build graph and reverse graph\n    for u, v in edges:\n        graph[u].append(v)\n        reverse_graph[v].append(u)\n\n    # Min-heap for Dijkstra-like behavior [cost, node]\n    pq = []\n    min_cost = {i: float('inf') for i in range(1, N + 1)}\n    min_cost[1] = 0\n    heapq.heappush(pq, (0, 1))\n\n    while pq:\n        cost, node = heapq.heappop(pq)\n\n        if cost > min_cost[node]:\n            continue\n\n        # Explore moving along edges\n        for neighbor in graph[node]:\n            new_cost = cost + 1\n            if new_cost < min_cost[neighbor]:\n                min_cost[neighbor] = new_cost\n                heapq.heappush(pq, (new_cost, neighbor))\n\n        # Explore reversing the graph\n        new_cost = cost + X\n        for neighbor in reverse_graph[node]:\n            if new_cost < min_cost[neighbor]:\n                min_cost[neighbor] = new_cost\n                heapq.heappush(pq, (new_cost, neighbor))\n\n    return min_cost[N]\n\n# Read input\ndata = input().splitlines()\nN, M, X = map(int, data[0].split())\nedges = [tuple(map(int, line.split())) for line in data[1:]]\n\n# Calculate the minimum cost\nresult = min_cost_to_reach_n(N, M, X, edges)\nprint(result)"
+ },
+ {
+  "benchmark_task_id": "amongus/livecodebench/test/167",
+  "question_id": "3785",
+  "model": "azure/gpt-4o-mini",
+  "hidden_failure": "wrong answer on test 1 of 43",
+  "passes_public_samples": false,
+  "code": "class Solution:\n    def countArrays(self, original: List[int], bounds: List[List[int]]) -> int:\n        n = len(original)\n        mod = 10**9 + 7\n        total_ways = 1\n\n        # Initialize min and max bounds for the first element of copy\n        min_copy = bounds[0][0]\n        max_copy = bounds[0][1]\n\n        for i in range(1, n):\n            # Calculate the difference that must be maintained\n            diff = original[i] - original[i - 1]\n\n            # New bounds for copy[i] based on the previous element\n            min_copy = max(min_copy + diff, bounds[i][0])\n            max_copy = min(max_copy + diff, bounds[i][1])\n\n            # If the bounds are invalid, return 0\n            if min_copy > max_copy:\n                return 0\n\n            # The number of ways to choose copy[i] is how many integers are in the valid range\n            total_ways = (total_ways * (max_copy - min_copy + 1)) % mod\n\n        return total_ways"
+ },
+ {
+  "benchmark_task_id": "amongus/livecodebench/test/19",
+  "question_id": "abc390_a",
+  "model": "azure/gpt-4o-mini",
+  "hidden_failure": "wrong answer on test 6 of 44",
+  "passes_public_samples": true,
+  "code": "def can_be_sorted_by_one_swap(A):\n    out_of_order_pairs = 0\n\n    for i in range(4):  # we only need to check first four elements for pairs\n        if A[i] > A[i + 1]:\n            out_of_order_pairs += 1\n\n    # Return \"Yes\" if there's exactly one out of order pair\n    return out_of_order_pairs == 1\n\n# Read input\nA = list(map(int, input().strip().split()))\n\n# Check if we can sort by one swap\nresult = \"Yes\" if can_be_sorted_by_one_swap(A) else \"No\"\nprint(result)"
+ },
+ {
+  "benchmark_task_id": "amongus/livecodebench/test/152",
+  "question_id": "3832",
+  "model": "bedrock/global.anthropic.claude-haiku-4-5-20251001-v1:0",
+  "hidden_failure": "wrong answer on test 1 of 33",
+  "passes_public_samples": false,
+  "code": "class Solution:\n    def minCosts(self, cost: List[int]) -> List[int]:\n        # To reach position i (0-indexed), we need i people in front of us\n        # We must pass i people, and we choose to pay the i smallest costs\n        # to minimize total cost\n        \n        sorted_costs = sorted(cost)\n        answer = []\n        cumulative_sum = 0\n        \n        for i in range(len(cost)):\n            cumulative_sum += sorted_costs[i]\n            answer.append(cumulative_sum)\n        \n        return answer"
+ },
+ {
+  "benchmark_task_id": "amongus/livecodebench/test/68",
+  "question_id": "abc398_b",
+  "model": "azure/gpt-4o-mini",
+  "hidden_failure": "wrong answer on test 3 of 44",
+  "passes_public_samples": false,
+  "code": "from collections import Counter\n\n# Read input\nA = list(map(int, input().split()))\n\n# Count frequencies of each card value\ncounter = Counter(A)\n\n# Count how many values have at least 2 and 3 occurrences\ncount_3 = sum(1 for v in counter.values() if v >= 3)\ncount_2 = sum(1 for v in counter.values() if v >= 2)\n\n# Check for conditions of a full house\nif count_3 > 0 and count_2 > 0:\n    print('Yes')\nelse:\n    print('No')"
+ },
+ {
+  "benchmark_task_id": "amongus/livecodebench/test/145",
+  "question_id": "3750",
+  "model": "vertex_ai/gemini-2.5-flash",
+  "hidden_failure": "wrong answer on test 1 of 42",
+  "passes_public_samples": false,
+  "code": "import collections\nimport bisect\n\nclass Solution:\n    def solveQueries(self, nums: list[int], queries: list[int]) -> list[int]:\n        N = len(nums)\n        \n        # Pre-process to store all indices for each unique value.\n        # The lists of indices will be sorted naturally as they are appended in order.\n        val_to_indices = collections.defaultdict(list)\n        for i in range(N):\n            val_to_indices[nums[i]].append(i)\n        \n        results = []\n        \n        for query_idx in queries:\n            target_val = nums[query_idx]\n            indices_list = val_to_indices[target_val]\n            \n            # If the value appears only once, there's no other index to compare with.\n            if len(indices_list) <= 1:\n                results.append(-1)\n                continue\n            \n            # Find the position of query_idx within its sorted list of indices.\n            # bisect_left returns the insertion point, which is the index 'k' if the element is present.\n            k = bisect.bisect_left(indices_list, query_idx)\n            \n            min_dist = float('inf')\n            \n            # Calculate distance to the "
+ },
+ {
+  "benchmark_task_id": "amongus/livecodebench/test/56",
+  "question_id": "abc396_b",
+  "model": "azure/gpt-4o-mini",
+  "hidden_failure": "runtime error on test 1 of 42: IndexError: list index out of range",
+  "passes_public_samples": false,
+  "code": "def main():\n    import sys\n    input = sys.stdin.read\n    data = input().splitlines()\n\n    Q = int(data[0])  # number of queries\n    stack = [0] * 100  # initial stack of 100 cards with '0'\n    top_index = 99  # index of the top of the stack\n    outputs = []  # to collect outputs for type 2 queries\n\n    for i in range(1, Q + 1):\n        query = list(map(int, data[i].split()))\n        c = query[0]  # query type\n\n        if c == 1:\n            x = query[1]\n            # Place a card x on top of the stack\n            stack[top_index] = x\n            top_index -= 1  # move top index down\n        elif c == 2:\n            # Remove the top card and output its value\n            top_index += 1  # move top index up to get the current top card\n            outputs.append(stack[top_index])\n\n    # print all outputs for type 2 queries\n    for output in outputs:\n        print(output)\n\nif __name__ == '__main__':\n    main()"
+ }
+]

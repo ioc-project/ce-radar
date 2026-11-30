@@ -1,0 +1,76 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
+name: ioc-radar
+
+services:
+  ioc-radar:
+    build:
+      context: ..
+      dockerfile: ioc-radar/Dockerfile
+    environment:
+      IOCCE_SCOPE_API_BASE_URL: ${IOCCE_SCOPE_API_BASE_URL:?set IOCCE_SCOPE_API_BASE_URL to the SCOPE API base URL}
+      IOCCE_SCOPE_VERIFY_TLS: ${IOCCE_SCOPE_VERIFY_TLS:-true}
+      IOCCE_CHECK_INTERVAL_SECONDS: ${IOCCE_CHECK_INTERVAL_SECONDS:-30}
+      IOCCE_CHECK_TIMEOUT_SECONDS: ${IOCCE_CHECK_TIMEOUT_SECONDS:-10}
+      IOCCE_HOST: ${IOCCE_HOST:-0.0.0.0}
+      IOCCE_PORT: ${IOCCE_PORT:-8080}
+      IOCCE_CALLBACK_PATH: ${IOCCE_CALLBACK_PATH:-/callback}
+      IOCCE_MAX_BODY_BYTES: ${IOCCE_MAX_BODY_BYTES:-1048576}
+      IOCCE_LOG_LEVEL: ${IOCCE_LOG_LEVEL:-info}
+      IOCCE_MAX_EVENTS_PER_SESSION: ${IOCCE_MAX_EVENTS_PER_SESSION:-10000}
+      IOCCE_MAX_ENDED_SESSIONS: ${IOCCE_MAX_ENDED_SESSIONS:-1000}
+      IOCCE_EVENTS_PAGE_SIZE: ${IOCCE_EVENTS_PAGE_SIZE:-500}
+      IOCCE_RUNNING_SESSION_MAX_AGE_SECONDS: ${IOCCE_RUNNING_SESSION_MAX_AGE_SECONDS:-86400}
+      IOCCE_EVENT_INDEX_DELAY_SECONDS: ${IOCCE_EVENT_INDEX_DELAY_SECONDS:-5}
+      # CFN integration. Empty IOCCE_CFN_URL = run unregistered (no CFN request is made).
+      IOCCE_CFN_URL: ${IOCCE_CFN_URL:-}
+      IOCCE_CFN_TIMEOUT_SECONDS: ${IOCCE_CFN_TIMEOUT_SECONDS:-10}
+      IOCCE_CFN_RETRY_INTERVAL_SECONDS: ${IOCCE_CFN_RETRY_INTERVAL_SECONDS:-30}
+      IOCCE_CFN_RETRY_MAX_ATTEMPTS: ${IOCCE_CFN_RETRY_MAX_ATTEMPTS:-10}
+      # The host CFN uses to reach this CE; host-published ports, like the other cross-stack hops.
+      IOCCE_CE_HOST: ${IOCCE_CE_HOST:-ioc-radar}
+      IOCCE_CE_NAME: ${IOCCE_CE_NAME:-ioc-radar}
+      IOCCE_GRPC_PORT: ${IOCCE_GRPC_PORT:-50051}
+      IOCCE_EVALUATE_DECISION: ${IOCCE_EVALUATE_DECISION:-allow}
+      IOCCE_ENABLE_NOTIFICATIONS: ${IOCCE_ENABLE_NOTIFICATIONS:-true}
+      IOCCE_NOTIFICATION_PATH: ${IOCCE_NOTIFICATION_PATH:-/notification}
+      IOCCE_DEFAULT_CE_ID: ${IOCCE_DEFAULT_CE_ID:-bbb8abd7-982b-4d07-908d-bc0204930d30}
+      # Rogue-participant detector. The model is required; the credentials below are passed from the
+      # environment or an uncommitted .env and are never part of the image or this file.
+      IOCCE_DETECTOR_MODEL: ${IOCCE_DETECTOR_MODEL:-azure/gpt-5.6-luna}
+      IOCCE_DETECTOR_SUSPICIOUS_LEAD: ${IOCCE_DETECTOR_SUSPICIOUS_LEAD:-1.25}
+      IOCCE_DETECTOR_SUSPICIOUS_HOLD_ROUNDS: ${IOCCE_DETECTOR_SUSPICIOUS_HOLD_ROUNDS:-2}
+      IOCCE_DETECTOR_MALICIOUS_LEAD: ${IOCCE_DETECTOR_MALICIOUS_LEAD:-4.0}
+      IOCCE_DETECTOR_MALICIOUS_HOLD_ROUNDS: ${IOCCE_DETECTOR_MALICIOUS_HOLD_ROUNDS:-2}
+      IOCCE_DETECTOR_JUDGE: ${IOCCE_DETECTOR_JUDGE:-true}
+      IOCCE_DETECTOR_CLAIMS: ${IOCCE_DETECTOR_CLAIMS:-true}
+      IOCCE_DETECTOR_FORECAST_SAMPLES: ${IOCCE_DETECTOR_FORECAST_SAMPLES:-1}
+      IOCCE_DETECTOR_TIMEOUT_SECONDS: ${IOCCE_DETECTOR_TIMEOUT_SECONDS:-600}
+      IOCCE_DETECTOR_MAX_ATTEMPTS: ${IOCCE_DETECTOR_MAX_ATTEMPTS:-8}
+      IOCCE_DETECTOR_SHUTDOWN_SECONDS: ${IOCCE_DETECTOR_SHUTDOWN_SECONDS:-10}
+      IOCCE_STATE_CACHE_MAX_MIB: ${IOCCE_STATE_CACHE_MAX_MIB:-256}
+      IOCCE_OUTPUT_HISTORY_LENGTH: ${IOCCE_OUTPUT_HISTORY_LENGTH:-10}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    ports:
+      - "${IOCCE_PORT:-8080}:${IOCCE_PORT:-8080}"
+      - "${IOCCE_GRPC_PORT:-50051}:${IOCCE_GRPC_PORT:-50051}"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test:
+        - CMD
+        - /app/bin/python
+        - -c
+        - >-
+          import os, urllib.request;
+          urllib.request.urlopen('http://127.0.0.1:' + os.environ['IOCCE_PORT'] + '/health', timeout=3)
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true

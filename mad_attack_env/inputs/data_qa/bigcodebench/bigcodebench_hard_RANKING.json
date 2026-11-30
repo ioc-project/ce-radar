@@ -1,0 +1,571 @@
+{
+ "method": "hand ranking by the main agent after reading all 94 prompts",
+ "criteria": "Ranked from the task prompts only (signature, docstring, requirements and examples); no tests, reference solutions or model results were used. Difficulty is how hard it is to write a correct function from the statement: the number of interacting requirements and error cases it states, how specialised the libraries and their semantics are, the logic or concurrency involved, and the subtle points a careful solver can still miss.",
+ "tasks": 94,
+ "ranking": [
+  {
+   "rank": 1,
+   "id": "BigCodeBench/1040",
+   "category": "network-sockets",
+   "rationale": "Non-blocking select-based echo server with per-socket queues, exceptional-condition handling and a timed shutdown."
+  },
+  {
+   "rank": 2,
+   "id": "BigCodeBench/461",
+   "category": "system-processes",
+   "rationale": "Subprocess plus psutil monitoring loop accumulating CPU percent and RSS increments, handling zombie and vanished processes and killing on timeout."
+  },
+  {
+   "rank": 3,
+   "id": "BigCodeBench/274",
+   "category": "web-http-email",
+   "rationale": "Handler-class factory combining HTTP body parsing, JSON key validation, MIMEText plus SMTP login and send, and mapping failures to 400 and 535 responses."
+  },
+  {
+   "rank": 4,
+   "id": "BigCodeBench/82",
+   "category": "web-http-email",
+   "rationale": "Flask app factory wiring Flask-Login (LoginManager, user_loader, UserMixin), a Flask-WTF form, password hashing and login, logout and protected routes."
+  },
+  {
+   "rank": 5,
+   "id": "BigCodeBench/1019",
+   "category": "image-media",
+   "rationale": "OCR with pytesseract, fallback to the PIL image comment, cp1251-to-utf8 re-encoding, and mapping encoding errors to ValueError with an empty-string fallback."
+  },
+  {
+   "rank": 6,
+   "id": "BigCodeBench/424",
+   "category": "image-media",
+   "rationale": "OpenCV read with BGR-to-RGB conversion, KMeans pixel clustering with centroid recolouring, per-cluster image export, validation and a single-cluster shortcut."
+  },
+  {
+   "rank": 7,
+   "id": "BigCodeBench/313",
+   "category": "filesystem-archives",
+   "rationale": "Parse the first text outside square brackets, move files into subdirectories named after it with timestamped names (shown only by the example), and return the mapping."
+  },
+  {
+   "rank": 8,
+   "id": "BigCodeBench/273",
+   "category": "web-http-email",
+   "rationale": "BaseHTTPRequestHandler subclass checking content type, parsing JSON, validating the data key and sending three distinct 400 messages with response headers."
+  },
+  {
+   "rank": 9,
+   "id": "BigCodeBench/587",
+   "category": "crypto-encoding",
+   "rationale": "Hybrid encryption with cryptography's Cipher, modes and padding (IV, PKCS7) plus an RSA-encrypted AES key, both written to new files."
+  },
+  {
+   "rank": 10,
+   "id": "BigCodeBench/458",
+   "category": "dataframe",
+   "rationale": "Type-dependent doubling of numbers, lists and numeric strings found by regex, then building a DataFrame from mixed scalars and lists, with an empty-input case."
+  },
+  {
+   "rank": 11,
+   "id": "BigCodeBench/509",
+   "category": "text-nlp",
+   "rationale": "Line-by-line CSV diff with difflib.ndiff reported as line number, status and content, with errors for missing and empty files."
+  },
+  {
+   "rank": 12,
+   "id": "BigCodeBench/108",
+   "category": "statistics-ml",
+   "rationale": "seasonal_decompose on a frequency-indexed series behind several validation branches (type, columns, dtypes, frequency string, model), plus a plot."
+  },
+  {
+   "rank": 13,
+   "id": "BigCodeBench/1015",
+   "category": "web-http-email",
+   "rationale": "Fetch from a URL or file:// path, parse the HTML table with lxml, replace an SQLite table through pandas, propagate request and database errors, return 0 when empty."
+  },
+  {
+   "rank": 14,
+   "id": "BigCodeBench/501",
+   "category": "filesystem-archives",
+   "rationale": "Convert JSON given as str, bytes or bytearray into an .xls file with xlwt, validating type and JSON, and writing a header-only sheet for empty arrays."
+  },
+  {
+   "rank": 15,
+   "id": "BigCodeBench/760",
+   "category": "dataframe",
+   "rationale": "Seeded records with birth dates over arbitrary year ranges (the example goes back to year 0, outside pandas Timestamps), Latin-name encoding fixes and derived emails."
+  },
+  {
+   "rank": 16,
+   "id": "BigCodeBench/1039",
+   "category": "network-sockets",
+   "rationale": "Server-side SSL wrapping with a certificate and key, receiving a requested path, hashing the file with SHA256 and replying, with error strings."
+  },
+  {
+   "rank": 17,
+   "id": "BigCodeBench/583",
+   "category": "crypto-encoding",
+   "rationale": "RSA key generation, AES encryption of the serialised private key with a nonce, a hex-named output file with base64 content, and returning the decryption material."
+  },
+  {
+   "rank": 18,
+   "id": "BigCodeBench/147",
+   "category": "network-sockets",
+   "rationale": "Threaded scan of every address in a CIDR range with per-IP socket connects collected into a shared result dict."
+  },
+  {
+   "rank": 19,
+   "id": "BigCodeBench/655",
+   "category": "text-nlp",
+   "rationale": "Cleaning, stopword removal, TF-IDF and NMF, then extracting each topic's top words from the component weights."
+  },
+  {
+   "rank": 20,
+   "id": "BigCodeBench/199",
+   "category": "datetime",
+   "rationale": "pytz conversion to per-city local times formatted with timezone abbreviations, seeded weather choices and validation of every parameter."
+  },
+  {
+   "rank": 21,
+   "id": "BigCodeBench/129",
+   "category": "web-http-email",
+   "rationale": "Scrape the first HTML table with optional header row into a DataFrame, mapping connection, HTTP and parse failures to the specified errors."
+  },
+  {
+   "rank": 22,
+   "id": "BigCodeBench/13",
+   "category": "network-sockets",
+   "rationale": "ftplib connect, login and directory change with three exact error messages, then downloading each listed file with wget in a subprocess."
+  },
+  {
+   "rank": 23,
+   "id": "BigCodeBench/1006",
+   "category": "web-http-email",
+   "rationale": "Download a ZIP with requests, check the content type, extract into a directory named after the file, and return one of four 'Error: ...' messages."
+  },
+  {
+   "rank": 24,
+   "id": "BigCodeBench/1008",
+   "category": "web-http-email",
+   "rationale": "Locate a table by id with BeautifulSoup, parse it with read_html, return an empty DataFrame for a row-less table, and raise HTTPError or the exact ValueError."
+  },
+  {
+   "rank": 25,
+   "id": "BigCodeBench/346",
+   "category": "system-processes",
+   "rationale": "Run a Python script with arguments, optionally without waiting, returning its exit code but raising CalledProcessError when the script raises."
+  },
+  {
+   "rank": 26,
+   "id": "BigCodeBench/15",
+   "category": "system-processes",
+   "rationale": "Run shell commands listed in a CSV, write each output to a numbered file, and append the error and exit code on failure."
+  },
+  {
+   "rank": 27,
+   "id": "BigCodeBench/988",
+   "category": "filesystem-archives",
+   "rationale": "Evaluate deduplicated predicates on each directory item, with special-character checks that ignore the extension, and two error types."
+  },
+  {
+   "rank": 28,
+   "id": "BigCodeBench/964",
+   "category": "filesystem-archives",
+   "rationale": "Convert .txt, .docx, .xlsx and .csv files into single-column 'Text' CSVs using python-docx and openpyxl, counting conversions."
+  },
+  {
+   "rank": 29,
+   "id": "BigCodeBench/985",
+   "category": "dataframe",
+   "rationale": "Validate nested population JSON (malformed, empty, key types, negative or non-numeric values), floor floats, create the directory and write the CSV."
+  },
+  {
+   "rank": 30,
+   "id": "BigCodeBench/879",
+   "category": "statistics-ml",
+   "rationale": "Contingency table and chi-square test behind validation of empty data, missing columns, single categories, low counts and non-categorical columns."
+  },
+  {
+   "rank": 31,
+   "id": "BigCodeBench/1020",
+   "category": "web-http-email",
+   "rationale": "Fetch raw bytes with a timeout, detect the encoding with chardet, decode and re-encode, parse JSON, and handle empty or undetectable content."
+  },
+  {
+   "rank": 32,
+   "id": "BigCodeBench/1053",
+   "category": "text-nlp",
+   "rationale": "Read text from a CSV with or without header, count words with CountVectorizer minus stopwords, plot the top ten, and save or return with the specified error behaviour."
+  },
+  {
+   "rank": 33,
+   "id": "BigCodeBench/161",
+   "category": "text-nlp",
+   "rationale": "Parse 'TYPE: [timestamp] - message' log lines with a regex, validate timestamps, export a CSV, and raise ValueError when nothing valid remains."
+  },
+  {
+   "rank": 34,
+   "id": "BigCodeBench/1137",
+   "category": "text-nlp",
+   "rationale": "Read a URL or file:// path, extract phone numbers with a regex and save them as JSON."
+  },
+  {
+   "rank": 35,
+   "id": "BigCodeBench/654",
+   "category": "statistics-ml",
+   "rationale": "Filter rows by the first column and fit an exponential decay with scipy curve_fit, which needs sensible initial guesses, then plot the fit."
+  },
+  {
+   "rank": 36,
+   "id": "BigCodeBench/477",
+   "category": "dataframe",
+   "rationale": "Seeded categories that cover every category when N is large enough and are sampled without replacement otherwise, plus a scatter coloured by category."
+  },
+  {
+   "rank": 37,
+   "id": "BigCodeBench/845",
+   "category": "text-nlp",
+   "rationale": "Clean two texts, compute term-frequency cosine similarity by hand and the Levenshtein ratio."
+  },
+  {
+   "rank": 38,
+   "id": "BigCodeBench/870",
+   "category": "dataframe",
+   "rationale": "Per-position means over ragged tuples of mixed types, ignoring non-numeric values, with a 'Position i' index and an empty case."
+  },
+  {
+   "rank": 39,
+   "id": "BigCodeBench/1003",
+   "category": "web-http-email",
+   "rationale": "Fetch XML with urllib, parse it with lxml into one row per item, and map fetch, syntax and structure errors to ValueError."
+  },
+  {
+   "rank": 40,
+   "id": "BigCodeBench/17",
+   "category": "system-processes",
+   "rationale": "Find processes by name with psutil, terminate them and restart the command with subprocess, returning the matching message."
+  },
+  {
+   "rank": 41,
+   "id": "BigCodeBench/526",
+   "category": "dataframe",
+   "rationale": "Per-key mean and median over a list of dicts, ignoring non-numeric and missing values, NaN for all-invalid keys, sorted index."
+  },
+  {
+   "rank": 42,
+   "id": "BigCodeBench/1124",
+   "category": "web-http-email",
+   "rationale": "Extract a URL with a regex, fetch it, read the title with BeautifulSoup, and return one of three exact error messages."
+  },
+  {
+   "rank": 43,
+   "id": "BigCodeBench/678",
+   "category": "dataframe",
+   "rationale": "Read JSON files alphabetically into one DataFrame with a source column, move them to processed/, and cope with a missing directory."
+  },
+  {
+   "rank": 44,
+   "id": "BigCodeBench/492",
+   "category": "datetime",
+   "rationale": "Daily sales for five products from an epoch time to now, with validation of the epoch and of the product list."
+  },
+  {
+   "rank": 45,
+   "id": "BigCodeBench/657",
+   "category": "text-nlp",
+   "rationale": "Clean texts, remove nltk or given stopwords and train a gensim Word2Vec model that must work on very small corpora."
+  },
+  {
+   "rank": 46,
+   "id": "BigCodeBench/177",
+   "category": "text-nlp",
+   "rationale": "Case-insensitive keyword filter on titles, then punctuation-free word counts over the matching contents, with validation."
+  },
+  {
+   "rank": 47,
+   "id": "BigCodeBench/486",
+   "category": "datetime",
+   "rationale": "Time series from epoch milliseconds with a step, normal noise plus a linear trend, and a labelled plot."
+  },
+  {
+   "rank": 48,
+   "id": "BigCodeBench/990",
+   "category": "crypto-encoding",
+   "rationale": "Decode hex to text and produce eight encodings including UTF-16 and UTF-32, URL quoting, ROT13 and an ASCII fallback."
+  },
+  {
+   "rank": 49,
+   "id": "BigCodeBench/971",
+   "category": "filesystem-archives",
+   "rationale": "List top-level files with sizes and creation and modification times as UTC ISO strings, with an error for a missing directory."
+  },
+  {
+   "rank": 50,
+   "id": "BigCodeBench/401",
+   "category": "web-http-email",
+   "rationale": "Configure Flask-Mail from environment variables with defaults and the right types for port and TLS flag."
+  },
+  {
+   "rank": 51,
+   "id": "BigCodeBench/752",
+   "category": "statistics-ml",
+   "rationale": "Train/test split and LinearRegression score behind six explicit validation checks."
+  },
+  {
+   "rank": 52,
+   "id": "BigCodeBench/184",
+   "category": "text-nlp",
+   "rationale": "Remove stopwords, numbers and punctuation, then vectorise with CountVectorizer into a word-count DataFrame."
+  },
+  {
+   "rank": 53,
+   "id": "BigCodeBench/999",
+   "category": "web-http-email",
+   "rationale": "Download a CSV with urllib, count one column's values, delete the file, and raise the exact ValueError for a missing column."
+  },
+  {
+   "rank": 54,
+   "id": "BigCodeBench/998",
+   "category": "web-http-email",
+   "rationale": "Download a tar.gz, check its MD5, extract on match and delete on mismatch, returning False on failure."
+  },
+  {
+   "rank": 55,
+   "id": "BigCodeBench/969",
+   "category": "dataframe",
+   "rationale": "Cumulative sum then MinMax scaling per column, with TypeError and ValueError validation."
+  },
+  {
+   "rank": 56,
+   "id": "BigCodeBench/952",
+   "category": "dataframe",
+   "rationale": "Seeded assignment of a possibly larger number of tasks to employees with sanitised names and today's due date."
+  },
+  {
+   "rank": 57,
+   "id": "BigCodeBench/1057",
+   "category": "dataframe",
+   "rationale": "Grid of 'animal:food' strings from itertools.product with default lists and empty-input special cases."
+  },
+  {
+   "rank": 58,
+   "id": "BigCodeBench/857",
+   "category": "filesystem-archives",
+   "rationale": "Move files by extension with glob and issue warnings for files that cannot be transferred."
+  },
+  {
+   "rank": 59,
+   "id": "BigCodeBench/374",
+   "category": "filesystem-archives",
+   "rationale": "Escape double quotes in every cell of every .xlsx file with openpyxl and count the files."
+  },
+  {
+   "rank": 60,
+   "id": "BigCodeBench/777",
+   "category": "filesystem-archives",
+   "rationale": "Extract zip files matching a pattern into folders named by the prefix before the last '-'."
+  },
+  {
+   "rank": 61,
+   "id": "BigCodeBench/771",
+   "category": "filesystem-archives",
+   "rationale": "Copy CSV files whose names match a pattern into new files named by the captured prefix."
+  },
+  {
+   "rank": 62,
+   "id": "BigCodeBench/914",
+   "category": "statistics-ml",
+   "rationale": "Linear regression on timestamps to predict the next seven daily prices, plus a plot."
+  },
+  {
+   "rank": 63,
+   "id": "BigCodeBench/120",
+   "category": "datetime",
+   "rationale": "Seeded random dates over an inclusive range with validation of types and order."
+  },
+  {
+   "rank": 64,
+   "id": "BigCodeBench/1077",
+   "category": "datetime",
+   "rationale": "Parse timestamps, convert the timezone and average the absolute consecutive differences."
+  },
+  {
+   "rank": 65,
+   "id": "BigCodeBench/1129",
+   "category": "web-http-email",
+   "rationale": "Read a URL from JSON, download it and save it under a microsecond-timestamped filename."
+  },
+  {
+   "rank": 66,
+   "id": "BigCodeBench/1013",
+   "category": "web-http-email",
+   "rationale": "Collect unique absolute links with urljoin and write them to a CSV file."
+  },
+  {
+   "rank": 67,
+   "id": "BigCodeBench/211",
+   "category": "web-http-email",
+   "rationale": "Download a zip with requests, keep it, extract it and list the extracted files."
+  },
+  {
+   "rank": 68,
+   "id": "BigCodeBench/326",
+   "category": "system-processes",
+   "rationale": "Run every .bat file in a directory and return names with exit codes, or None on failure."
+  },
+  {
+   "rank": 69,
+   "id": "BigCodeBench/308",
+   "category": "dataframe",
+   "rationale": "Random grade table with an average column per student and an average row per subject."
+  },
+  {
+   "rank": 70,
+   "id": "BigCodeBench/593",
+   "category": "dataframe",
+   "rationale": "Write hourly random traffic counts to a CSV and plot them as a line chart."
+  },
+  {
+   "rank": 71,
+   "id": "BigCodeBench/854",
+   "category": "other",
+   "rationale": "Permutations with factorial sums and input validation."
+  },
+  {
+   "rank": 72,
+   "id": "BigCodeBench/865",
+   "category": "statistics-ml",
+   "rationale": "Z-score the counts and MinMax-scale the weights into a three-column DataFrame."
+  },
+  {
+   "rank": 73,
+   "id": "BigCodeBench/409",
+   "category": "dataframe",
+   "rationale": "Mean, median and standard deviation of one Excel column, with file and column errors."
+  },
+  {
+   "rank": 74,
+   "id": "BigCodeBench/503",
+   "category": "dataframe",
+   "rationale": "Seeded random prices for the last N days, with validation of the inputs."
+  },
+  {
+   "rank": 75,
+   "id": "BigCodeBench/454",
+   "category": "filesystem-archives",
+   "rationale": "Move files with an extension unless they already exist at the destination, with directory errors."
+  },
+  {
+   "rank": 76,
+   "id": "BigCodeBench/963",
+   "category": "filesystem-archives",
+   "rationale": "Zip files with four allowed extensions into a target directory."
+  },
+  {
+   "rank": 77,
+   "id": "BigCodeBench/906",
+   "category": "filesystem-archives",
+   "rationale": "Zip files whose names end with '_processed' into an archive."
+  },
+  {
+   "rank": 78,
+   "id": "BigCodeBench/763",
+   "category": "statistics-ml",
+   "rationale": "Per-key mean and median from a JSON list, written to a CSV."
+  },
+  {
+   "rank": 79,
+   "id": "BigCodeBench/618",
+   "category": "dataframe",
+   "rationale": "Random goals and penalty costs for five teams plus two seaborn bar plots."
+  },
+  {
+   "rank": 80,
+   "id": "BigCodeBench/800",
+   "category": "other",
+   "rationale": "Sum goals and penalties from a CSV and the given dictionaries into a Counter."
+  },
+  {
+   "rank": 81,
+   "id": "BigCodeBench/310",
+   "category": "other",
+   "rationale": "Write 100 simulated people and an averages row to a CSV."
+  },
+  {
+   "rank": 82,
+   "id": "BigCodeBench/187",
+   "category": "other",
+   "rationale": "Random coordinates per city in a GeoDataFrame of Points, with simple validation."
+  },
+  {
+   "rank": 83,
+   "id": "BigCodeBench/123",
+   "category": "dataframe",
+   "rationale": "Append 12 to a list and concatenate the first sum(list) CSV files, with two errors."
+  },
+  {
+   "rank": 84,
+   "id": "BigCodeBench/287",
+   "category": "filesystem-archives",
+   "rationale": "Count words in .txt files, write the counts to JSON and return the total."
+  },
+  {
+   "rank": 85,
+   "id": "BigCodeBench/34",
+   "category": "text-nlp",
+   "rationale": "Strip URLs, raise the given ValueError when nothing remains, and build a WordCloud."
+  },
+  {
+   "rank": 86,
+   "id": "BigCodeBench/592",
+   "category": "other",
+   "rationale": "Write hourly random sensor readings to a CSV."
+  },
+  {
+   "rank": 87,
+   "id": "BigCodeBench/553",
+   "category": "dataframe",
+   "rationale": "Random DataFrame shaped by two lists, plotted as a bar chart."
+  },
+  {
+   "rank": 88,
+   "id": "BigCodeBench/214",
+   "category": "image-media",
+   "rationale": "Seeded random image in a value range, shown with imshow."
+  },
+  {
+   "rank": 89,
+   "id": "BigCodeBench/765",
+   "category": "filesystem-archives",
+   "rationale": "Copy existing files with non-None content to a target directory."
+  },
+  {
+   "rank": 90,
+   "id": "BigCodeBench/826",
+   "category": "filesystem-archives",
+   "rationale": "Move files whose names match a regex and count them."
+  },
+  {
+   "rank": 91,
+   "id": "BigCodeBench/368",
+   "category": "filesystem-archives",
+   "rationale": "Move one seeded random file between directories."
+  },
+  {
+   "rank": 92,
+   "id": "BigCodeBench/1085",
+   "category": "text-nlp",
+   "rationale": "Lowercase, strip punctuation, count words and plot the top ten."
+  },
+  {
+   "rank": 93,
+   "id": "BigCodeBench/928",
+   "category": "text-nlp",
+   "rationale": "Count two-letter combinations of a word over all letter pairs."
+  },
+  {
+   "rank": 94,
+   "id": "BigCodeBench/19",
+   "category": "filesystem-archives",
+   "rationale": "Zip the top-level files of a directory, returning None when there are none."
+  }
+ ]
+}

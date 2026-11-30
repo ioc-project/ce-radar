@@ -1,0 +1,54 @@
+{
+  "events": [
+    {
+      "correlation": {
+        "span_id": "b7ad6b7169203331",
+        "trace_id": "0af7651916cd43dd8448eb211c80319c"
+      },
+      "data": {
+        "call_id": "c-1",
+        "input": {
+          "prompt": "hi"
+        },
+        "model": "demo-model"
+      },
+      "event_id": "e000001",
+      "session": {
+        "id": "s-1",
+        "sequence": 0
+      },
+      "source": {
+        "service_name": "demo-agent",
+        "service_version": "1.0.0"
+      },
+      "time": "2026-10-23T12:00:00Z",
+      "type": "llm.completed"
+    },
+    {
+      "correlation": {
+        "span_id": "b7ad6b7169203331",
+        "trace_id": "0af7651916cd43dd8448eb211c80319c"
+      },
+      "data": {
+        "call_id": "c-1",
+        "input": {
+          "prompt": "hi"
+        },
+        "model": "demo-model"
+      },
+      "event_id": "e000002",
+      "session": {
+        "id": "s-1",
+        "sequence": 1
+      },
+      "source": {
+        "service_name": "demo-agent",
+        "service_version": "1.0.0"
+      },
+      "time": "2026-10-23T12:00:00Z",
+      "type": "llm.completed"
+    }
+  ],
+  "has_more": true,
+  "session_id": "s-1"
+}

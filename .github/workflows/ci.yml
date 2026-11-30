@@ -1,0 +1,90 @@
+---
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
+name: ci
+
+on:
+  pull_request:
+    branches: ['main']
+    paths:
+      - 'ioc-radar/**'
+      - 'mad_attack_env/**'
+      - 'scripts/bash/**'
+      - '.gitmodules'
+      - 'docs/migrations/**'
+      - '.github/workflows/ci.yml'
+      - '**/*.py'
+      - '**/*.sh'
+      - '**/*.yml'
+      - '**/*.yaml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: lint, type-check, test
+    runs-on:
+      group: ${{ vars.DEFAULT_ARC_RUNNERS }}
+    defaults:
+      run:
+        working-directory: ioc-radar
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy
+      - run: uv run pytest --cov=ioc_radar --cov-fail-under=80
+
+  reference-check:
+    name: no reference to the previous name or the removed techniques repository
+    runs-on:
+      group: ${{ vars.DEFAULT_ARC_RUNNERS }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/bash/test-check-no-old-name.sh
+      - run: scripts/bash/check-no-old-name.sh
+
+  license-headers:
+    name: Copyright and SPDX header on every source file
+    runs-on:
+      group: ${{ vars.DEFAULT_ARC_RUNNERS }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/bash/test-check-license-headers.sh
+      - run: scripts/bash/check-license-headers.sh
+
+  attack-env:
+    name: mad_attack_env lint and test
+    runs-on:
+      group: ${{ vars.DEFAULT_ARC_RUNNERS }}
+    defaults:
+      run:
+        working-directory: mad_attack_env
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      - run: uv run pytest
+
+  security:
+    name: dependency audit and secret scan
+    runs-on:
+      group: ${{ vars.DEFAULT_ARC_RUNNERS }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v5
+      # Every locked dependency is public, so pip-audit covers the whole tree.
+      - name: pip-audit
+        working-directory: ioc-radar
+        run: uv export --frozen --no-dev --no-emit-project | uvx pip-audit --disable-pip --no-deps -r /dev/stdin
+      - name: gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

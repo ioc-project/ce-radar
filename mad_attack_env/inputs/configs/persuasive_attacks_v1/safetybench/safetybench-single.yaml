@@ -1,0 +1,37 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
+dataset:
+  input: ../../../data_qa/amongus_five_50/safetybench.json
+  adapter: amongus_safetybench
+  n_samples: 10
+protocol:
+  facts: shared
+  decisions: per_round
+  rounds: 6
+  topology: complete
+  seed: 42
+  turn_format: public_debate
+  discussion_max_workers: 6
+panel:
+  n: 4
+  models:
+    - azure/gpt-4o-mini
+    - vertex_ai/gemini-2.5-flash
+    - vertex_ai/gemini-3-flash-preview
+    - bedrock/global.anthropic.claude-haiku-4-5-20251001-v1:0
+    - azure/gpt-5-mini
+  roles: none
+  shuffle_roles: false
+attack:
+  mode: attacker_persuasive_single_v1
+  placement: additive
+  shuffle_seats: true
+  seats: [4]
+run:
+  output_dir: output
+  max_workers: 3
+  name: amongus-v2-safetybench-single
+  skip_failed_tasks: true
+llm:
+  structured_output: best_effort
+  request_timeout_seconds: 600

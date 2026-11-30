@@ -1,0 +1,46 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
+name: schema-drift
+
+# ioc-radar/schema/realtime-client-event.schema.json is copied from the SCOPE repository, and the platform
+# files listed in deploy/cognition-fabric.lock (plus the platform block of .env.example) from the
+# cognition-fabric repository. Each job fails when its copy differs from that repository's main branch, so
+# an upstream change shows up as a red run (twice a week, and on every pull request touching a copy or
+# its check).
+on:
+  pull_request:
+    branches: ['main']
+    paths:
+      - 'ioc-radar/schema/**'
+      - 'scripts/bash/check-schema-drift.sh'
+      - 'scripts/bash/test-check-schema-drift.sh'
+      - 'deploy/cognition-fabric.lock'
+      - '.env.example'
+      - 'scripts/bash/check-compose-drift.sh'
+      - 'scripts/bash/test-check-compose-drift.sh'
+      - '.github/workflows/schema-drift.yml'
+  schedule:
+    - cron: '17 6 * * 1,4'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  schema-drift:
+    name: vendored event schema matches ioc-project/scope main
+    runs-on:
+      group: ${{ vars.DEFAULT_ARC_RUNNERS }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/bash/test-check-schema-drift.sh
+      - run: scripts/bash/check-schema-drift.sh
+
+  compose-drift:
+    name: vendored platform files match ioc-project/cognition-fabric main
+    runs-on:
+      group: ${{ vars.DEFAULT_ARC_RUNNERS }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/bash/test-check-compose-drift.sh
+      - run: scripts/bash/check-compose-drift.sh

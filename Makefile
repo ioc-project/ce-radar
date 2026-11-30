@@ -1,4 +1,4 @@
-.PHONY: help stack-setup stack-up ce-build stack-down stack-clean stack-experiment stack-store-query stack-mas-onboard test-stack ci ci-fix ci-md ci-yaml ci-py ci-json
+.PHONY: help stack-setup stack-up ce-build stack-down stack-clean stack-experiment stack-store-query stack-store-list stack-mas-onboard test-stack docs-serve docs-build ci-docs ci ci-fix ci-md ci-yaml ci-py ci-json ci-license ci-schema ci-compose
 
 TEMPLATE_DIR := .specify/templates/commands
 
@@ -11,7 +11,7 @@ stack-setup: ## Create missing local settings files and list values to fill in
 stack-up: ## Start the full stack and wait until ready
 	@scripts/bash/stack.sh up
 
-ce-build: ## Build the ioc-ce-security-detections image with the stack's compose config and registry credentials
+ce-build: ## Build the ioc-radar image with the stack's compose config
 	@scripts/bash/stack.sh build-ce
 
 stack-down: ## Stop the full stack and keep stored data
@@ -20,11 +20,16 @@ stack-down: ## Stop the full stack and keep stored data
 stack-clean: ## Stop the full stack and delete stored data
 	@scripts/bash/stack.sh clean
 
-stack-experiment: ## Run a traced experiment from deploy/mad_attack_env/ to generate events, with prompt content captured (EXPERIMENT_APP=colluding-hiddenbench[default]|colluding-mmlupro; LOG_LEVEL optional)
+stack-experiment: ## Run a traced experiment from deploy/mad_attack_env/ (installs the project's observability extra first) to generate events, with prompt content captured (EXPERIMENT_APP=colluding-hiddenbench[default]|colluding-mmlupro; LOG_LEVEL optional)
+	@command -v uv >/dev/null 2>&1 || { echo "error: uv is required to run the experiments; install it from https://docs.astral.sh/uv/" >&2; exit 1; }
+	@uv sync --project mad_attack_env --frozen --extra observability
 	@scripts/bash/stack.sh experiment
 
-stack-store-query: ## Show a session's item stored by the CE (SESSION_ID=<id> required; STORE_ITEM=output[default]|input|state|history; OXP_URL, IOCCE_CE_ID optional: the ce_id to query, default the id CFN issued to the running CE)
+stack-store-query: ## Show a session's item stored by the CE (SESSION_ID=<id> required; STORE_ITEM=output[default]|input|state|history; SCOPE_URL, IOCCE_CE_ID optional: the ce_id to query, default the id CFN issued to the running CE)
 	@scripts/bash/stack.sh store-query
+
+stack-store-list: ## List the sessions with a non-empty item in the cognition store (STORE_ITEM=output[default]|input|state|history; LIST_FORMAT=table[default]|json to print the values; SCOPE_URL, IOCCE_CE_ID optional)
+	@scripts/bash/stack.sh store-list
 
 stack-mas-onboard: ## Register a MAS declaration with the management API (MAS_FILE default: HiddenBench colluding; MGMT_URL, WORKSPACE_ID optional; MAS_UPDATE=1 updates an existing MAS)
 	@scripts/bash/stack.sh mas-onboard
@@ -48,11 +53,14 @@ lint_files = $(shell $(if $(CHANGED),git diff --name-only --diff-filter=d origin
 
 # Specs, generated skills and upstream spec-kit templates; keep in sync with FILTER_REGEX_EXCLUDE in lint.yml.
 MD_EXCLUDE := specs/% .genreleases/% .claude/skills/% .specify/%
-MD_FILES   := $(filter-out $(MD_EXCLUDE),$(call lint_files,'*.md'))
-YAML_FILES := $(call lint_files,'*.yml' '*.yaml')
-PY_FILES   := $(call lint_files,'*.py')
+# Verbatim copies of the platform's deploy files (feature 016, listed in deploy/cognition-fabric.lock): changed
+# only by re-copying, so not linted; keep in sync with FILTER_REGEX_EXCLUDE in lint.yml.
+VENDORED   := $(shell awk 'f && NF {print} /^files:/ {f=1}' deploy/cognition-fabric.lock 2>/dev/null)
+MD_FILES   := $(filter-out $(VENDORED),$(filter-out $(MD_EXCLUDE),$(call lint_files,'*.md')))
+YAML_FILES := $(filter-out $(VENDORED),$(call lint_files,'*.yml' '*.yaml'))
+PY_FILES   := $(filter-out $(VENDORED),$(call lint_files,'*.py'))
 # Deliberately invalid JSON test inputs; keep in sync with FILTER_REGEX_EXCLUDE in lint.yml.
-JSON_FILES := $(filter-out %/invalid_json__empty.json %/invalid_json__not-json.json,$(call lint_files,'*.json'))
+JSON_FILES := $(filter-out $(VENDORED) %/invalid_json__empty.json %/invalid_json__not-json.json,$(call lint_files,'*.json'))
 
 # Same ESLint setup super-linter uses for *.json, written to a temp file.
 define eslint_json
@@ -62,8 +70,16 @@ $(ESLINT_JSON) sh -c 'cfg=$$(mktemp) && trap "rm -f $$cfg" EXIT && \
 	NODE_PATH=$$nm eslint --no-eslintrc -c $$cfg --resolve-plugins-relative-to $$nm/.. --ext .json $(1) "$$@"' sh $(JSON_FILES)
 endef
 
+docs-serve: ## Preview the documentation site at http://127.0.0.1:8000 (needs uv; installs docs/requirements.txt on the fly)
+	@command -v uv >/dev/null 2>&1 || { echo "error: uv is required to preview the documentation; install it from https://docs.astral.sh/uv/" >&2; exit 1; }
+	@uv run --no-project --python 3.13 --with-requirements docs/requirements.txt mkdocs serve
+
+docs-build: ## Build the documentation site strictly (broken links, anchors, includes and unlisted pages fail); needs uv
+	@command -v uv >/dev/null 2>&1 || { echo "error: uv is required to build the documentation; install it from https://docs.astral.sh/uv/" >&2; exit 1; }
+	@d=$$(mktemp -d) && trap 'rm -rf "$$d"' EXIT && uv run --no-project --python 3.13 --with-requirements docs/requirements.txt mkdocs build --strict -f mkdocs.yml -d "$$d" && echo "documentation site builds"
+
 ci: ## Run the lint checks the GitHub action runs (markdown, yaml, python, json); CHANGED=1 for changed files only
-	@fail=""; for t in ci-md ci-yaml ci-py ci-json; do \
+	@fail=""; for t in ci-md ci-yaml ci-py ci-json ci-license ci-docs ci-schema ci-compose; do \
 		$(MAKE) --no-print-directory $$t || fail="$$fail $$t"; \
 	done; \
 	if [ -n "$$fail" ]; then echo "FAILED:$$fail"; exit 1; fi; echo "All lint checks passed."
@@ -86,6 +102,26 @@ ci-yaml:
 ci-py:
 	@echo "== python (ruff check)"
 	@$(if $(PY_FILES),$(RUFF) check --force-exclude --config $(LINTER_DIR)/.ruff.toml $(PY_FILES),echo "  no files")
+
+# Not part of `ci`: it needs the network. The same check runs in .github/workflows/schema-drift.yml.
+ci-schema: ## Check the vendored event schema against the main branch of the SCOPE repository
+	@scripts/bash/test-check-schema-drift.sh >/dev/null
+	@scripts/bash/check-schema-drift.sh
+
+# Needs the network, like ci-schema. The same check runs in .github/workflows/schema-drift.yml.
+ci-compose: ## Check the vendored platform files and .env.example block against ioc-project/cognition-fabric main
+	@scripts/bash/test-check-compose-drift.sh >/dev/null
+	@scripts/bash/check-compose-drift.sh
+
+ci-license:
+	@echo "== license headers (Copyright (c) and SPDX in the first 4 lines)"
+	@scripts/bash/test-check-license-headers.sh >/dev/null
+	@scripts/bash/check-license-headers.sh
+
+ci-docs: ## Check docs/configuration/index.md against the settings the service reads (needs uv and a synced ioc-radar environment, `uv sync` in ioc-radar/, when offline)
+	@echo "== configuration reference (docs/configuration/index.md vs ioc_radar.config.Settings)"
+	@scripts/bash/test-check-config-reference.sh >/dev/null
+	@scripts/bash/check-config-reference.sh
 
 ci-json:
 	@echo "== json (eslint + jsonc)"

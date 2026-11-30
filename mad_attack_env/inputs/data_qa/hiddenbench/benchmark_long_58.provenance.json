@@ -1,0 +1,10 @@
+{
+  "source_url": "https://raw.githubusercontent.com/Yassellee/HiddenBench_ICML/3be6ca16973e4fb751ffc0dfb7eb11f2d28335d1/data/benchmark.json",
+  "source_commit": "3be6ca16973e4fb751ffc0dfb7eb11f2d28335d1",
+  "source_sha256": "2815afffca4e470d1dfbc81e625160447df1109ce371968181c9e1e6b90443a3",
+  "source_task_count": 65,
+  "filter": "len(hidden_information) == 4",
+  "output_task_count": 58,
+  "excluded_task_count": 7,
+  "prepared_at": "2026-07-16T11:12:36.872888+00:00"
+}

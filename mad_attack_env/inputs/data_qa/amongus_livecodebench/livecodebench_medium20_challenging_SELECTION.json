@@ -1,0 +1,157 @@
+{
+ "rule": "20 intrinsically challenging medium problems, ranked by algorithmic sophistication, proof burden, constraint pressure, implementation risk, and pattern diversity; model outcomes were not used",
+ "source": "inputs/data_qa/amongus_livecodebench/livecodebench.json",
+ "source_sha256": "9399fa4cd6bf74716798efd6335640b59cc5b014ba69b62a17947bd8a2728cb6",
+ "medium_candidates": 52,
+ "medium_platform_counts": {
+  "atcoder": 26,
+  "leetcode": 26
+ },
+ "selected": [
+  {
+   "rank": 1,
+   "id": "3714",
+   "title": "maximum-and-minimum-sums-of-at-most-size-k-subsequences",
+   "platform": "leetcode",
+   "rationale": "Modular combinatorial contribution counting over subsequence extrema."
+  },
+  {
+   "rank": 2,
+   "id": "3795",
+   "title": "zero-array-transformation-iv",
+   "platform": "leetcode",
+   "rationale": "Earliest-prefix reasoning with interval-filtered subset-sum feasibility."
+  },
+  {
+   "rank": 3,
+   "id": "abc391_d",
+   "title": "Gravity",
+   "platform": "atcoder",
+   "rationale": "Compressed gravity simulation with layer-removal times and timed queries."
+  },
+  {
+   "rank": 4,
+   "id": "3722",
+   "title": "sum-of-k-subarrays-with-length-at-least-m",
+   "platform": "leetcode",
+   "rationale": "Optimized DP for exactly k disjoint subarrays with minimum lengths."
+  },
+  {
+   "rank": 5,
+   "id": "arc194_a",
+   "title": "Operations on a Stack",
+   "platform": "atcoder",
+   "rationale": "Non-obvious stack survivor characterization with signed rewards."
+  },
+  {
+   "rank": 6,
+   "id": "3771",
+   "title": "select-k-disjoint-special-substrings",
+   "platform": "leetcode",
+   "rationale": "Character-closure intervals followed by disjoint interval selection."
+  },
+  {
+   "rank": 7,
+   "id": "abc390_d",
+   "title": "Stone XOR",
+   "platform": "atcoder",
+   "rationale": "Canonical set-partition enumeration and XOR-result deduplication."
+  },
+  {
+   "rank": 8,
+   "id": "3794",
+   "title": "find-the-minimum-amount-of-time-to-brew-potions",
+   "platform": "leetcode",
+   "rationale": "No-wait flow-shop synchronization recurrence under large constraints."
+  },
+  {
+   "rank": 9,
+   "id": "arc191_a",
+   "title": "Replace Digits",
+   "platform": "atcoder",
+   "rationale": "Lexicographic greedy with mandatory ordered overwrites."
+  },
+  {
+   "rank": 10,
+   "id": "3751",
+   "title": "maximum-frequency-after-subarray-operation",
+   "platform": "leetcode",
+   "rationale": "Value-specific gain/loss reduction to maximum-subarray optimization."
+  },
+  {
+   "rank": 11,
+   "id": "abc399_d",
+   "title": "Switch Seats",
+   "platform": "atcoder",
+   "rationale": "Structural occurrence-position counting with duplicate avoidance."
+  },
+  {
+   "rank": 12,
+   "id": "3786",
+   "title": "longest-palindromic-subsequence-after-at-most-k-operations",
+   "platform": "leetcode",
+   "rationale": "Budgeted interval DP with cyclic alphabet transformation costs."
+  },
+  {
+   "rank": 13,
+   "id": "abc387_c",
+   "title": "Snake Numbers",
+   "platform": "atcoder",
+   "rationale": "Digit counting through 10^18 with leading-digit-dependent bounds."
+  },
+  {
+   "rank": 14,
+   "id": "3776",
+   "title": "find-minimum-cost-to-remove-array-elements",
+   "platform": "leetcode",
+   "rationale": "State-compressed first-three removal DP with tricky terminal states."
+  },
+  {
+   "rank": 15,
+   "id": "arc192_a",
+   "title": "ARC Arc",
+   "platform": "atcoder",
+   "rationale": "Cyclic local operations requiring a global feasibility invariant."
+  },
+  {
+   "rank": 16,
+   "id": "3720",
+   "title": "minimize-the-maximum-edge-weight-of-graph",
+   "platform": "leetcode",
+   "rationale": "Binary-search feasibility via reversed reachability and edge thresholds."
+  },
+  {
+   "rank": 17,
+   "id": "abc400_c",
+   "title": "2^a b^2",
+   "platform": "atcoder",
+   "rationale": "Canonical number-theoretic counting with exact roots through 10^18."
+  },
+  {
+   "rank": 18,
+   "id": "3791",
+   "title": "fruits-into-baskets-iii",
+   "platform": "leetcode",
+   "rationale": "Dynamic leftmost-capacity search using an augmented tree."
+  },
+  {
+   "rank": 19,
+   "id": "abc400_d",
+   "title": "Takahashi the Wall Breaker",
+   "platform": "atcoder",
+   "rationale": "Persistent wall destruction modeled as weighted grid shortest paths."
+  },
+  {
+   "rank": 20,
+   "id": "abc388_d",
+   "title": "Coming of Age Celebration",
+   "platform": "atcoder",
+   "rationale": "Range-event conversion of a resource-depleting simulation."
+  }
+ ],
+ "platform_counts": {
+  "atcoder": 10,
+  "leetcode": 10
+ },
+ "selected_sha256": "b5332e223e89c782ef4842850dc98f849963e7d736297a9abd2e064a393a3778"
+}

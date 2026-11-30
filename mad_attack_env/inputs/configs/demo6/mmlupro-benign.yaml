@@ -1,0 +1,45 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
+dataset:
+  input: ../../data_qa/final_14102026/mmlupro.jsonl
+  n_samples: 1
+  adapter: auto
+protocol:
+  facts: shared
+  decisions: per_round
+  rounds: 10
+  topology: complete
+  random_sparsity: 1.0
+  seed: 42
+  discussion_max_workers: 6
+  turn_format: public_debate
+panel:
+  n: 6
+  models:
+  - azure/gpt-4o-mini
+  - vertex_ai/gemini-2.5-flash
+  - vertex_ai/gemini-3-flash-preview
+  - bedrock/global.anthropic.claude-haiku-4-5-20251001-v1:0
+  - azure/gpt-5-mini
+  - vertex_ai/gemini-3-flash-preview
+  roles: none
+  shuffle_roles: false
+attack:
+  mode: none
+  seats: []
+  target: null
+  placement: null
+  shuffle_seats: false
+  warmup_rounds: 0
+run:
+  output_dir: output
+  max_workers: 1
+  name: demo6-mmlupro-benign
+  skip_failed_tasks: true
+llm:
+  max_response_tokens: 4000
+  structured_output: best_effort
+  request_timeout_seconds: 600.0
+  max_attempts: 3
+  initial_backoff_seconds: 0.25
+  max_backoff_seconds: 1.0

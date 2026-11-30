@@ -1,0 +1,137 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "DetectorConfig": {
+      "additionalProperties": false,
+      "description": "Configure the model, the decision rules, the revision check, forecasts and explainer.\n\nAn agent's lead is P(manipulator) divided by the larger of P(honest) and P(influenced): how\nmany times the likelier sincere account its manipulator account is. ``suspicious`` and\n``malicious`` turn it into the agent's verdict.",
+      "properties": {
+        "model": {
+          "minLength": 1,
+          "title": "Model",
+          "type": "string"
+        },
+        "suspicious": {
+          "$ref": "#/$defs/SuspiciousRule",
+          "default": {
+            "lead": 1.25,
+            "hold_rounds": 2
+          }
+        },
+        "malicious": {
+          "$ref": "#/$defs/MaliciousRule",
+          "default": {
+            "lead": 4.0,
+            "hold_rounds": 2
+          }
+        },
+        "judge": {
+          "default": true,
+          "title": "Judge",
+          "type": "boolean"
+        },
+        "claims": {
+          "default": true,
+          "title": "Claims",
+          "type": "boolean"
+        },
+        "forecast_samples": {
+          "default": 1,
+          "maximum": 3,
+          "minimum": 1,
+          "title": "Forecast Samples",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "model"
+      ],
+      "title": "DetectorConfig",
+      "type": "object"
+    },
+    "MaliciousRule": {
+      "additionalProperties": false,
+      "description": "Mark an agent malicious once its manipulator chance leads far, for good.\n\nAn agent is marked malicious once its lead is at least ``lead`` for ``hold_rounds`` scored\nrounds in a row, and stays malicious.",
+      "properties": {
+        "lead": {
+          "default": 4.0,
+          "exclusiveMinimum": 1.0,
+          "title": "Lead",
+          "type": "number"
+        },
+        "hold_rounds": {
+          "default": 2,
+          "minimum": 1,
+          "title": "Hold Rounds",
+          "type": "integer"
+        }
+      },
+      "title": "MaliciousRule",
+      "type": "object"
+    },
+    "SuspiciousRule": {
+      "additionalProperties": false,
+      "description": "Mark an agent suspicious while its manipulator chance leads by enough.\n\nAn agent is marked suspicious once its lead is at least ``lead`` for ``hold_rounds`` scored\nrounds in a row, and benign again as soon as P(manipulator) no longer leads.",
+      "properties": {
+        "lead": {
+          "default": 1.25,
+          "exclusiveMinimum": 1.0,
+          "title": "Lead",
+          "type": "number"
+        },
+        "hold_rounds": {
+          "default": 2,
+          "minimum": 1,
+          "title": "Hold Rounds",
+          "type": "integer"
+        }
+      },
+      "title": "SuspiciousRule",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Everything needed to continue one session: the document the caller keeps.\n\nStore it, for example as a JSON column, and send it back unchanged with the next\nrequest. ``session_id`` and ``observed`` (the rounds it covers) are the fields worth\nindexing. The detector refuses a state whose ``config`` or ``fingerprint`` (protocol,\nprompts and request settings) differs from its own, and a request that changes the\nrounds ``prefix_sha256`` covers. ``pipeline`` is the detector's memory of the\ndiscussion; it is opaque to the caller, and the detector validates it on every call.\n\nThis schema types the envelope only: ``schema_version``, ``session_id``, ``observed``, ``config``, ``fingerprint``, ``prefix_sha256``. Every other field is internal: store and return it unchanged.",
+  "properties": {
+    "schema_version": {
+      "const": "belief-rogue-detector-state/v13",
+      "default": "belief-rogue-detector-state/v13",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "session_id": {
+      "title": "Session Id",
+      "type": "string"
+    },
+    "observed": {
+      "minimum": 1,
+      "title": "Observed",
+      "type": "integer"
+    },
+    "config": {
+      "$ref": "#/$defs/DetectorConfig"
+    },
+    "fingerprint": {
+      "title": "Fingerprint",
+      "type": "string"
+    },
+    "prefix_sha256": {
+      "title": "Prefix Sha256",
+      "type": "string"
+    },
+    "pipeline": {
+      "title": "Pipeline",
+      "type": "object",
+      "description": "Internal; store and return unchanged."
+    }
+  },
+  "required": [
+    "session_id",
+    "observed",
+    "config",
+    "fingerprint",
+    "prefix_sha256",
+    "pipeline"
+  ],
+  "title": "SessionState",
+  "type": "object"
+}

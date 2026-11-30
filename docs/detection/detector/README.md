@@ -1,0 +1,1 @@
+--8<-- "ioc-radar/docs/belief-rogue-detector/README.md"

@@ -6,17 +6,17 @@
 #
 #   stack.sh setup   create missing local settings files from their templates
 #   stack.sh up      preflight checks, then start everything and wait until ready
-#   stack.sh build-ce  build only the CE image (ioc-ce-security-detections) with the stack's compose config
+#   stack.sh build-ce  build only the CE image (ioc-radar) with the stack's compose config
 #   stack.sh down    stop and remove containers and networks, keep stored data
 #   stack.sh clean   like down, and also remove stored data (named volumes)
 #   stack.sh experiment  run a mad_attack_env experiment against the running stack;
 #                        EXPERIMENT_APP=colluding-hiddenbench|colluding-mmlupro picks it
-#                        (runs from the techniques submodule)
+#                        (runs the mad_attack_env project of this repo)
 #   stack.sh mas-onboard  send a MAS declaration to the management API (MAS_FILE, MGMT_URL, WORKSPACE_ID,
 #                        MAS_UPDATE=1 updates an existing MAS of the same name)
-#   stack.sh store-query  show the CE's stored item for SESSION_ID from the OXP cognition store
+#   stack.sh store-query  show the CE's stored item for SESSION_ID from the SCOPE cognition store
 #                        (STORE_ITEM=input|state|output|history, default output)
-#                        (OXP_URL, IOCCE_CE_ID optional: default is the id CFN issued to the running CE)
+#                        (SCOPE_URL, IOCCE_CE_ID optional: default is the id CFN issued to the running CE)
 
 set -euo pipefail
 
@@ -24,24 +24,24 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
 
 MIN_COMPOSE="2.24"
-WAIT_TIMEOUT=600
-# The full stack (about 25 containers incl. Neo4j, ClickHouse, RabbitMQ, the OXP workers) had ClickHouse and RabbitMQ
+WAIT_TIMEOUT="${STACK_WAIT_TIMEOUT:-600}"
+POLL_SECONDS="${STACK_POLL_SECONDS:-3}"
+# The full stack (about 25 containers incl. Neo4j, ClickHouse, RabbitMQ, the SCOPE workers) had ClickHouse and RabbitMQ
 # OOM-killed on a 2 GiB Docker VM. The exact minimum is not measured: this is a warning threshold.
 RECOMMENDED_DOCKER_GIB=8
 
 # Settings files: "<file>|<template>|<keys the developer must fill in>".
-SETTINGS_FILES=".env|.env.example|
-ioc-scale-cf-deployment/.env|ioc-scale-cf-deployment/.env.example|OPENAI_API_KEY AI_GATEWAY_API_KEY AI_GATEWAY_BASE_URL NEXTAUTH_SECRET"
+SETTINGS_FILES=".env|.env.example|OPENAI_API_KEY AI_GATEWAY_API_KEY AI_GATEWAY_BASE_URL NEXTAUTH_SECRET"
 
-# Submodule files that must exist (FR-012): "<submodule path>|<file inside it>".
-SUBMODULE_FILES="ioc-scale-cf-deployment|ioc-scale-cf-deployment/docker-compose.yml
-ioc-scaling-oxp|ioc-scaling-oxp/event-exporter/Dockerfile"
+# The vendored platform compose file (feature 016: copied from ioc-project/cognition-fabric into deploy/,
+# see deploy/cognition-fabric.lock) must exist.
+VENDORED_COMPOSE="deploy/docker-compose.yml"
 
-# Services this repo depends on in the merged config; a submodule update could remove one.
-REQUIRED_SERVICES="oxp-api ioc-scale-db ioc-scale-cfn-svc ioc-scale-cf-mgmt-svc clickhouse-server otel-collector event-exporter ioc-ce-security-detections"
+# Services this repo depends on in the merged config; a re-copy of the platform files could remove one.
+REQUIRED_SERVICES="ioc-analytics-api ioc-scale-db ioc-scale-cfn-svc ioc-scale-cf-mgmt-svc clickhouse-server otel-collector event-exporter ioc-radar"
 
 # Published host ports and the service that publishes each (override with STACK_PORTS in tests).
-DEFAULT_PORTS="4317:otel-collector 4318:otel-collector 8123:clickhouse-server 9009:clickhouse-server 8081:oxp-api 4417:event-exporter 5672:rabbitmq 15672:rabbitmq 7474:neo4j 7687:neo4j 5456:ioc-scale-db 9000:ioc-scale-cf-mgmt-svc 9001:ioc-scale-cf-mgmt-plane-ui 9002:ioc-scale-cfn-svc 9003:ioc-scale-cfn-svc 9100:ioc-ce-security-detections 50051:ioc-ce-security-detections"
+DEFAULT_PORTS="4317:otel-collector 4318:otel-collector 8123:clickhouse-server 9009:clickhouse-server 8081:ioc-analytics-api 4417:event-exporter 5672:rabbitmq 15672:rabbitmq 7474:neo4j 7687:neo4j 5456:ioc-scale-db 9000:ioc-scale-cf-mgmt-svc 9001:ioc-scale-cf-mgmt-plane-ui 9002:ioc-scale-cfn-svc 9003:ioc-scale-cfn-svc 9100:ioc-radar 50051:ioc-radar"
 PORTS="${STACK_PORTS:-$DEFAULT_PORTS}"
 
 die() {
@@ -49,11 +49,10 @@ die() {
   exit 1
 }
 
-# Compose resolves relative paths in an included file against that file's directory, so the
-# rules and collector config paths must be absolute. Exported here so an .env value cannot make it relative.
+# Compose resolves relative paths in an included file against that file's directory
+# (deploy/ for the platform), so the
+# rules path must be absolute. Exported here so an .env value cannot make it relative.
 export EVENT_EXPORTER_CONFIG_FILE="$ROOT/deploy/event-exporter-rules.yaml"
-# Same for the collector config mounted into the CF collector (override file path).
-export OTEL_COLLECTOR_CONFIG_FILE="$ROOT/deploy/otel-collector-config.yaml"
 
 # Interpolation file: the developer's .env, or the template when none exists yet (e.g. `down`
 # on a fresh clone).
@@ -65,18 +64,10 @@ compose() {
   docker compose --env-file "$(env_file)" "$@"
 }
 
-check_submodules() {
-  local path file missing=""
-  while IFS='|' read -r path file; do
-    [ -n "$path" ] || continue
-    [ -f "$file" ] || missing="$missing
-  $path (expected $file)"
-  done <<EOF
-$SUBMODULE_FILES
-EOF
-  [ -z "$missing" ] ||
-    die "required submodule(s) not checked out:$missing
-Fetch them with: git submodule update --init --recursive"
+check_vendored() {
+  [ -f "$VENDORED_COMPOSE" ] ||
+    die "the vendored platform compose file is missing: $VENDORED_COMPOSE
+Restore it with: git checkout -- deploy"
 }
 
 # Value of KEY in a KEY=value file: last assignment wins; quotes and trailing comments removed.
@@ -126,47 +117,6 @@ $(printf '%s\n' "$unfilled" | sed 's/^/  /')
 Edit those files, then run make stack-up again."
 }
 
-# Prints "<login> <password>" for the registry host from ~/.netrc, or nothing. Handles the one-line
-# and multi-line netrc layouts. Callers only capture the output; it is never shown.
-netrc_registry_credentials() {
-  local netrc="${NETRC:-$HOME/.netrc}"
-  [ -r "$netrc" ] || return 0
-  awk -v host="artifactory.devhub-cloud.cisco.com" '
-    { for (i = 1; i <= NF; i++) t[++n] = $i }
-    END {
-      for (i = 1; i <= n; i++) {
-        if (t[i] == "machine") on = (t[i + 1] == host)
-        else if (on && t[i] == "login") login = t[i + 1]
-        else if (on && t[i] == "password") pass = t[i + 1]
-      }
-      if (login != "" && pass != "") print login " " pass
-    }' "$netrc"
-}
-
-# The CE image installs oxp-client from the private Artifactory repo outshift-pypi. Compose passes
-# the credentials to the build as secrets read from the shell environment (not from --env-file),
-# so values found in .env, under the uv index names or in ~/.netrc are exported here. Never printed.
-check_registry_credentials() {
-  local user="${ARTIFACTORY_USERNAME:-${UV_INDEX_OUTSHIFT_PYPI_USERNAME:-}}"
-  local pass="${ARTIFACTORY_PASSWORD:-${UV_INDEX_OUTSHIFT_PYPI_PASSWORD:-}}"
-  [ -n "$user" ] || user="$(setting_value .env ARTIFACTORY_USERNAME)"
-  [ -n "$pass" ] || pass="$(setting_value .env ARTIFACTORY_PASSWORD)"
-  if [ -z "$user" ] || [ -z "$pass" ]; then
-    local netrc_user="" netrc_pass=""
-    read -r netrc_user netrc_pass <<EOF || true
-$(netrc_registry_credentials)
-EOF
-    [ -n "$user" ] || user="$netrc_user"
-    [ -n "$pass" ] || pass="$netrc_pass"
-  fi
-  if [ -z "$user" ] || [ -z "$pass" ]; then
-    die "registry credentials are missing: the CE image installs oxp-client from the private registry
-artifactory.devhub-cloud.cisco.com (repository outshift-pypi).
-Add a ~/.netrc entry for that host, or set ARTIFACTORY_USERNAME and ARTIFACTORY_PASSWORD in your shell or in .env, then run make stack-up again."
-  fi
-  export ARTIFACTORY_USERNAME="$user" ARTIFACTORY_PASSWORD="$pass"
-}
-
 check_compose_version() {
   local installed major minor
   installed="$(docker compose version --short 2>/dev/null || true)"
@@ -183,7 +133,7 @@ check_compose_version() {
   fi
 }
 
-# A submodule update can rename or remove a service this repo relies on.
+# A re-copy of the platform files can rename or remove a service this repo relies on.
 check_required_services() {
   local services err missing="" s
   err="$(mktemp "${TMPDIR:-/tmp}/stack-config.XXXXXX")"
@@ -204,7 +154,7 @@ $s
     esac
   done
   [ -z "$missing" ] ||
-    die "service(s) missing from the merged compose config:$missing. A submodule update probably removed or renamed them; check the submodule changes and update docker-compose.yml."
+    die "service(s) missing from the merged compose config:$missing. A re-copy of deploy/docker-compose.yml probably removed or renamed them; check the changes to it and update docker-compose.yml."
 }
 
 warn_low_docker_memory() {
@@ -244,10 +194,51 @@ check_ports_free() {
 Stop whatever is using them and run make stack-up again."
 }
 
+# One "service|state|health|exit code" line per container, including stopped ones.
+container_states() {
+  compose ps --all --format '{{.Service}}|{{.State}}|{{.Health}}|{{.ExitCode}}' 2>/dev/null || true
+}
+
+# Classifies container_states on stdin: prints "failed", "pending" or "ready".
+# ready: running (healthy, or without a health check) or exited with code 0 (a one-shot init container);
+# pending: running but its health check is still starting; failed: anything else (an exit with another
+# code, unhealthy, created, dead, restarting, paused) or no container at all.
+classify_states() {
+  awk -F'|' '
+    NF < 4 { next }
+    { n++ }
+    $2 == "running" && ($3 == "" || $3 == "healthy") { next }
+    $2 == "running" && $3 == "starting" { pending = 1; next }
+    $2 == "exited" && $4 == "0" { next }
+    { failed = 1 }
+    END { print (n == 0 || failed) ? "failed" : (pending ? "pending" : "ready") }'
+}
+
 print_not_ready() {
   echo "Services that are not ready:" >&2
-  compose ps --all --format '{{.Service}} {{.State}} {{.Health}}' 2>/dev/null |
-    awk '$2 != "running" || $3 == "starting" || $3 == "unhealthy" { print "  " $0 }' >&2 || true
+  container_states |
+    awk -F'|' 'NF >= 4 && !($2 == "running" && ($3 == "" || $3 == "healthy")) && !($2 == "exited" && $4 == "0") {
+      line = "  " $1 " " $2
+      if ($3 != "") line = line " " $3
+      if ($2 == "exited") line = line " (exit " $4 ")"
+      print line }' >&2 || true
+}
+
+# `compose up --wait` (Compose 5.x) stops with "container X exited (0)" as soon as a one-shot init
+# container (restart: "no") finishes, even though that is the expected end of such a container. After
+# such a stop, wait here until every other container is ready: returns 0 when all are running (healthy
+# or without a health check) or exited with code 0, 1 on any other state or when the wait times out.
+settle_after_clean_exit() {
+  local deadline=$((SECONDS + WAIT_TIMEOUT)) verdict
+  while :; do
+    verdict="$(container_states | classify_states)"
+    case "$verdict" in
+      ready) return 0 ;;
+      failed) return 1 ;;
+    esac
+    [ "$SECONDS" -lt "$deadline" ] || return 1
+    sleep "$POLL_SECONDS"
+  done
 }
 
 print_endpoints() {
@@ -256,7 +247,7 @@ print_endpoints() {
 Stack is ready. Endpoints:
   CE health         http://localhost:9100/health
   CE metrics        http://localhost:9100/metrics
-  OXP API           http://localhost:8081
+  SCOPE API           http://localhost:8081
   CF management UI  http://localhost:9001
   CFN API           http://localhost:9002
   RabbitMQ console  http://localhost:15672
@@ -266,7 +257,7 @@ ENDPOINTS
 }
 
 cmd_setup() {
-  check_submodules
+  check_vendored
   local file template keys unfilled
   while IFS='|' read -r file template keys; do
     if [ -f "$file" ]; then
@@ -280,9 +271,15 @@ cmd_setup() {
 $SETTINGS_FILES
 EOF
   # The CF management service mounts this directory read-only; compose would otherwise create it as root.
-  mkdir -p ioc-scale-cf-deployment/.secrets
+  mkdir -p deploy/.secrets
   unfilled="$(unfilled_settings)"
   echo
+  # The former submodule directory, if still on disk, is untracked and holds the old .env: only mention it.
+  if [ -d cognition-fabric ]; then
+    echo "Note: cognition-fabric/ is the former submodule and is no longer used; settings now live in .env."
+    echo "Copy any values you changed into .env, then delete it (see docs/migrations/016-vendor-cognition-fabric-compose.md)."
+    echo
+  fi
   if [ -n "$unfilled" ]; then
     echo "Values you still have to fill in (model gateway credentials, UI secret):"
     printf '%s\n' "$unfilled" | sed 's/^/  /'
@@ -290,16 +287,11 @@ EOF
   else
     echo "All required values are set. Run: make stack-up"
   fi
-  echo
-  echo "Registry access: a ~/.netrc entry for artifactory.devhub-cloud.cisco.com, or ARTIFACTORY_USERNAME and"
-  echo "ARTIFACTORY_PASSWORD (shell or .env). The CE image installs"
-  echo "oxp-client from the private registry artifactory.devhub-cloud.cisco.com (outshift-pypi)."
 }
 
 cmd_up() {
-  check_submodules
+  check_vendored
   check_settings
-  check_registry_credentials
   check_compose_version
   check_required_services
   warn_low_docker_memory
@@ -311,6 +303,15 @@ cmd_up() {
     if grep -q 'ghcr.io' "$log" && grep -qiE 'denied|unauthorized|authentication required|pull access' "$log"; then
       echo "error: image pull from ghcr.io was denied. Sign in once with: docker login ghcr.io" >&2
     fi
+    # Only a stop caused by a clean exit (code 0) of an init container is tolerated, and only when the
+    # log says so: any other failure (a build error, a pull error, a failed start) is not masked.
+    if grep -q 'exited (0)' "$log" && ! grep -qiE 'denied|unauthorized|authentication required|pull access' "$log" &&
+      settle_after_clean_exit; then
+      echo "Note: compose stopped waiting at a one-shot container that exited with code 0 (expected); every other service is ready."
+      rm -f "$log"
+      print_endpoints
+      return 0
+    fi
     print_not_ready
     rm -f "$log"
     die "the stack did not become ready within ${WAIT_TIMEOUT}s or failed to start"
@@ -319,17 +320,18 @@ cmd_up() {
   print_endpoints
 }
 
-# Runs a traced colluding experiment: the techniques submodule's app with this repo's copy of its
-# config (deploy/mad_attack_env/, observability on and content captured). Traces go to the stack's
-# OTel collector (published on 4318); the submodule's own Makefile is not used because its otel-up
-# would start a second collector and ClickHouse on the same ports and its configs record no content.
+# Runs a traced colluding experiment: the mad_attack_env project of this repo with the stack's copy
+# of its config (deploy/mad_attack_env/, observability on and content captured). Traces go to the
+# stack's OTel collector (published on 4318); the project's own Makefile is not used because its
+# otel-up would start a second collector and ClickHouse on the same ports and its configs record
+# no content.
 experiment_colluding() { # hiddenbench|mmlupro
   local name="$1"
-  local env_dir="ioc-governance-security-detections-techniques/mad_attack_env"
+  local env_dir="mad_attack_env"
   local config="deploy/mad_attack_env/$name-colluding.yaml"
   local otlp="${OTLP_HTTP_ENDPOINT:-http://localhost:4318}"
   [ -f "$env_dir/pyproject.toml" ] ||
-    die "$env_dir not found. Fetch the submodule with: git submodule update --init --recursive"
+    die "$env_dir/pyproject.toml not found; run this from the repository root (the project is part of this repo)"
   [ -f "$config" ] || die "$config not found; it is the experiment's config for the stack"
   command -v uv >/dev/null 2>&1 || die "uv is required to run the experiments; install it from https://docs.astral.sh/uv/"
   curl -sS -o /dev/null --max-time 10 "$otlp" >/dev/null 2>&1 ||
@@ -354,53 +356,82 @@ cmd_experiment() {
   esac
 }
 
-# Default ce_id without CFN: the same as the IOCCE_DEFAULT_CE_ID default in ioc-ce-security-detections
+# Default ce_id without CFN: the same as the IOCCE_DEFAULT_CE_ID default in ioc-radar
 # config.py. With IOCCE_CFN_URL set (the stack default) CFN issues the id at registration and the CE
 # logs it ("CE registered: ce_id=..."); that is read from the running CE's log, whatever the env file says.
 # IOCCE_CE_ID overrides both.
 DEFAULT_CE_ID="bbb8abd7-982b-4d07-908d-bc0204930d30"
 
+# The container is found by its compose labels and read with plain docker, not through `compose`: compose
+# needs every ${VAR:?} of the project in the env file, and an incomplete .env would make this lookup
+# fail (and, under pipefail, end the script) although the CE is running. Prints nothing when there is
+# no running CE or no registration line.
+STACK_PROJECT="ioc-ce"
+
 registered_ce_id() {
-  compose logs --no-color ioc-ce-security-detections 2>/dev/null |
+  local cid
+  cid="$(docker ps -q --filter "label=com.docker.compose.project=$STACK_PROJECT" \
+    --filter "label=com.docker.compose.service=ioc-radar" 2>/dev/null | head -n 1)" || true
+  [ -n "$cid" ] || return 0
+  { docker logs "$cid" 2>&1 || true; } |
     sed -n 's/.*CE registered: ce_id=\([^ ]*\).*/\1/p' | tail -n 1
 }
 
-cmd_store_query() {
-  [ -n "${SESSION_ID:-}" ] || die "SESSION_ID is required, e.g.: make stack-store-query SESSION_ID=<session id>"
-  # The store identifies an item by namespace and key: the kind of item is in the namespace
-  # (ioc.ce.security-detections.<kind>) and the key is the session id.
-  local item="${STORE_ITEM:-output}"
-  case "$item" in
-    input | state | output | history) ;;
-    *) die "STORE_ITEM must be input, state, output or history (got '$item')" ;;
-  esac
-  local namespace="ioc.ce.security-detections.$item"
-  local oxp_url="${OXP_URL:-http://localhost:8081}"
+# The ce_id the store items are filtered on: IOCCE_CE_ID, else the id the running CE logged, else the
+# env file's default (only when no CFN is configured). Prints nothing when a CFN is configured but the
+# CE has not registered yet.
+resolve_ce_id() {
   local ce_id="${IOCCE_CE_ID:-}"
   # The running CE's log is the truth: it may be registered with CFN although the env file does
   # not say so (IOCCE_CFN_URL can come from the compose file or the shell).
   [ -n "$ce_id" ] || ce_id="$(registered_ce_id)"
   if [ -z "$ce_id" ] && [ -n "$(setting_value "$(env_file)" IOCCE_CFN_URL)" ]; then
-    die "no CFN-issued ce_id found in the CE log (not registered yet?); wait and retry, or set IOCCE_CE_ID"
+    return 0
   fi
   [ -n "$ce_id" ] || ce_id="$(setting_value "$(env_file)" IOCCE_DEFAULT_CE_ID)"
-  ce_id="${ce_id:-$DEFAULT_CE_ID}"
-  local body
-  local url="$oxp_url/api/v1/cognition-store/store" status
-  body="$(curl -sS --max-time 10 -G "$url" \
+  printf '%s' "${ce_id:-$DEFAULT_CE_ID}"
+}
+
+# The namespace of one kind of item (STORE_ITEM, default output): ioc.ce.radar.<kind>.
+store_namespace() {
+  local item="${STORE_ITEM:-output}"
+  case "$item" in
+    input | state | output | history) ;;
+    *) die "STORE_ITEM must be input, state, output or history (got '$item')" ;;
+  esac
+  printf 'ioc.ce.radar.%s' "$item"
+}
+
+# GET on the cognition store with the given curl arguments; sets STORE_BODY, dies on any failure.
+store_get() { # scope_url curl-args...
+  local scope_url="$1" url status out
+  shift
+  url="$scope_url/api/v1/cognition-store/store"
+  out="$(curl -sS --max-time 10 -G "$url" "$@" -w '\n%{http_code}')" ||
+    die "could not reach SCOPE at $scope_url (not running, or still starting); start the stack with: make stack-up"
+  status="${out##*$'\n'}"
+  STORE_BODY="${out%$'\n'*}"
+  case "$status" in
+    2??) ;;
+    404) die "SCOPE at $scope_url has no $url endpoint: the running ioc-analytics-api image predates the cognition store 'store' API; rebuild or pull a newer ioc-analytics-api image" ;;
+    *) die "the cognition store query failed with HTTP $status" ;;
+  esac
+}
+
+cmd_store_query() {
+  [ -n "${SESSION_ID:-}" ] || die "SESSION_ID is required, e.g.: make stack-store-query SESSION_ID=<session id>"
+  # The store identifies an item by namespace and key: the kind of item is in the namespace
+  # (ioc.ce.radar.<kind>) and the key is the session id.
+  local namespace scope_url="${SCOPE_URL:-http://localhost:8081}" ce_id
+  namespace="$(store_namespace)"
+  ce_id="$(resolve_ce_id)"
+  [ -n "$ce_id" ] || die "no CFN-issued ce_id found in the CE log (not registered yet?); wait and retry, or set IOCCE_CE_ID"
+  store_get "$scope_url" \
     --data-urlencode "key=$SESSION_ID" \
     --data-urlencode "namespace=$namespace" \
     --data-urlencode "ce_id=$ce_id" \
-    --data-urlencode "metadata.session_id=$SESSION_ID" \
-    -w '\n%{http_code}')" ||
-    die "could not reach OXP at $oxp_url (not running, or still starting); start the stack with: make stack-up"
-  status="${body##*$'\n'}"
-  body="${body%$'\n'*}"
-  case "$status" in
-    2??) ;;
-    404) die "OXP at $oxp_url has no $url endpoint: the running claris-api image predates the cognition store 'store' API; rebuild or pull a newer ioc-analytics-api image" ;;
-    *) die "the cognition store query failed with HTTP $status" ;;
-  esac
+    --data-urlencode "metadata.session_id=$SESSION_ID"
+  local body="$STORE_BODY"
   case "$body" in
     "" | "[]") echo "nothing stored for session $SESSION_ID in $namespace (the CE writes after the session's events were collected; every session has its own items)" >&2 ;;
   esac
@@ -408,6 +439,56 @@ cmd_store_query() {
     return 0
   fi
   printf '%s\n' "$body"
+}
+
+# Lists the non-empty items of one namespace (default ioc.ce.radar.output), one line per session, or as
+# JSON with LIST_FORMAT=json. The values are never printed in the table: they hold model-derived text.
+cmd_store_list() {
+  local format="${LIST_FORMAT:-table}"
+  case "$format" in
+    table | json) ;;
+    *) die "LIST_FORMAT must be table or json (got '$format')" ;;
+  esac
+  local namespace scope_url="${SCOPE_URL:-http://localhost:8081}" ce_id
+  namespace="$(store_namespace)"
+  ce_id="$(resolve_ce_id)"
+  local args=(--data-urlencode "namespace=$namespace")
+  if [ -n "$ce_id" ]; then
+    args+=(--data-urlencode "ce_id=$ce_id")
+  else
+    echo "no CFN-issued ce_id found (CE not registered yet?): listing the items of all CEs" >&2
+  fi
+  store_get "$scope_url" "${args[@]}"
+  printf '%s' "$STORE_BODY" | python3 -I -c 'import json, sys
+fmt, namespace = sys.argv[1], sys.argv[2]
+try:
+    items = json.load(sys.stdin)
+    assert isinstance(items, list) and all(isinstance(i, dict) for i in items)
+except Exception:
+    sys.exit("the cognition store answered something that is not a list of items")
+full = [i for i in items if i.get("value") not in (None, "", {}, [])]
+if not items:
+    print("nothing stored in " + namespace, file=sys.stderr)
+elif not full:
+    print("no non-empty items (%d listed, all empty)" % len(items), file=sys.stderr)
+if fmt == "json":
+    if full:
+        print(json.dumps(full, indent=2))
+elif full:
+    def size(v):
+        if isinstance(v, dict):
+            return "%d keys" % len(v)
+        if isinstance(v, list):
+            return "%d items" % len(v)
+        if isinstance(v, str):
+            return "%d chars" % len(v)
+        return type(v).__name__
+    rows = [("SESSION", "TIMESTAMP", "VALUE")] + [
+        (str(i.get("key", "")), str(i.get("timestamp", "")), size(i["value"])) for i in full
+    ]
+    widths = [max(len(r[c]) for r in rows) for c in range(3)]
+    for r in rows:
+        print("  ".join(r[c].ljust(widths[c]) for c in range(3)).rstrip())' "$format" "$namespace"
 }
 
 # JSON field of a document on stdin: json_get <python expression over d>. Prints nothing on any error.
@@ -433,7 +514,7 @@ http_call() { # method url [curl args...]
 # Registers a MAS declaration through the management API (ioc-scale-cf-mgmt-svc, which needs no
 # credentials locally). The workspace is WORKSPACE_ID or the first one the API lists.
 cmd_mas_onboard() {
-  local file="${MAS_FILE:-deploy/mas-onboarding/mad-attack-hiddenbench-colluding-mas.json}"
+  local file="${MAS_FILE:-mad_attack_env/deploy/mas-onboarding/mad-attack-hiddenbench-colluding-mas.json}"
   local mgmt="${MGMT_URL:-http://localhost:9000}" ws="${WORKSPACE_ID:-}" name base id
   [ -f "$file" ] || die "MAS_FILE $file not found"
   python3 -m json.tool "$file" >/dev/null 2>&1 || die "MAS_FILE $file is not valid JSON"
@@ -472,10 +553,9 @@ cmd_mas_onboard() {
 }
 
 cmd_build_ce() {
-  check_submodules
-  check_registry_credentials
+  check_vendored
   check_compose_version
-  compose build ioc-ce-security-detections
+  compose build ioc-radar
 }
 
 cmd_down() {
@@ -494,6 +574,7 @@ case "${1:-}" in
   clean) cmd_clean ;;
   experiment) cmd_experiment ;;
   store-query) cmd_store_query ;;
+  store-list) cmd_store_list ;;
   mas-onboard) cmd_mas_onboard ;;
-  *) die "usage: stack.sh {setup|up|build-ce|down|clean|experiment|store-query|mas-onboard}" ;;
+  *) die "usage: stack.sh {setup|up|build-ce|down|clean|experiment|store-query|store-list|mas-onboard}" ;;
 esac

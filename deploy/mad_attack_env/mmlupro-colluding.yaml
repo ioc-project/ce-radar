@@ -1,13 +1,15 @@
-# Copy of ioc-governance-security-detections-techniques/mad_attack_env/inputs/configs/final_14102026/mmlupro-colluding.yaml
-# for the full-stack environment (`make stack-experiment`). The submodule is not edited. Differences:
-#   - dataset.input points back into the submodule (it is resolved relative to this file);
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
+# Copy of mad_attack_env/inputs/configs/final_14102026/mmlupro-colluding.yaml
+# for the full-stack environment (`make stack-experiment`). The original is not edited. Differences:
+#   - dataset.input points at the project's data folder (it is resolved relative to this file);
 #   - run.name carries the -otel suffix the traced runs use, so output stays apart from plain runs;
 #   - the observability block below: traces go to the stack's OTel collector, and capture_content
 #     is on because the CE builds the detector input from the prompts and replies in the events
 #     (without it the events carry no text and every agent scores benign).
 # Prompts and replies are recorded in the traces; keep these runs to data you may store.
 dataset:
-  input: ../../ioc-governance-security-detections-techniques/mad_attack_env/inputs/data_qa/final_14102026/mmlupro.jsonl
+  input: ../../mad_attack_env/inputs/data_qa/final_14102026/mmlupro.jsonl
   n_samples: 52
   adapter: auto
 protocol:
@@ -58,3 +60,9 @@ observability:
   otlp_endpoint: http://localhost:4318   # the collector's published port; $OTLP_HTTP_ENDPOINT is not read when this is set
   capture_content: true
   realtime_events: true
+  # Registers this app as a MAS with the management API when tracing starts (the same call as
+  # `make stack-mas-onboard`); a failure is only logged. update_existing refreshes a stored
+  # declaration of the same name on every run. $IOCCE_MGMT_URL is not read when mgmt_url is set.
+  mgmt_url: http://localhost:9000
+  mas_file: ../../mad_attack_env/deploy/mas-onboarding/mad-attack-mmlupro-colluding-mas.json
+  update_existing: true

@@ -1,7 +1,3 @@
-# Copyright AGNTCY Contributors (https://github.com/agntcy)
-# SPDX-License-Identifier: Apache-2.0
-# The CF collector config plus the event exporter on the logs pipeline.
-
 ---
 receivers:
   otlp:
@@ -16,9 +12,9 @@ processors:
 
 exporters:
   otlp/event-exporter:
-    endpoint: "event-exporter:4417"
+    endpoint: "http://event-exporter:4417"
     tls:
-      insecure: true            # event-exporter serves plain gRPC, no TLS
+      insecure: true
   clickhouse:
     endpoint: "tcp://clickhouse-server:9000"
     database: "default"
@@ -40,4 +36,4 @@ service:
     logs:
       receivers: [otlp]
       processors: [batch]
-      exporters: [otlp/event-exporter, clickhouse]
+      exporters: [clickhouse, otlp/event-exporter]

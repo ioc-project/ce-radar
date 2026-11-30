@@ -1,0 +1,256 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
+"""Contract of ``ioc_radar.scope_api``: the three SCOPE API calls RADAR makes
+(specs/015-ioc-scope-api-client/contracts/scope-api-module.md)."""
+
+import json
+from uuid import UUID
+
+import httpx
+import pytest
+from scope.models.cognition_store import StoreItem, StoreItemRequest, StoreMetadata
+from scope.models.realtime_events import RealtimeEventPage
+
+from ioc_radar.scope_api import ScopeApi, ScopeStatusError
+
+CE_ID = "11111111-1111-1111-1111-111111111111"
+PAGE = {
+    "session_id": "s1",
+    "events": [{"event_id": "e1", "type": "llm.started"}],
+    "has_more": False,
+}
+ITEM = {
+    "ce_id": CE_ID,
+    "namespace": "ioc.ce.radar.output",
+    "key": "s1",
+    "value": {"a": 1},
+    "timestamp": "2026-01-01T00:00:00Z",
+}
+
+
+class Recorder:
+    """A MockTransport handler that records requests and answers with ``response``."""
+
+    def __init__(self, response=None):
+        self.requests: list[httpx.Request] = []
+        self.response = response if response is not None else httpx.Response(200, json=PAGE)
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        self.requests.append(request)
+        if isinstance(self.response, Exception):
+            raise self.response
+        return self.response
+
+
+@pytest.fixture
+async def make():
+    apis = []
+
+    def build(handler, base_url="http://scope.test:8000", **kwargs):
+        api = ScopeApi(base_url, 5.0, transport=httpx.MockTransport(handler), **kwargs)
+        apis.append(api)
+        return api
+
+    yield build
+    for api in apis:
+        await api.aclose()
+
+
+async def test_events_request_has_path_and_only_the_given_query_keys(make):
+    rec = Recorder()
+    api = make(rec)
+    page = await api.get_session_events("s1", limit=500)
+    request = rec.requests[0]
+    assert request.method == "GET"
+    assert request.url.path == "/api/v1/realtime/sessions/s1/events"
+    assert dict(request.url.params) == {"limit": "500"}
+    assert isinstance(page, RealtimeEventPage)
+    assert page.session_id == "s1" and page.has_more is False
+    assert page.events == [{"event_id": "e1", "type": "llm.started"}]
+
+
+async def test_events_start_event_id_is_sent_only_when_given(make):
+    rec = Recorder()
+    api = make(rec)
+    await api.get_session_events("s1", limit=2, start_event_id="e000007")
+    assert dict(rec.requests[0].url.params) == {"limit": "2", "start_event_id": "e000007"}
+
+
+async def test_session_id_is_url_quoted_in_the_path(make):
+    rec = Recorder()
+    api = make(rec)
+    await api.get_session_events("a/b c", limit=2)
+    assert rec.requests[0].url.raw_path.startswith(b"/api/v1/realtime/sessions/a%2Fb%20c/events")
+
+
+@pytest.mark.parametrize(
+    ("base_url", "prefix"),
+    [
+        ("http://scope.test:8000", "http://scope.test:8000/api/v1/"),
+        ("http://scope.test:8000/", "http://scope.test:8000/api/v1/"),
+        ("https://gw.test/scope", "https://gw.test/scope/api/v1/"),
+        ("https://gw.test/scope/", "https://gw.test/scope/api/v1/"),
+    ],
+)
+async def test_requests_go_under_the_base_url(make, base_url, prefix):
+    rec = Recorder()
+    api = make(rec, base_url=base_url)
+    await api.get_session_events("s1", limit=2)
+    assert str(rec.requests[0].url).startswith(prefix + "realtime/sessions/s1/events")
+
+
+async def test_unknown_extra_fields_are_tolerated(make):
+    api = make(Recorder(httpx.Response(200, json={**PAGE, "future_field": {"x": 1}})))
+    page = await api.get_session_events("s1", limit=2)
+    assert page.session_id == "s1"
+
+
+@pytest.mark.parametrize("body", [{"unexpected": True}, [], "text"])
+async def test_an_unparseable_200_raises_with_status_200(make, body):
+    api = make(Recorder(httpx.Response(200, json=body)))
+    with pytest.raises(ScopeStatusError) as exc:
+        await api.get_session_events("s1", limit=2)
+    assert exc.value.status_code == 200
+
+
+async def test_create_store_item_request(make):
+    rec = Recorder(httpx.Response(200, json=ITEM))
+    api = make(rec)
+    value = {"state": {"missing": None, "list": [1, None, "x"]}, "n": 0, "ok": False}
+    item = StoreItemRequest(
+        ce_id=UUID(CE_ID),
+        namespace="ioc.ce.radar.state",
+        key="s1",
+        value=value,
+        metadata=StoreMetadata(session_id="s1"),
+    )
+    assert await api.create_store_item(item) is None
+    request = rec.requests[0]
+    assert request.method == "POST"
+    assert request.url.path == "/api/v1/cognition-store/store"
+    assert request.headers["content-type"].startswith("application/json")
+    # No "type", no unset metadata keys, but None values inside the value are kept.
+    assert json.loads(request.content) == {
+        "ce_id": CE_ID,
+        "namespace": "ioc.ce.radar.state",
+        "key": "s1",
+        "value": value,
+        "metadata": {"session_id": "s1"},
+    }
+
+
+async def test_create_store_item_keeps_a_null_value_and_sends_set_metadata(make):
+    rec = Recorder(httpx.Response(200, json=ITEM))
+    api = make(rec)
+    item = StoreItemRequest(
+        ce_id=UUID(CE_ID),
+        namespace="ioc.ce.radar.output",
+        key="s1",
+        value=None,
+        metadata=StoreMetadata(session_id="s1", trace_id="t1"),
+    )
+    await api.create_store_item(item)
+    body = json.loads(rec.requests[0].content)
+    assert body["value"] is None and "value" in body
+    assert body["metadata"] == {"session_id": "s1", "trace_id": "t1"}
+
+
+async def test_create_store_item_ignores_the_response_body_on_200(make):
+    api = make(Recorder(httpx.Response(200, text="not json")))
+    item = StoreItemRequest(ce_id=UUID(CE_ID), namespace="n", key="k", value=1)
+    assert await api.create_store_item(item) is None
+
+
+async def test_list_store_items_query_and_result(make):
+    rec = Recorder(httpx.Response(200, json=[ITEM]))
+    api = make(rec)
+    items = await api.list_store_items(
+        ce_id=UUID(CE_ID), namespace="ioc.ce.radar.output", key="s1", session_id="s1"
+    )
+    request = rec.requests[0]
+    assert request.method == "GET"
+    assert request.url.path == "/api/v1/cognition-store/store"
+    assert dict(request.url.params) == {
+        "ce_id": CE_ID,
+        "namespace": "ioc.ce.radar.output",
+        "key": "s1",
+        "metadata.session_id": "s1",
+    }
+    assert len(items) == 1 and isinstance(items[0], StoreItem)
+    assert items[0].value == {"a": 1}
+
+
+async def test_list_store_items_tolerates_fields_the_types_do_not_know(make):
+    extra = {**ITEM, "future": 1, "metadata": {"session_id": "s1", "future_meta": True}}
+    api = make(Recorder(httpx.Response(200, json=[extra])))
+    items = await api.list_store_items(ce_id=UUID(CE_ID), namespace="n", key="k", session_id="s1")
+    assert items[0].metadata is not None and items[0].metadata.session_id == "s1"
+    assert items[0].value == {"a": 1}
+
+
+async def test_list_store_items_empty_and_unparseable(make):
+    api = make(Recorder(httpx.Response(200, json=[])))
+    assert (
+        await api.list_store_items(ce_id=UUID(CE_ID), namespace="n", key="k", session_id="s") == []
+    )
+    api = make(Recorder(httpx.Response(200, json={"not": "a list"})))
+    with pytest.raises(ScopeStatusError) as exc:
+        await api.list_store_items(ce_id=UUID(CE_ID), namespace="n", key="k", session_id="s")
+    assert exc.value.status_code == 200
+
+
+@pytest.mark.parametrize("status", [201, 204, 400, 404, 422, 500, 503])
+async def test_any_status_but_200_raises_with_that_status(make, status):
+    api = make(Recorder(httpx.Response(status, json={})))
+    with pytest.raises(ScopeStatusError) as exc:
+        await api.get_session_events("s1", limit=2)
+    assert exc.value.status_code == status
+    item = StoreItemRequest(ce_id=UUID(CE_ID), namespace="n", key="k", value=1)
+    with pytest.raises(ScopeStatusError) as exc:
+        await api.create_store_item(item)
+    assert exc.value.status_code == status
+
+
+async def test_error_text_has_no_body_url_or_credential(make):
+    body = "secret body http://user:pw@host/path?token=abc"
+    api = make(Recorder(httpx.Response(500, text=body)), base_url="http://scope.test:8000")
+    with pytest.raises(ScopeStatusError) as exc:
+        await api.get_session_events("sensitive-session", limit=2)
+    text = str(exc.value) + repr(exc.value)
+    assert str(exc.value) == "HTTP 500"
+    for leaked in ("secret", "user:pw", "token", "scope.test", "sensitive-session"):
+        assert leaked not in text
+
+
+async def test_redirects_are_not_followed(make):
+    rec = Recorder(httpx.Response(302, headers={"location": "http://elsewhere.test/x"}))
+    api = make(rec)
+    with pytest.raises(ScopeStatusError) as exc:
+        await api.get_session_events("s1", limit=2)
+    assert exc.value.status_code == 302
+    assert len(rec.requests) == 1
+
+
+async def test_transport_errors_propagate_as_httpx_errors(make):
+    api = make(Recorder(httpx.ConnectTimeout("slow")))
+    with pytest.raises(httpx.TimeoutException):
+        await api.get_session_events("s1", limit=2)
+    api = make(Recorder(httpx.ConnectError("down")))
+    with pytest.raises(httpx.HTTPError):
+        await api.get_session_events("s1", limit=2)
+
+
+async def test_no_credentials_or_cookies_are_sent(make):
+    rec = Recorder()
+    api = make(rec)
+    await api.get_session_events("s1", limit=2)
+    headers = {k.lower() for k in rec.requests[0].headers}
+    assert "authorization" not in headers and "cookie" not in headers
+
+
+async def test_tls_flag_is_kept_and_close_closes_the_client(make):
+    api = make(Recorder(), verify_tls=False)
+    assert api.verify_tls is False
+    assert api.is_closed is False
+    await api.aclose()
+    assert api.is_closed is True

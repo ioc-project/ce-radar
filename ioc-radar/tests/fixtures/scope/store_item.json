@@ -1,0 +1,18 @@
+{
+  "ce_id": "11111111-1111-1111-1111-111111111111",
+  "key": "s-1",
+  "metadata": {
+    "mas_id": null,
+    "session_id": "s-1",
+    "span_id": null,
+    "tag": null,
+    "trace_id": "trace-1"
+  },
+  "namespace": "ioc.ce.radar.output",
+  "timestamp": "2026-01-01T00:00:00Z",
+  "type": null,
+  "value": {
+    "none": null,
+    "verdict": "clear"
+  }
+}

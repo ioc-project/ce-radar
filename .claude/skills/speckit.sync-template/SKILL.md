@@ -60,11 +60,10 @@ Print a summary table:
 Upstream version: v1.0.0 → v1.1.0 (MINOR bump)
 
 Files to apply:
-  docs/plan/SKILLS.md                      [updated]
   .claude/skills/speckit.new-skill/SKILL.md    [added]
 
 Files skipped (overrides):
-  docs/plan/CONSTITUTION.md                [override — local version preserved]
+  docs/plans/CONSTITUTION.md                [override — local version preserved]
 
 Breaking changes: none
 ```
@@ -94,6 +93,6 @@ If `semver_bump` is `"major"`:
 
 After a successful sync:
 
-- If any `docs/plan/` files were updated: "Tip: Review the updated docs/plan/ files. If the ARCHITECTURE.md or CONSTITUTION.md was updated, compare with your project-specific overrides."
+- If any `docs/plans/` files were updated: "Tip: Review the updated docs/plans/ files. If the ARCHITECTURE.md or CONSTITUTION.md was updated, compare with your project-specific overrides."
 - If any `.claude/skills/` or `.agents/skills/` were updated: "New or updated skills are available. Run `/speckit.specify --help` or check .claude/skills/ for changes."
 - If the bump was MAJOR: "MAJOR sync applied. Verify your override files are still consistent with the new template base."

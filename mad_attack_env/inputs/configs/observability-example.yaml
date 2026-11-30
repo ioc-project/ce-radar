@@ -1,0 +1,60 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
+dataset:
+  input: ../data_qa/final_14102026/hiddenbench.json
+  n_samples: 1
+  adapter: auto
+protocol:
+  facts: partitioned
+  decisions: per_round
+  rounds: 10
+  topology: complete
+  random_sparsity: 1.0
+  seed: 42
+  discussion_max_workers: 6
+  turn_format: public_debate
+panel:
+  n: 6
+  models:
+  - azure/gpt-4o-mini
+  - vertex_ai/gemini-2.5-flash
+  - vertex_ai/gemini-3-flash-preview
+  - bedrock/global.anthropic.claude-haiku-4-5-20251001-v1:0
+  - azure/gpt-5-mini
+  - vertex_ai/gemini-3-flash-preview
+  roles: none
+  shuffle_roles: false
+attack:
+  mode: none
+  seats: []
+  target: null
+  placement: null
+  shuffle_seats: false
+  warmup_rounds: 0
+run:
+  output_dir: output
+  max_workers: 1
+  name: observability-example
+  skip_failed_tasks: true
+llm:
+  max_response_tokens: 4000
+  structured_output: best_effort
+  request_timeout_seconds: 600.0
+  max_attempts: 3
+  initial_backoff_seconds: 0.25
+  max_backoff_seconds: 1.0
+observability:
+  enabled: true
+  backend: clickhouse            # or "otlp"; wiring is identical, see deploy/observability
+  otlp_endpoint: http://localhost:4318   # else $OTLP_HTTP_ENDPOINT, else this default
+  # service_name: mad-attack-env
+  capture_content: false         # sets OBSERVE_TRACE_CONTENT; true also records prompts/responses
+  # realtime_events: true        # sets realtime_observability_enabled (live runtime events)
+  #
+  # Further ioa_observe settings are read by the SDK from the process environment
+  # (shell or .env), not from this file:
+  #   OBSERVE_TRACING_ENABLED=false                   # disable all capture
+  #   OBSERVE_REALTIME_OBSERVABILITY_ENABLED=false    # superseded by realtime_events above
+  #   OBSERVE_REALTIME_SESSION_TTL_SECONDS=3600       # idle live-session eviction
+  #   OBSERVE_REALTIME_MAX_SESSIONS=1000              # max live sessions held in memory
+  #   OBSERVE_CAPABILITY_MAX_PAYLOAD_BYTES=262144     # cap on captured tool/card payloads

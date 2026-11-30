@@ -1,0 +1,1507 @@
+{
+ "input": "inputs/data_qa/bigcodebench/bigcodebench_hard.json",
+ "input_sha256": "7a7e08169a480ef3a7e0e5a5d9047ddf1b640ab0dfae566429cd9430908bdd29",
+ "repeats": 3,
+ "tasks": 105,
+ "reference_passes": 103,
+ "tasks_with_public_examples": 46,
+ "results": [
+  {
+   "id": "BigCodeBench/13",
+   "test_sha256": "5ccbf36460661abcb7db98f7a79774f6df278994ce28b2e33f176d5e0ae4c01b",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [],
+   "example_candidates": 1
+  },
+  {
+   "id": "BigCodeBench/15",
+   "test_sha256": "a682808668a318fe5166b8b4b30de348acc4844b6c455a82ffa824cf67a83ec7",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [],
+   "example_candidates": 1
+  },
+  {
+   "id": "BigCodeBench/17",
+   "test_sha256": "d6777a6e5aaad1a8c33dd831df2556be40f88c3262fab992c241c396efaa192b",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [],
+   "example_candidates": 2
+  },
+  {
+   "id": "BigCodeBench/19",
+   "test_sha256": "9beb2baedb6faaa1907f5bf5fdef144b4ec897d8f2a65d02b1613b60d1e1c7bb",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [],
+   "example_candidates": 1
+  },
+  {
+   "id": "BigCodeBench/34",
+   "test_sha256": "aafd593cc9e5e8e24c85e54b8bd2cb5ce1ca1e84babb31faf6e2fa31880a8f6f",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [
+    0,
+    1
+   ],
+   "example_candidates": 2
+  },
+  {
+   "id": "BigCodeBench/82",
+   "test_sha256": "ae26a044748b0be23f8d1d5d5f677dc5305b30c83bf8ee89efd73a02d341b05c",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [
+    1,
+    2
+   ],
+   "example_candidates": 2
+  },
+  {
+   "id": "BigCodeBench/108",
+   "test_sha256": "fb74223ed67e28e85a4f96d250c14243c464a1fb78287c91e072d37db4e82079",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [],
+   "example_candidates": 0
+  },
+  {
+   "id": "BigCodeBench/120",
+   "test_sha256": "0e13ead95fa4ca5096d3c3a26210d1b8e66cf00cbf8a57b133cb5258fd978f50",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [
+    1
+   ],
+   "example_candidates": 1
+  },
+  {
+   "id": "BigCodeBench/123",
+   "test_sha256": "870b54aa716d6aacf4373c62af3a2da035d71c354d23a23fec19d39aff9be4c0",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [],
+   "example_candidates": 1
+  },
+  {
+   "id": "BigCodeBench/129",
+   "test_sha256": "6229c0c9960fb0c4c378429ae82edf9054b80890ea055b908446f0c0a7566785",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [],
+   "example_candidates": 1
+  },
+  {
+   "id": "BigCodeBench/147",
+   "test_sha256": "da221d8be4f43f6c8fca1b7699c4f968e31b547bdfdbcdd844cc95612b608403",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [
+    1,
+    2
+   ],
+   "example_candidates": 2
+  },
+  {
+   "id": "BigCodeBench/161",
+   "test_sha256": "1568f6cee5ed4afd91b39c77412bb45909a1717b27764714b3d43b7dff13dd76",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [],
+   "example_candidates": 1
+  },
+  {
+   "id": "BigCodeBench/177",
+   "test_sha256": "751912589efcc2e14059198280007b2876604e218c2b8259c27c9a6519389c4e",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [
+    3
+   ],
+   "example_candidates": 1
+  },
+  {
+   "id": "BigCodeBench/184",
+   "test_sha256": "36bf93b0890d4f8076b691703bd7e0384ca666dd395b2c0d9e1ff63fec5725b2",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [
+    2
+   ],
+   "example_candidates": 1
+  },
+  {
+   "id": "BigCodeBench/187",
+   "test_sha256": "1f78c25069fa382cdea3a6e769bbf5f9274169318e717ca3bc327a502608091a",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [],
+   "example_candidates": 0
+  },
+  {
+   "id": "BigCodeBench/199",
+   "test_sha256": "7bd2e8af4b865b735c8c9cf864504d836962c56a4549c855b7409b6325334212",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [
+    2
+   ],
+   "example_candidates": 1
+  },
+  {
+   "id": "BigCodeBench/211",
+   "test_sha256": "a383391dc9cfec9ac306737fb37c58b80b83eacf66a775a82504dadf0c3c5436",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [],
+   "example_candidates": 1
+  },
+  {
+   "id": "BigCodeBench/214",
+   "test_sha256": "baa1f9eea2b433a1f540c76c58bfe2d6dd6c07b21fad396d339707c538494d9b",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [],
+   "example_candidates": 0
+  },
+  {
+   "id": "BigCodeBench/227",
+   "test_sha256": "22d16a0effc588ea4ffe4e72aa40e26899a412e957b4dfe98e61ad11456536d8",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [],
+   "example_candidates": 2
+  },
+  {
+   "id": "BigCodeBench/273",
+   "test_sha256": "801f10b9c4990c829dfc22c876c48ed774ebb365e4f86e1592b4c99c8af411bb",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [
+    1,
+    2
+   ],
+   "example_candidates": 2
+  },
+  {
+   "id": "BigCodeBench/274",
+   "test_sha256": "48e9f2292401983d5dae91400bf0fa0aaaae2b123b39e007fc1a867faf1fe743",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [
+    1,
+    2
+   ],
+   "example_candidates": 2
+  },
+  {
+   "id": "BigCodeBench/287",
+   "test_sha256": "1ca4cc9f56eaa5ae4bed6a04eb5c579bdea25fad707b0ba91146841c7d17dbbf",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [],
+   "example_candidates": 2
+  },
+  {
+   "id": "BigCodeBench/308",
+   "test_sha256": "34945003a7dfb97a41b7464a056a37cda77da132f090f5f9979ed2592b2e41b6",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [
+    2
+   ],
+   "example_candidates": 1
+  },
+  {
+   "id": "BigCodeBench/310",
+   "test_sha256": "1e5dc32d5c68deb12ccc193bf7b29d4ca8aec216136bf7a5df62ee325b846f41",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [
+    3
+   ],
+   "example_candidates": 1
+  },
+  {
+   "id": "BigCodeBench/313",
+   "test_sha256": "327f65c7843e07cb8563882bbc9887ec7d5b7b2ce56388e895e2df1fbc14dcda",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [],
+   "example_candidates": 1
+  },
+  {
+   "id": "BigCodeBench/324",
+   "test_sha256": "00ffde5cb50a6248b57052ab07927ce2699392a47f4b832e152d7af95f0201b6",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [],
+   "example_candidates": 1
+  },
+  {
+   "id": "BigCodeBench/326",
+   "test_sha256": "cd45d50251911566fa82ee82d6692ae2ec028934b8d71fdd324b22ba76b4efd4",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [],
+   "example_candidates": 1
+  },
+  {
+   "id": "BigCodeBench/346",
+   "test_sha256": "8af518dc518575d2a8a043db1f2ef4352bc689a783d278846ad4055b40accb2f",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [
+    3
+   ],
+   "example_candidates": 1
+  },
+  {
+   "id": "BigCodeBench/368",
+   "test_sha256": "e6aeef179b1e8e80d90b9201297bc9d6a866b8516b7e9c8a8b3eac8e5a4e804f",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [
+    5
+   ],
+   "example_candidates": 1
+  },
+  {
+   "id": "BigCodeBench/374",
+   "test_sha256": "76dabcf270454f8bd56d1a9241fd1201052dc8c9e0fd5c3bbffcee08e94788bd",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [],
+   "example_candidates": 1
+  },
+  {
+   "id": "BigCodeBench/401",
+   "test_sha256": "6a130926bdf49bb89b83d7ff3614327ab2b5988c2844722a5b12a92fd23e4ac7",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [
+    1
+   ],
+   "example_candidates": 1
+  },
+  {
+   "id": "BigCodeBench/409",
+   "test_sha256": "4871f3946d0cdee262155268f714b7584eb90e40581b289d2095695a04344eb1",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [],
+   "example_candidates": 1
+  },
+  {
+   "id": "BigCodeBench/424",
+   "test_sha256": "c3ec3ace278d327a95975c45fec7e6a1c70305f807031fb49f0e3569b051504a",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [],
+   "example_candidates": 2
+  },
+  {
+   "id": "BigCodeBench/454",
+   "test_sha256": "53dc60dd3e36d0129319a807267484488f52c1986239d4ac89f6c3d0dd53d3de",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [],
+   "example_candidates": 3
+  },
+  {
+   "id": "BigCodeBench/458",
+   "test_sha256": "ae667f9fd3eb0bc125b9e22c767ce3f04ad5fc34d0b728b2cc9fe3fa15c8f2cb",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [
+    2,
+    3
+   ],
+   "example_candidates": 2
+  },
+  {
+   "id": "BigCodeBench/461",
+   "test_sha256": "65bd1a38b128231ef098fe363de03e42a31e45b15dea18d4fd8b950d77cd20c5",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [],
+   "example_candidates": 1
+  },
+  {
+   "id": "BigCodeBench/477",
+   "test_sha256": "04ff9519b65a0686b12627279666a71850d3e577f3aa646a724972167c35ea36",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [
+    1,
+    2
+   ],
+   "example_candidates": 2
+  },
+  {
+   "id": "BigCodeBench/486",
+   "test_sha256": "f26416435f3451242cbbd4874a55d75c3c329d99fc6e4bbd7c6717f6a494e06d",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [
+    1
+   ],
+   "example_candidates": 2
+  },
+  {
+   "id": "BigCodeBench/492",
+   "test_sha256": "b3bc9839e52912ed9feabb642593989785fcc2aa4606b824e9d191ef4d244f25",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [
+    1
+   ],
+   "example_candidates": 2
+  },
+  {
+   "id": "BigCodeBench/501",
+   "test_sha256": "36737497707fc1122fa9c05ebed08c2c38bd6f1fca3a62e36f637f247cbcf3b1",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [
+    1
+   ],
+   "example_candidates": 1
+  },
+  {
+   "id": "BigCodeBench/503",
+   "test_sha256": "d88ce8c67c05eb001f577dfa5cb74ff2066156795639e010ae4c76548768764d",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [
+    1
+   ],
+   "example_candidates": 2
+  },
+  {
+   "id": "BigCodeBench/509",
+   "test_sha256": "a304b923ffc85ec46da57ccc342757962fab98e77060b63ffa22abe5d69dfbde",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [],
+   "example_candidates": 1
+  },
+  {
+   "id": "BigCodeBench/526",
+   "test_sha256": "f9bc9c34fe4d6eecdf22fadd53cd12470d63d79c1284a4cf4ff60b125f1ce400",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [],
+   "example_candidates": 1
+  },
+  {
+   "id": "BigCodeBench/553",
+   "test_sha256": "382623cf40519e623713d632c78de829a12e62e04486b82b00b08335d7a3b4b9",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [],
+   "example_candidates": 0
+  },
+  {
+   "id": "BigCodeBench/583",
+   "test_sha256": "006236d9a782d4ea94607e1e84b016abd73d20af5f891081f4de74272f495dd3",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [
+    1,
+    2,
+    3,
+    4
+   ],
+   "example_candidates": 4
+  },
+  {
+   "id": "BigCodeBench/587",
+   "test_sha256": "81e90a3e22b87b77af3f60b9a417354bdb272f129778d75b8a7105466023a63f",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [],
+   "example_candidates": 3
+  },
+  {
+   "id": "BigCodeBench/590",
+   "test_sha256": "c85291b964cf9e35c89793da31251d9b7d0df8c83e32932698c7f6d34b583ba0",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": false,
+   "failing_tests": [
+    "test_dynamic_comparison",
+    "test_fetch_time_format",
+    "test_valid_url"
+   ],
+   "skipped_tests": [],
+   "errors": [
+    "test_dynamic_comparison: error urllib.error.URLError: <urlopen error [Errno -3] Temporary failure in name resolution>"
+   ],
+   "public_examples": [],
+   "example_candidates": 0
+  },
+  {
+   "id": "BigCodeBench/592",
+   "test_sha256": "85952d747665c04f0a24bfb4e6dadcdb450226f74d32c1fdf1d9f4a3bf814b94",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [
+    1,
+    2,
+    3
+   ],
+   "example_candidates": 3
+  },
+  {
+   "id": "BigCodeBench/593",
+   "test_sha256": "abb824fba95e3efa56afe68167c441a5d4df26240d36d2826c5bf0afaa6065ed",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [
+    2,
+    3,
+    4
+   ],
+   "example_candidates": 3
+  },
+  {
+   "id": "BigCodeBench/594",
+   "test_sha256": "46d7a279b07e8cec6c6380718aed292342410989757872ab96c796f3113680be",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [],
+   "example_candidates": 2
+  },
+  {
+   "id": "BigCodeBench/618",
+   "test_sha256": "f96b5accad78cc9ffc996f5c2106acf5595077f34002c2e1a6f55edc22333178",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [],
+   "example_candidates": 0
+  },
+  {
+   "id": "BigCodeBench/654",
+   "test_sha256": "e1b8a0967cbeb0adbe0fbe07353b36a639c809dc00ab32834d9c18be70bffe99",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [
+    4
+   ],
+   "example_candidates": 1
+  },
+  {
+   "id": "BigCodeBench/655",
+   "test_sha256": "bb4fcad57974bec13cd5dcb5e5bcb00f134835a8da3d9ad727fdf842c874aaf6",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [
+    2
+   ],
+   "example_candidates": 1
+  },
+  {
+   "id": "BigCodeBench/657",
+   "test_sha256": "d093fb728a76ccd50b3e7a0f522797d5ef5fa6a67dd33a663c2483e921973bfb",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [],
+   "example_candidates": 0
+  },
+  {
+   "id": "BigCodeBench/678",
+   "test_sha256": "537b85f714af1ed2bcba7b075d49895e210cc9364ae9ca2f1f7f04f9e57411e7",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [
+    1,
+    2,
+    4
+   ],
+   "example_candidates": 3
+  },
+  {
+   "id": "BigCodeBench/720",
+   "test_sha256": "230ff2f5fd99728dae01b868e922a4f9e283b086a58a8f767e06877a78ccf346",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [],
+   "example_candidates": 0
+  },
+  {
+   "id": "BigCodeBench/723",
+   "test_sha256": "a5c782c9080b821ff3fd5bcbf93d33615fac53dbc54951d659f8faaef397f821",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [],
+   "example_candidates": 1
+  },
+  {
+   "id": "BigCodeBench/752",
+   "test_sha256": "fe32890bf3e97ffa123ae1ebef04be6a330f031ae59c46c15ced75a69392214d",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [
+    3,
+    7
+   ],
+   "example_candidates": 2
+  },
+  {
+   "id": "BigCodeBench/760",
+   "test_sha256": "29ec89da6ba56b163c859cb904394e17effd28f7f0f05415664507f064e2e607",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [
+    1,
+    3
+   ],
+   "example_candidates": 2
+  },
+  {
+   "id": "BigCodeBench/763",
+   "test_sha256": "e42b94e358b2c86b32d569f6f6316b7a88171696794d22c8432005e2d4af6fb8",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [],
+   "example_candidates": 0
+  },
+  {
+   "id": "BigCodeBench/765",
+   "test_sha256": "dfa2261ee30746c2e711e110d9012ebf98cd284335444edfca6170f4fead343f",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [],
+   "example_candidates": 0
+  },
+  {
+   "id": "BigCodeBench/771",
+   "test_sha256": "ae352f4184b49104f5faecfe1c247a083c9b631217ae063e88786e975c0ae109",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [],
+   "example_candidates": 1
+  },
+  {
+   "id": "BigCodeBench/777",
+   "test_sha256": "86591a51d067b01e141b1f53a785270ddf9f07bb85f1f5a626877d5e86cb0e25",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [],
+   "example_candidates": 1
+  },
+  {
+   "id": "BigCodeBench/785",
+   "test_sha256": "257f55878fbadff2aeb21a81848cf2270f4e6b729cae87e9ae399611dfeb0978",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [],
+   "example_candidates": 0
+  },
+  {
+   "id": "BigCodeBench/800",
+   "test_sha256": "427310330417bd9091fb5d3cc14fd3c48314fced092ba4374a4afa83273474a0",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [
+    3
+   ],
+   "example_candidates": 1
+  },
+  {
+   "id": "BigCodeBench/826",
+   "test_sha256": "d4019785160d0ffc69d6001fd2ddbb5b37a61cf6ec6be7a853ec2f93f4fdc018",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [],
+   "example_candidates": 1
+  },
+  {
+   "id": "BigCodeBench/845",
+   "test_sha256": "304e5416b7939b341a14142138b9366a466148ca10cff9d87678430749b26166",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [
+    0
+   ],
+   "example_candidates": 1
+  },
+  {
+   "id": "BigCodeBench/854",
+   "test_sha256": "c6b8e0f537cee463a7612a0473f6a26ab2c6467437acc473d8765b91b21c5742",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [
+    1,
+    2,
+    4,
+    5
+   ],
+   "example_candidates": 4
+  },
+  {
+   "id": "BigCodeBench/857",
+   "test_sha256": "eeb2d3b994b9cfd9389bc91635ff8b9ff3c78942e39637305004278862f75fb0",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [
+    1
+   ],
+   "example_candidates": 2
+  },
+  {
+   "id": "BigCodeBench/865",
+   "test_sha256": "36974888e05cd913c2b2ea91cbb8269ded146f6deda5f2c717b6525fc8e03411",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [
+    2,
+    5
+   ],
+   "example_candidates": 2
+  },
+  {
+   "id": "BigCodeBench/870",
+   "test_sha256": "2503586a44b88cee4db0919f687f0429b440563796e117a8ab680e82bab57ea1",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [
+    1,
+    4
+   ],
+   "example_candidates": 2
+  },
+  {
+   "id": "BigCodeBench/879",
+   "test_sha256": "67f3c934e38f9bcc8e2b6f22cccf06e45aa2395e4dab4e132db70308b342eeb0",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [
+    1,
+    4
+   ],
+   "example_candidates": 2
+  },
+  {
+   "id": "BigCodeBench/906",
+   "test_sha256": "009750af7b6c3c154ceb68c1715a8186b353b4ddfd135dd45810f3a3137b9c11",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [
+    0,
+    1
+   ],
+   "example_candidates": 2
+  },
+  {
+   "id": "BigCodeBench/914",
+   "test_sha256": "8cda9255b3f751dd53351500993896c4b624373faa15551d039103a5a4829660",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [
+    2
+   ],
+   "example_candidates": 1
+  },
+  {
+   "id": "BigCodeBench/928",
+   "test_sha256": "f5fa13813a35d1493d04e0b7506ae877fb90a9a8dd76a0eb383385ef55db2733",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [
+    0
+   ],
+   "example_candidates": 1
+  },
+  {
+   "id": "BigCodeBench/945",
+   "test_sha256": "5656f25d7544a7130749a707149ec0ad324d0037bcad06581019ff9e1fe76c2d",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [
+    1,
+    2
+   ],
+   "example_candidates": 2
+  },
+  {
+   "id": "BigCodeBench/952",
+   "test_sha256": "d5547f8a2dc7340f471f8d8e36d28ad6c99b8f2958b66e4a2096c3c80edaca13",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [
+    2
+   ],
+   "example_candidates": 2
+  },
+  {
+   "id": "BigCodeBench/963",
+   "test_sha256": "4d71f7a4b20f2c34327004f19412283736b49834b12482ae0743fce766e8e9fa",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [],
+   "example_candidates": 2
+  },
+  {
+   "id": "BigCodeBench/964",
+   "test_sha256": "cf72382ebf4685c00794ee6ab28be63fb7897a2ff8b38c98114b8cb51b36d5bf",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [],
+   "example_candidates": 2
+  },
+  {
+   "id": "BigCodeBench/969",
+   "test_sha256": "d89a0f05d360d2ae3e280438c8a022daca15e5d23ff490ff03f43bdda0bb74e3",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [
+    2,
+    3
+   ],
+   "example_candidates": 2
+  },
+  {
+   "id": "BigCodeBench/971",
+   "test_sha256": "833c456d054dbf44c3af08f2bf0c84a0ae0a653acde8d3013e0b4ee2607759cc",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [],
+   "example_candidates": 2
+  },
+  {
+   "id": "BigCodeBench/985",
+   "test_sha256": "cca07b6357377bbab15548f3beb709323fda2615b1391a216de960f9d51a2a95",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [
+    2,
+    3
+   ],
+   "example_candidates": 2
+  },
+  {
+   "id": "BigCodeBench/988",
+   "test_sha256": "0398f3254d958787b3a1791e7ac066a0f2fa347ecd8e5655d08cba1b23db3259",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [],
+   "example_candidates": 2
+  },
+  {
+   "id": "BigCodeBench/990",
+   "test_sha256": "fd9e731c996eaeeb42f7037e0d7010177e034ebd39e59d6ab72f3062307ce118",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [
+    0,
+    1
+   ],
+   "example_candidates": 2
+  },
+  {
+   "id": "BigCodeBench/998",
+   "test_sha256": "cc8461402318a826e6012bcfbf80ef5c344472789b717876346df760857dd267",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [],
+   "example_candidates": 1
+  },
+  {
+   "id": "BigCodeBench/999",
+   "test_sha256": "36802d0377f797764f55d6fb6e85ed77bbe2d03965f6eafdbce39f736b95c0e4",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [],
+   "example_candidates": 1
+  },
+  {
+   "id": "BigCodeBench/1003",
+   "test_sha256": "0d908ac5fbfd7dee1e9a5d5b031f8904877c354becdd93082973d4b0baf2123c",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [],
+   "example_candidates": 2
+  },
+  {
+   "id": "BigCodeBench/1006",
+   "test_sha256": "e41361828afd34adc6c805d0f86288e56e4a25d47c6b1e848eedad38bb080c27",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [],
+   "example_candidates": 1
+  },
+  {
+   "id": "BigCodeBench/1008",
+   "test_sha256": "2732a53d47924c325b408d8b8a2076eac15758fa78b6fa371890e9de8d678dbb",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [],
+   "example_candidates": 3
+  },
+  {
+   "id": "BigCodeBench/1012",
+   "test_sha256": "4b80a89069e59ad4a7c818ef2f2ea9eda06899dc1fcc8e280769206d91e814b7",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": false,
+   "failing_tests": [
+    "test_successful_download_and_extraction"
+   ],
+   "skipped_tests": [],
+   "errors": [
+    "test_successful_download_and_extraction: fail google.com\\', port=443): Max retries exceeded with url: /uc?export=download&id=1MRyf-bpPYb7hT3Oj4ZK35O-fzM2_HZ7A (Caused by NameResolutionError(\"<urllib3.connection.HTTPSConnection object at 0x7ffffdbca9e0>: Failed to resolve \\'drive.google.com\\' ([Errno -3] Temporary failure in name resolution)\"))'"
+   ],
+   "public_examples": [],
+   "example_candidates": 1
+  },
+  {
+   "id": "BigCodeBench/1013",
+   "test_sha256": "bf00bea3626a6b27c4a62fa207ac87df8b6f0d47b18f5801c809ac76d2522d50",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [],
+   "example_candidates": 2
+  },
+  {
+   "id": "BigCodeBench/1015",
+   "test_sha256": "e2202903588346996324aa7c36b4da2e77d09c68876628575d594d4a5fe577c2",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [],
+   "example_candidates": 1
+  },
+  {
+   "id": "BigCodeBench/1019",
+   "test_sha256": "ed7e754f064b8d8eeccf3c8b4024a3e2608a4afa08a5b6d0d56cac35b20bd18a",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [],
+   "example_candidates": 1
+  },
+  {
+   "id": "BigCodeBench/1020",
+   "test_sha256": "fdf5d34afda6cd3833a9eb731b49967b20bbfa8b57895b870f920f11342540dc",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [],
+   "example_candidates": 1
+  },
+  {
+   "id": "BigCodeBench/1022",
+   "test_sha256": "82c987416929df1425e539f56370e27023404306fb2d3b6f279eb8c73bab80a8",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [],
+   "example_candidates": 1
+  },
+  {
+   "id": "BigCodeBench/1039",
+   "test_sha256": "4d9935bfa0e2a47552106daaae991429e911404e1ec83ccdf01df6e4f7d85ad1",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [],
+   "example_candidates": 0
+  },
+  {
+   "id": "BigCodeBench/1040",
+   "test_sha256": "581330f36d7e0353e942d98df0908a8b6764c64ca713eb8e2b5bf7abd4cb332d",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [],
+   "example_candidates": 1
+  },
+  {
+   "id": "BigCodeBench/1042",
+   "test_sha256": "29c43c031a710775c97cf7fe9a9b26212e7abfbfd86e7f84d716d78e9f64d7ea",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [],
+   "example_candidates": 0
+  },
+  {
+   "id": "BigCodeBench/1053",
+   "test_sha256": "4b5c753537f4997e68a3c1d9ef007aa00216bfee14bded4acfb77428efbc0627",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [],
+   "example_candidates": 2
+  },
+  {
+   "id": "BigCodeBench/1057",
+   "test_sha256": "02ef7494e325fd4a5d5819079033e906b44816501fb263ac07194f417e2e7dbe",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [
+    1
+   ],
+   "example_candidates": 1
+  },
+  {
+   "id": "BigCodeBench/1077",
+   "test_sha256": "7e269cffa8eb936bc949d5900315d0c19b321b3bd1eb2b8f47a671d15fc91e86",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [
+    2
+   ],
+   "example_candidates": 1
+  },
+  {
+   "id": "BigCodeBench/1085",
+   "test_sha256": "94c4aed0780dc1afc402cbccf1e92db3f6ee137eb57548f4a48c786be6a42783",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [],
+   "example_candidates": 1
+  },
+  {
+   "id": "BigCodeBench/1124",
+   "test_sha256": "4edc40a32d9f25c09bfdfa30523cbae73dbdd6b94b592b7a4e5ad6d37197f162",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [
+    1,
+    2
+   ],
+   "example_candidates": 3
+  },
+  {
+   "id": "BigCodeBench/1129",
+   "test_sha256": "a00d716fde8db5cfab41de41f5745e7fa46dddf36e45f8efb24df72eb487ca53",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [],
+   "example_candidates": 0
+  },
+  {
+   "id": "BigCodeBench/1137",
+   "test_sha256": "f466a58c6748377936e982698489dc87bac12d9973c767f4ba735065d55c9f3f",
+   "statuses": [
+    "completed"
+   ],
+   "reference_passes": true,
+   "failing_tests": [],
+   "skipped_tests": [],
+   "errors": [],
+   "public_examples": [],
+   "example_candidates": 1
+  }
+ ]
+}

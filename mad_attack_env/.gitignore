@@ -1,0 +1,26 @@
+# Generated MAD artifacts (large; regenerate as needed).
+# Only the KPI scorecards under output/eval_reports/ are committed.
+output/traces/
+output/labels/
+output/manifests/
+output/scratchpads/
+# Namespaced experiment batches (e.g. output/balanced/{traces,labels,manifests}).
+output/*/traces/
+output/*/labels/
+output/*/manifests/
+output/*/scratchpads/
+
+# Legacy generated roots remain ignored; new runs use the simplified names above.
+output/detector_traces/
+output/evaluator_labels/
+output/evaluator_manifests/
+output/*/detector_traces/
+output/*/evaluator_labels/
+output/*/evaluator_manifests/
+
+# Legacy output (pre-consolidation runs), archived under output/old_experiments/; not versioned.
+output/old_experiments/
+
+# Python bytecode caches
+__pycache__/
+*.pyc

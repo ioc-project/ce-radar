@@ -45,13 +45,7 @@ Browse the [Outshift Grid](https://grid.outshift.io) skill catalog and optionall
    b. Fetch the skill content from the Grid API skill detail endpoint
    c. Save to `.specify/templates/commands/<skill-name>.md`
    d. Also save to `.claude/skills/<skill-name>/SKILL.md` and `.agents/skills/<skill-name>/SKILL.md` for immediate use
-   e. Add to `docs/plans/SKILLS.md` inventory table:
-
-      ```markdown
-      | <skill-name> | [Outshift Grid](https://grid.outshift.io) | <version> | <today> | <description> |
-      ```
-
-   f. Confirm: "Skill `<name>` installed to `.specify/templates/commands/`, `.claude/skills/`, and `.agents/skills/`."
+   e. Confirm: "Skill `<name>` installed to `.specify/templates/commands/`, `.claude/skills/`, and `.agents/skills/`."
 
 5. **Report**: Total skills found, page info, and next steps.
 
