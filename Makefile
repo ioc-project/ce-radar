@@ -1,4 +1,4 @@
-.PHONY: help stack-setup stack-up ce-build stack-down stack-clean stack-experiment stack-store-query stack-store-list stack-mas-onboard test-stack docs-serve docs-build ci-docs ci ci-fix ci-md ci-yaml ci-py ci-json ci-license ci-schema ci-compose
+.PHONY: help stack-setup stack-up ce-build stack-down stack-clean stack-experiment stack-store-query stack-store-list stack-mas-onboard test-stack docs-serve docs-build site-build site-serve ci-docs ci ci-fix ci-md ci-yaml ci-py ci-json ci-license ci-schema ci-compose
 
 TEMPLATE_DIR := .specify/templates/commands
 
@@ -77,6 +77,13 @@ docs-serve: ## Preview the documentation site at http://127.0.0.1:8000 (needs uv
 docs-build: ## Build the documentation site strictly (broken links, anchors, includes and unlisted pages fail); needs uv
 	@command -v uv >/dev/null 2>&1 || { echo "error: uv is required to build the documentation; install it from https://docs.astral.sh/uv/" >&2; exit 1; }
 	@d=$$(mktemp -d) && trap 'rm -rf "$$d"' EXIT && uv run --no-project --python 3.13 --with-requirements docs/requirements.txt mkdocs build --strict -f mkdocs.yml -d "$$d" && echo "documentation site builds"
+
+site-build: ## Build the documentation site and the interactive demo into site/ (docs at /, demo at /demo/); needs uv and Node 22 with npm
+	@scripts/docs/build-site.sh site
+
+site-serve: site-build ## Build the combined site, then serve it at http://127.0.0.1:8000 (docs at /, demo at /demo/)
+	@echo "serving site/ at http://127.0.0.1:8000 (Ctrl-C to stop)"
+	@python3 -m http.server 8000 --bind 127.0.0.1 --directory site
 
 ci: ## Run the lint checks the GitHub action runs (markdown, yaml, python, json); CHANGED=1 for changed files only
 	@fail=""; for t in ci-md ci-yaml ci-py ci-json ci-license ci-docs ci-schema ci-compose; do \

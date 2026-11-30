@@ -20,6 +20,7 @@ The architecture diagram for RADAR within the Cognition Fabric environment.
 
 | If you want to | Read |
 |----------------|------|
+| Try the detector in your browser, with nothing to install | [Interactive demo](interactive-demo.md) ([open it](https://cisco-eti.github.io/radar/demo/)) |
 | Run RADAR, alone or in the full stack | [Getting started](getting-started/index.md) |
 | Understand sessions, verdicts and what is stored | [Detection](detection/index.md) |
 | Find a setting | [Configuration](configuration/index.md) |

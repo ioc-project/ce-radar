@@ -1,8 +1,9 @@
 #  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
 #  SPDX-License-Identifier: Apache-2.0
 # Documentation site (mkdocs.yml, docs/, overrides/).
-#   pull request: strict build and the configuration-reference check; nothing is published.
-#   push to main, manual start: the same build, then deploy to GitHub Pages.
+#   pull request: strict docs build, interactive demo build (merged under /demo/) and the configuration-reference
+#   check; nothing is published.
+#   push to main, manual start: the same build, then deploy to GitHub Pages (docs at /, demo at /demo/).
 # One-time setting for the deploy job: Settings > Pages > Source: GitHub Actions.
 name: docs
 
@@ -15,6 +16,8 @@ on:
       - 'overrides/**'
       - 'scripts/docs/**'
       - 'scripts/bash/*config-reference*'
+      - 'scripts/bash/*build-site*'
+      - 'interactive-demo/**'
       - 'ioc-radar/src/ioc_radar/config.py'
       - 'ioc-radar/docs/belief-rogue-detector/**'
       - '.github/workflows/docs.yml'
@@ -26,6 +29,8 @@ on:
       - 'overrides/**'
       - 'scripts/docs/**'
       - 'scripts/bash/*config-reference*'
+      - 'scripts/bash/*build-site*'
+      - 'interactive-demo/**'
       - 'ioc-radar/src/ioc_radar/config.py'
       - 'ioc-radar/docs/belief-rogue-detector/**'
       - '.github/workflows/docs.yml'
@@ -50,9 +55,15 @@ jobs:
     steps:
       - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1
       - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: interactive-demo/frontend/package-lock.json
       - run: scripts/bash/test-check-config-reference.sh
       - run: scripts/bash/check-config-reference.sh
-      - run: uv run --no-project --python 3.13 --with-requirements docs/requirements.txt mkdocs build --strict -f mkdocs.yml -d site
+      - run: scripts/bash/test-build-site.sh
+      - run: scripts/docs/build-site.sh site
 
   build:
     name: build the site
@@ -63,9 +74,15 @@ jobs:
     steps:
       - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1
       - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: interactive-demo/frontend/package-lock.json
       - run: scripts/bash/test-check-config-reference.sh
       - run: scripts/bash/check-config-reference.sh
-      - run: uv run --no-project --python 3.13 --with-requirements docs/requirements.txt mkdocs build --strict -f mkdocs.yml -d site
+      - run: scripts/bash/test-build-site.sh
+      - run: scripts/docs/build-site.sh site
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:
           path: ./site

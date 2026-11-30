@@ -105,8 +105,14 @@ Failed gates block merge. No exceptions without documented justification in the 
 
 | Gate | Where | What it protects |
 |------|-------|------------------|
-| Strict documentation build | `make docs-build`, `.github/workflows/docs.yml` (`check` on pull requests, `build` on `main`) | The documentation site builds with no broken link, unknown anchor, missing include or page missing from the navigation |
+| Strict documentation build and interactive demo build | `make docs-build` (docs only), `make site-build` and `scripts/docs/build-site.sh`, `.github/workflows/docs.yml` (`check` on pull requests, `build` on `main`) | The interactive demo (`interactive-demo/`) builds and is merged under `/demo/`, with no external script or stylesheet and with every docs link to the demo matching `site_url`; the documentation site builds with no broken link, unknown anchor, missing include or page missing from the navigation |
 | Configuration reference check and its self-test | `scripts/bash/check-config-reference.sh`, `scripts/docs/check-config-reference.py`, `scripts/bash/test-check-config-reference.sh` | `docs/configuration/index.md` lists exactly the `IOCCE_*` settings `ioc_radar.config.Settings` reads; offline once `ioc-radar` is synced; run by `make ci-docs` (part of `make ci`) and `docs.yml` |
+
+## Gates added by feature 019
+
+| Gate | Where | What it protects |
+|------|-------|------------------|
+| Combined-site build self-test | `scripts/bash/test-build-site.sh` (run by `docs.yml`) | `scripts/docs/build-site.sh` puts the docs at the root and the demo under `demo/`, drops the demo's `CNAME` and `404.html`, and fails on a missing demo index, an external reference in the built demo or a docs link to the demo that does not match `site_url` |
 
 ## Agentic Testing Considerations
 

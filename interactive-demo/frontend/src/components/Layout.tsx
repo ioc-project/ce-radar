@@ -107,7 +107,8 @@ export function Layout({
     }
     // Reload the applications home, not the current (often deleted) investigation URL.
     // A hash-only replace does not reload, so reload explicitly: the welcome tour starts over.
-    window.location.replace("/#/applications");
+    // Keep the current path: the demo can be served from a sub-path (the docs site publishes it at /demo/).
+    window.location.replace(`${window.location.pathname}#/applications`);
     window.location.reload();
   }
 

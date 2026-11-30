@@ -13,6 +13,16 @@ make docs-build
 
 `make docs-build` runs `mkdocs build --strict` into a temporary directory. Broken links, missing anchors, missing includes and pages missing from the navigation fail it.
 
+## Preview the docs together with the interactive demo
+
+```bash
+make site-serve
+```
+
+`make site-serve` builds the docs and the interactive demo into `site/` with `scripts/docs/build-site.sh` (needs `uv` and Node 22 with `npm`), then serves it at `http://127.0.0.1:8000`: the docs at `/`, the demo at `/demo/`. `make site-build` only builds. This is what the `docs.yml` workflow runs; `site/` is git-ignored.
+
+Link to the demo with its full address, `https://cisco-eti.github.io/radar/demo/`, as in [Interactive demo](../interactive-demo.md). The strict build rejects the other forms: a path such as `/radar/demo/` is an absolute link and `demo/` an unrecognized relative link. The build script fails when a link to the demo on the site's host does not start with `site_url` and `demo/`. In a local preview these links open the published demo; open `http://127.0.0.1:8000/demo/` to see your local build.
+
 ## Add or change a page
 
 1. Edit the Markdown file under `docs/<topic>/`, or add a new one.

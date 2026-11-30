@@ -111,6 +111,7 @@ extra_css:
 # The tabs of the header banner.
 nav:
   - Overview: index.md
+  - Interactive demo: interactive-demo.md
   - Getting started:
       - getting-started/index.md
       - Run the container: getting-started/standalone.md
