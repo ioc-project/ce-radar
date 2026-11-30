@@ -15,7 +15,7 @@ Sessions: a `topology.session.started` event delivered to the callback records t
 
 **Storage.** Sessions and events are held in memory only and are lost on restart; sessions that started earlier are learned again when their next event arrives. Events per session, ended sessions kept, and the idle age of a running session are bounded (see the settings below); a running session with no activity for `IOCCE_RUNNING_SESSION_MAX_AGE_SECONDS` is marked ended (stale) and collected one last time. Drops are counted in `store_dropped_total`. If SCOPE no longer holds a session's last stored event, that session fails every round (reported per session) until it expires. Event `input` and `output` are held but never logged or returned. At `IOCCE_LOG_LEVEL=debug` each collected event is logged as one short line (`Event collected: session=... event_id=... type=... time=...`), identifiers only.
 
-Requests are plain HTTP calls made by `src/ioc_radar/scope_api.py`, which uses the request and response types of the public `ioc-scope-api` package (pinned to 1.2.0 in `pyproject.toml`; the package's own client reads the databases directly, so RADAR does not use it). The service has no other dependency on the SCOPE code.
+Requests are plain HTTP calls made by `src/ioc_radar/scope_api.py`, which uses the models and the client object of the public `ioc-scope-client` package (pinned to 0.2.0 in `pyproject.toml`). The service has no other dependency on the SCOPE code.
 
 ## Detection
 

@@ -1,13 +1,16 @@
 #  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
 #  SPDX-License-Identifier: Apache-2.0
-"""The three SCOPE API calls RADAR makes, over HTTP, with the types of ``ioc-scope-api``.
+"""The three SCOPE API calls RADAR makes, over HTTP, with the types of ``ioc-scope-client``.
 
-``ioc-scope-api`` ships the request and response types (``scope.models``); its own client is a
-database-backed one, so this module makes the HTTP calls. It owns the base URL, TLS setting and
-redirect policy (redirects are never followed). Only a 200 whose body parses is a success; every
-other outcome raises ``ScopeStatusError``, whose text is the status code and nothing else: no
-body, URL or credential. Transport failures propagate as ``httpx`` exceptions for the callers to
-turn into their own reasons.
+``ioc-scope-client`` is the official client of the SCOPE API. This module uses its
+``scope_client.Client`` as the holder of the HTTP client and its models (``to_dict`` /
+``from_dict``) for every body; the generated parsers cast without checking types, so the fields
+the check loop depends on are checked here. It owns the base URL, TLS setting and redirect policy
+(redirects are never followed). The status is checked before a body is read, so a non-200 never
+parses the body. Only a 200 whose body parses is a success for a read; a store write succeeds on a
+200 and its body is not read. Every other outcome raises ``ScopeStatusError``, whose text is the
+status code and nothing else: no body, URL or credential. Transport failures propagate as
+``httpx`` exceptions for the callers to turn into their own reasons.
 """
 
 from __future__ import annotations
@@ -17,16 +20,11 @@ from urllib.parse import quote
 from uuid import UUID
 
 import httpx
-from pydantic import TypeAdapter, ValidationError
-from scope.models.cognition_store import StoreItem, StoreItemRequest, StoreMetadata
-from scope.models.realtime_events import RealtimeEventPage
+from scope_client import Client
+from scope_client.models import RealtimeEventPage, StoreItem, StoreItemRequest
 
 _API = "api/v1/"
 _STORE = _API + "cognition-store/store"
-
-_ITEM_FIELDS = frozenset(StoreItem.model_fields)
-_METADATA_FIELDS = frozenset(StoreMetadata.model_fields)
-_ITEMS = TypeAdapter(list[dict[str, Any]])
 
 
 class ScopeStatusError(Exception):
@@ -38,32 +36,17 @@ class ScopeStatusError(Exception):
         self.status_code = status_code
 
 
-def store_item_body(item: StoreItemRequest) -> dict[str, Any]:
-    """The JSON body of a store write. None values are left out (the package's "unset"), except
-    inside ``value``, which is arbitrary JSON and is sent exactly as given."""
-    body = item.model_dump(mode="json", exclude={"value"}, exclude_none=True)
-    body["value"] = item.model_dump(mode="json", include={"value"})["value"]
-    return body
+def _ok(response: httpx.Response) -> None:
+    if response.status_code != 200:
+        raise ScopeStatusError(response.status_code)
 
 
 def _json(response: httpx.Response) -> Any:
-    if response.status_code != 200:
-        raise ScopeStatusError(response.status_code)
+    _ok(response)
     try:
         return response.json()
     except ValueError:
         raise ScopeStatusError(200) from None
-
-
-def _known_fields(item: Any) -> Any:
-    """``item`` without the keys the package's types do not know, so a server that adds a field
-    does not break reads (the types themselves reject unknown fields)."""
-    if not isinstance(item, dict):
-        return item
-    known = {k: v for k, v in item.items() if k in _ITEM_FIELDS}
-    if isinstance(known.get("metadata"), dict):
-        known["metadata"] = {k: v for k, v in known["metadata"].items() if k in _METADATA_FIELDS}
-    return known
 
 
 class ScopeApi:
@@ -78,13 +61,18 @@ class ScopeApi:
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         self.verify_tls = verify_tls
+        base = base_url.rstrip("/")
         self._client = httpx.AsyncClient(
-            base_url=base_url.rstrip("/"),
+            base_url=base,
             timeout=httpx.Timeout(timeout_seconds),
             verify=verify_tls,
             follow_redirects=False,
             transport=transport,
         )
+        # The package client holds the one HTTP client; ``raise_on_unexpected_status`` stays off
+        # because its exception text carries the response body.
+        self._scope = Client(base_url=base, raise_on_unexpected_status=False)
+        self._scope.set_async_httpx_client(self._client)
 
     @property
     def is_closed(self) -> bool:
@@ -102,19 +90,22 @@ class ScopeApi:
         if start_event_id is not None:
             params["start_event_id"] = start_event_id
         path = f"{_API}realtime/sessions/{quote(session_id, safe='')}/events"
-        body = _json(await self._client.get(path, params=params))
+        body = _json(await self._scope.get_async_httpx_client().get(path, params=params))
         try:
-            return RealtimeEventPage.model_validate(body)
-        except ValidationError:
-            # Not chained: the error text of a validation failure quotes the event content.
+            page = RealtimeEventPage.from_dict(body)
+        except Exception:
+            # Not chained: the text of a parse failure can quote the event content.
             raise ScopeStatusError(200) from None
+        # The generated parser casts without checking; the paging fields drive the check loop.
+        if not (isinstance(page.session_id, str) and isinstance(page.has_more, bool)):
+            raise ScopeStatusError(200)
+        return page
 
     async def create_store_item(self, item: StoreItemRequest) -> None:
         """Write the item; the store replaces an existing (namespace, key). The response body of
         a 200 is not read."""
-        response = await self._client.post(_STORE, json=store_item_body(item))
-        if response.status_code != 200:
-            raise ScopeStatusError(response.status_code)
+        response = await self._scope.get_async_httpx_client().post(_STORE, json=item.to_dict())
+        _ok(response)
 
     async def list_store_items(
         self, *, ce_id: UUID, namespace: str, key: str, session_id: str
@@ -126,10 +117,10 @@ class ScopeApi:
             "key": key,
             "metadata.session_id": session_id,
         }
-        body = _json(await self._client.get(_STORE, params=params))
+        body = _json(await self._scope.get_async_httpx_client().get(_STORE, params=params))
         try:
-            return [
-                StoreItem.model_validate(_known_fields(x)) for x in _ITEMS.validate_python(body)
-            ]
-        except ValidationError:
+            if not isinstance(body, list):
+                raise TypeError
+            return [StoreItem.from_dict(x) for x in body]
+        except Exception:
             raise ScopeStatusError(200) from None

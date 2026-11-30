@@ -1,7 +1,7 @@
 [project]
 name = "ioc-radar"
 version = "0.1.0"
-description = "FastAPI service that tracks sessions from event exporter callbacks, collects their events from the SCOPE API (types from ioc-scope-api) and exposes /health and /metrics"
+description = "FastAPI service that tracks sessions from event exporter callbacks, collects their events from the SCOPE API (through ioc-scope-client) and exposes /health and /metrics"
 requires-python = ">=3.13"
 license = "Apache-2.0"
 license-files = ["LICENSE.txt"]
@@ -13,7 +13,7 @@ dependencies = [
     "prometheus-client>=0.20",
     "jsonschema>=4.21",
     "rfc3339-validator>=0.1.4",
-    "ioc-scope-api==1.2.0",
+    "ioc-scope-client==0.2.0",
     "grpcio>=1.85.1",
     "grpcio-reflection>=1.85.1",
     "protobuf>=7.36",
@@ -70,12 +70,6 @@ exclude = ["src/ioc_radar/generated/"]
 [[tool.mypy.overrides]]
 module = "ioc_radar.belief_rogue_detector.*"
 warn_return_any = false
-
-# ioc-scope-api ships no py.typed marker. Analyse its model modules from source so the types RADAR
-# imports from it are checked instead of becoming Any.
-[[tool.mypy.overrides]]
-module = ["scope.models.cognition_store", "scope.models.realtime_events"]
-follow_untyped_imports = true
 
 [[tool.mypy.overrides]]
 module = "ioc_radar.generated.*"

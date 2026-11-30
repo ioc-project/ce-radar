@@ -1,15 +1,15 @@
 #  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
 #  SPDX-License-Identifier: Apache-2.0
 """Contract of ``ioc_radar.scope_api``: the three SCOPE API calls RADAR makes
-(specs/015-ioc-scope-api-client/contracts/scope-api-module.md)."""
+(specs/018-scope-client-package/contracts/scope-api-module.md)."""
 
 import json
 from uuid import UUID
 
 import httpx
 import pytest
-from scope.models.cognition_store import StoreItem, StoreItemRequest, StoreMetadata
-from scope.models.realtime_events import RealtimeEventPage
+from scope_client.models import RealtimeEventPage, StoreItem, StoreItemRequest, StoreMetadata
+from scope_client.types import UNSET, Unset
 
 from ioc_radar.scope_api import ScopeApi, ScopeStatusError
 
@@ -66,7 +66,7 @@ async def test_events_request_has_path_and_only_the_given_query_keys(make):
     assert dict(request.url.params) == {"limit": "500"}
     assert isinstance(page, RealtimeEventPage)
     assert page.session_id == "s1" and page.has_more is False
-    assert page.events == [{"event_id": "e1", "type": "llm.started"}]
+    assert [e.to_dict() for e in page.events] == [{"event_id": "e1", "type": "llm.started"}]
 
 
 async def test_events_start_event_id_is_sent_only_when_given(make):
@@ -184,7 +184,8 @@ async def test_list_store_items_tolerates_fields_the_types_do_not_know(make):
     extra = {**ITEM, "future": 1, "metadata": {"session_id": "s1", "future_meta": True}}
     api = make(Recorder(httpx.Response(200, json=[extra])))
     items = await api.list_store_items(ce_id=UUID(CE_ID), namespace="n", key="k", session_id="s1")
-    assert items[0].metadata is not None and items[0].metadata.session_id == "s1"
+    assert not isinstance(items[0].metadata, (type(None), Unset))
+    assert items[0].metadata.session_id == "s1"
     assert items[0].value == {"a": 1}
 
 
@@ -254,3 +255,83 @@ async def test_tls_flag_is_kept_and_close_closes_the_client(make):
     assert api.is_closed is False
     await api.aclose()
     assert api.is_closed is True
+
+
+MARKER = "LEAK-MARKER"
+
+
+@pytest.mark.parametrize(
+    ("response", "status"),
+    [
+        (httpx.Response(500, text=f"boom {MARKER}"), 500),
+        (httpx.Response(422, json={"detail": [{"msg": MARKER, "loc": ["x"], "type": "t"}]}), 422),
+        (httpx.Response(404, json={"detail": MARKER}), 404),
+        (httpx.Response(200, text=f"{{not json {MARKER}"), 200),
+        (httpx.Response(200, json={"session_id": MARKER}), 200),
+        (httpx.Response(200, json={**PAGE, "has_more": MARKER}), 200),
+        (httpx.Response(200, json={**PAGE, "events": MARKER}), 200),
+    ],
+)
+async def test_errors_carry_the_status_only_and_never_the_body(make, caplog, response, status):
+    api = make(Recorder(response))
+    with pytest.raises(ScopeStatusError) as exc:
+        await api.get_session_events("s1", limit=2)
+    assert exc.value.status_code == status
+    assert str(exc.value) == f"HTTP {status}"
+    assert exc.value.__cause__ is None
+    assert exc.value.__context__ is None or exc.value.__suppress_context__
+    assert MARKER not in repr(exc.value) and MARKER not in caplog.text
+
+
+@pytest.mark.parametrize(
+    "response",
+    [
+        httpx.Response(500, text=f"boom {MARKER}"),
+        httpx.Response(200, json=[{"ce_id": MARKER}]),
+        httpx.Response(200, json=[{**ITEM, "timestamp": MARKER}]),
+        httpx.Response(200, text=f"{{not json {MARKER}"),
+    ],
+)
+async def test_list_errors_never_carry_the_body(make, caplog, response):
+    api = make(Recorder(response))
+    with pytest.raises(ScopeStatusError) as exc:
+        await api.list_store_items(ce_id=UUID(CE_ID), namespace="n", key="k", session_id="s")
+    assert str(exc.value) in {"HTTP 500", "HTTP 200"}
+    assert exc.value.__cause__ is None
+    assert exc.value.__context__ is None or exc.value.__suppress_context__
+    assert MARKER not in repr(exc.value) and MARKER not in caplog.text
+
+
+async def test_a_failed_write_carries_the_status_only(make, caplog):
+    api = make(Recorder(httpx.Response(503, text=f"down {MARKER}")))
+    item = StoreItemRequest(ce_id=UUID(CE_ID), namespace="n", key="k", value=MARKER)
+    with pytest.raises(ScopeStatusError) as exc:
+        await api.create_store_item(item)
+    assert str(exc.value) == "HTTP 503"
+    assert MARKER not in repr(exc.value) and MARKER not in caplog.text
+
+
+@pytest.mark.parametrize("status", [301, 302, 307])
+async def test_every_redirect_status_is_not_followed(make, status):
+    rec = Recorder(httpx.Response(status, headers={"location": "http://elsewhere.test/x"}))
+    api = make(rec)
+    with pytest.raises(ScopeStatusError) as exc:
+        await api.get_session_events("s1", limit=2)
+    assert exc.value.status_code == status and len(rec.requests) == 1
+
+
+@pytest.mark.parametrize("error", [httpx.ConnectError("no route"), httpx.ReadTimeout("slow")])
+async def test_transport_failures_propagate_for_every_call(make, error):
+    api = make(Recorder(error))
+    with pytest.raises(type(error)):
+        await api.get_session_events("s1", limit=2)
+    with pytest.raises(type(error)):
+        await api.list_store_items(ce_id=UUID(CE_ID), namespace="n", key="k", session_id="s")
+    item = StoreItemRequest(ce_id=UUID(CE_ID), namespace="n", key="k", value=1)
+    with pytest.raises(type(error)):
+        await api.create_store_item(item)
+
+
+def test_unset_is_the_marker_for_absent_optional_fields():
+    item = StoreItemRequest(ce_id=UUID(CE_ID), namespace="n", key="k", value=1)
+    assert item.type_ is UNSET and item.metadata is UNSET
