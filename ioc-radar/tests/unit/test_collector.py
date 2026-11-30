@@ -326,6 +326,19 @@ async def test_a_client_error_for_one_session_does_not_mark_scope_unreachable(ri
     assert r.state.latest.reason is None
 
 
+async def test_a_scope_error_body_never_reaches_health_logs_or_metrics(rig, caplog):
+    r = rig()
+    r.scope.add("s1", 1, 3)
+    r.start("s1")
+    await r.checker.run_round()
+    r.scope.add("s1", 4, 5)
+    r.scope.fail["s1"] = httpx.Response(500, text="LEAK-MARKER event input")
+    await r.checker.run_round()
+    assert r.state.scope_status == "unreachable"
+    assert r.state.latest.reason == "HTTP 500"
+    assert "LEAK-MARKER" not in caplog.text and "LEAK-MARKER" not in repr(r.state.latest)
+
+
 async def test_one_failing_session_among_fifty_does_not_stop_the_others(rig):
     r = rig()
     ids = [f"s{n}" for n in range(50)]

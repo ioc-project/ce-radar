@@ -15,7 +15,8 @@ from typing import Any
 from uuid import UUID
 
 import httpx
-from scope.models.cognition_store import StoreItem, StoreItemRequest, StoreMetadata
+from scope_client.models import StoreItem, StoreItemRequest, StoreMetadata
+from scope_client.types import UNSET
 
 from ioc_radar.config import Settings
 from ioc_radar.scope_api import ScopeApi, ScopeStatusError
@@ -68,7 +69,7 @@ def build_item(
         namespace=item_namespace(kind),
         key=session_id,
         value=value,
-        metadata=StoreMetadata(session_id=session_id, trace_id=trace_id or None),
+        metadata=StoreMetadata(session_id=session_id, trace_id=trace_id or UNSET),
     )
 
 

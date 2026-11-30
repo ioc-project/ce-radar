@@ -32,10 +32,6 @@ COPY ioc-radar/src ./src
 RUN --mount=type=cache,target=/root/.cache/uv \
   uv sync --frozen --no-dev --no-editable --reinstall-package ioc-radar
 
-# ioc-scope-api lists the ruff linter as a runtime requirement. RADAR imports only the package's
-# model modules, so the linter stays out of the image (the smoke test checks for dev tools).
-RUN uv pip uninstall --python /app/bin/python ruff
-
 FROM python:3.15-slim-trixie AS runner
 
 RUN useradd -m user
