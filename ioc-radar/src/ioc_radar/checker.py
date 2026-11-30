@@ -20,7 +20,7 @@ from datetime import UTC, datetime
 from typing import Any, Literal
 
 import httpx
-from scope.models.realtime_events import RealtimeEventPage
+from scope_client.models import RealtimeEventPage
 
 from ioc_radar.config import Settings
 from ioc_radar.detection.service import DetectionService
@@ -279,7 +279,7 @@ def _usable_events(
 
     The SCOPE bound is inclusive, so an event equal to the cursor comes back first and is dropped.
     """
-    events = [dict(item) for item in page.events]
+    events = [item.to_dict() for item in page.events]
     if cursor is not None and events and events[0].get("event_id") == cursor:
         events = events[1:]
     if page.session_id != session_id:
