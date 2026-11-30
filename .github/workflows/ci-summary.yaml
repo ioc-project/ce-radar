@@ -1,3 +1,6 @@
+---
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 # Single required status check for the repository. It waits for every other
 # check on the commit to complete and fails if any of them did not succeed, so
 # the rulesets only need to require "ci-summary" instead of listing
