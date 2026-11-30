@@ -52,7 +52,7 @@ No backend, no database, no login, no environment variables.
 
 ## Published with the docs
 
-The demo is published with the documentation site at `/demo/` (`https://ioc-project.github.io/radar/demo/`). The
+The demo is published with the documentation site at `/demo/` (`https://ioc-project.github.io/ce-radar/demo/`). The
 site build (`scripts/docs/build-site.sh`, run by `.github/workflows/docs.yml`) builds it with a relative base
 (`npm run build -- --base ./`) and copies it under `demo/`, without `CNAME` and `404.html`. Routes use the hash,
 so any page can be opened or reloaded directly, for example `/demo/#/settings`. To preview the docs and the demo
