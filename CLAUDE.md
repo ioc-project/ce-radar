@@ -45,6 +45,15 @@ The project is RADAR (Rogue Agents Detection, Attribution, and Response), a Cogn
 - Absorbed projects (feature 014): the former `library/belief_rogue_detector` and `mad_attack_env` of the techniques repository live in this repository (no submodule for them any more; source commit and file mapping in `docs/migrations/014-absorb-detector-attack-env.md`); `mad_attack_env/` is a standalone project (its own `pyproject.toml`, `uv.lock`, tests and CI job, Python >=3.12) and `make stack-experiment` first runs `uv sync --frozen --extra observability` in it, then runs it with `deploy/mad_attack_env/*.yaml`; the research workspace's cohort drivers (`run_mmlu49_*`) were not kept; the detector tools are run from `ioc-radar/` with `PYTHONPATH=tools`; the client dependency is `ioc-scope-api` (feature 015)
 - Documentation site (feature 017): MkDocs Material from `docs/` and `mkdocs.yml` (identity, nav; license lines at the top), theme files copied from `ioc-project/scope` (commit and list in `docs/assets/PROVENANCE.md`), dependencies pinned in `docs/requirements.txt`, preview `make docs-serve`, strict check `make docs-build`, `make ci-docs` (in `make ci`) fails when `docs/configuration/index.md` and `ioc_radar.config.Settings` differ, publish by `.github/workflows/docs.yml` (PR check; build and GitHub Pages deploy on `main`), detector documents stay in `ioc-radar/docs/belief-rogue-detector/` and are included by `pymdownx.snippets` (`docs/detection/detector/`), `docs/migrations` and `docs/plans` are not published, no analytics or consent banner
 
+## Interactive demo: `interactive-demo/` (maintained by hand)
+
+- What it is: the offline RADAR demo of the Rogue Detector on teams of LLM agents (AI Decision Team, AI Law Team): recorded debates and the detector's saved results; **Start investigation** plays a detection back, **Interactive tour** walks through the pages, presenter settings at `/settings`. User docs: `interactive-demo/README.md`.
+- Provenance: the UX team's demo, synced by hand from their latest folder; change it only to sync it.
+- Relation to the CE: none at runtime. It does not call the CE or SCOPE, has no spec under `specs/`, and is the look-and-feel reference for the UI on the online detector output (branch `ce-frontend`, `frontend/`).
+- Stack and style: React 19, React Router 7, TanStack Query 5, Tailwind CSS 4, Vite 6, TypeScript 5 strict; named function exports; `ioc-*` classes in `frontend/src/styles/index.css`. Colours follow the detector's verdict: green benign, yellow suspicious, red malicious.
+- Run: `cd interactive-demo/frontend && npm install && npm start` (`http://localhost:8001`; `VITE_APP_CLIENT_PORT` to change it); `npm run build` type-checks and builds to `dist/`. No backend, login or environment variables.
+- Not deployed from this repo; `public/CNAME` is for a site published elsewhere.
+
 <!-- SPECKIT:BEGIN -->
 ## Tech Stack (auto-generated from plan.md)
 
