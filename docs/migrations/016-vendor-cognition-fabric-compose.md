@@ -59,6 +59,15 @@ When the drift check fails because upstream changed:
 A file added upstream is not noticed by name (that would need the GitHub API); if the compose file mounts it,
 the compose-file comparison fails at the same time.
 
+## Update: 2026-11-30, `36ffa6d` to `9f123d3`
+
+Upstream `main` moved six commits and the drift check failed, so the copy was updated as described above.
+
+- Source commit in `deploy/cognition-fabric.lock`: `9f123d366b5bf455ecb8e6e2ba3752f944d4b8bf`.
+- Two things differed and were re-copied: `deploy/scripts/run-stack.sh` (new `STACK_CE` selection, an optional `ce/compose.yaml` overlay, a project-ownership check, `down --remove-orphans=false`) and the platform block of `.env.example` (the NOA gateway comment and an empty `NOA_LLM_MODEL=`, new `DEPLOY_CE` and `DEPLOY_PULL` comments, one removed `make -C deploy up` comment). The other 15 locked files were identical, `deploy/docker-compose.yml` included.
+- Upstream added `deploy/ce/compose.yaml`, which the new `run-stack.sh` includes for `down`, `status` and `logs`. It is not copied, like `deploy/enforcement/`: nothing here runs `run-stack.sh` (the stack starts through `scripts/bash/stack.sh` and the root `docker-compose.yml`) and the platform compose file does not mount it. The lock file's list is unchanged.
+- Checked: `scripts/bash/check-compose-drift.sh` exit 0, its self-test, `scripts/bash/test-stack.sh` (294 passed, 0 failed), `docker compose --env-file .env.example config --services` (15 services).
+
 ## Rollback
 
 Revert the commit: it restores `.gitmodules`, the gitlink and the old scripts. Run

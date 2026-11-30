@@ -1,5 +1,5 @@
 source=https://github.com/ioc-project/cognition-fabric
-commit=36ffa6d89c053cd07b3c87d1f6b729a114751d6f
+commit=9f123d366b5bf455ecb8e6e2ba3752f944d4b8bf
 template=.env.example
 files:
 deploy/clickhouse-rabbitmq-config.xml
