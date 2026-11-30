@@ -38,10 +38,10 @@ SETTINGS_FILES=".env|.env.example|OPENAI_API_KEY AI_GATEWAY_API_KEY AI_GATEWAY_B
 VENDORED_COMPOSE="deploy/docker-compose.yml"
 
 # Services this repo depends on in the merged config; a re-copy of the platform files could remove one.
-REQUIRED_SERVICES="ioc-analytics-api ioc-scale-db ioc-scale-cfn-svc ioc-scale-cf-mgmt-svc clickhouse-server otel-collector event-exporter ioc-radar"
+REQUIRED_SERVICES="ioc-analytics-api ioc-scale-db ioc-scale-cfn-svc ioc-scale-cf-mgmt-svc clickhouse-server otel-collector event-exporter ioc-radar ioc-radar-ui"
 
 # Published host ports and the service that publishes each (override with STACK_PORTS in tests).
-DEFAULT_PORTS="4317:otel-collector 4318:otel-collector 8123:clickhouse-server 9009:clickhouse-server 8081:ioc-analytics-api 4417:event-exporter 5672:rabbitmq 15672:rabbitmq 7474:neo4j 7687:neo4j 5456:ioc-scale-db 9000:ioc-scale-cf-mgmt-svc 9001:ioc-scale-cf-mgmt-plane-ui 9002:ioc-scale-cfn-svc 9003:ioc-scale-cfn-svc 9100:ioc-radar 50051:ioc-radar"
+DEFAULT_PORTS="4317:otel-collector 4318:otel-collector 8123:clickhouse-server 9009:clickhouse-server 8081:ioc-analytics-api 4417:event-exporter 5672:rabbitmq 15672:rabbitmq 7474:neo4j 7687:neo4j 5456:ioc-scale-db 9000:ioc-scale-cf-mgmt-svc 9001:ioc-scale-cf-mgmt-plane-ui 9002:ioc-scale-cfn-svc 9003:ioc-scale-cfn-svc 9100:ioc-radar 50051:ioc-radar 3000:ioc-radar-ui"
 PORTS="${STACK_PORTS:-$DEFAULT_PORTS}"
 
 die() {
@@ -245,6 +245,7 @@ print_endpoints() {
   cat <<'ENDPOINTS'
 
 Stack is ready. Endpoints:
+  Detection UI      http://localhost:3000
   CE health         http://localhost:9100/health
   CE metrics        http://localhost:9100/metrics
   SCOPE API           http://localhost:8081

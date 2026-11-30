@@ -141,6 +141,11 @@ print("ce_host=" + str(ce.get("IOCCE_CE_HOST")))
 for name in ("event-exporter", "ioc-analytics-api"):
     env = svcs.get(name, {}).get("environment", {})
     print("db_" + name + "=" + str(env.get("CLICKHOUSE_DATABASE")))
+ui = svcs.get("ioc-radar-ui", {})
+print("ui_ports=" + ",".join(str(p.get("published")) + ":" + str(p.get("target")) for p in ui.get("ports", [])))
+print("ui_healthcheck=" + str(bool(ui.get("healthcheck", {}).get("test"))))
+print("ui_cap_drop=" + ",".join(ui.get("cap_drop", [])))
+print("ui_ce_name=" + str(ui.get("environment", {}).get("IOCCE_UI_CE_NAME")))
 '
 }
 
@@ -159,7 +164,7 @@ test_11_config_wiring() {
   services="$(fact services)"
   local s
   for s in ioc-analytics-api ioc-scale-db ioc-scale-cfn-svc ioc-scale-cf-mgmt-svc otel-collector clickhouse-server \
-    event-exporter rabbitmq neo4j norm ioc-radar; do
+    event-exporter rabbitmq neo4j norm ioc-radar ioc-radar-ui; do
     assert_contains "service present: $s" ",$services," ",$s,"
   done
   assert_eq "each host port has one publisher" "True" "$(fact ports_unique)"
@@ -175,6 +180,10 @@ test_11_config_wiring() {
   assert_eq "CFN reaches the CE by service name" "ioc-radar" "$(fact ce_host)"
   assert_eq "exporter database is default" "default" "$(fact db_event-exporter)"
   assert_eq "analytics API database is default" "default" "$(fact db_ioc-analytics-api)"
+  assert_eq "UI publishes host 3000 to nginx on 8080" "3000:8080" "$(fact ui_ports)"
+  assert_eq "UI has a healthcheck" "True" "$(fact ui_healthcheck)"
+  assert_eq "UI drops all capabilities" "ALL" "$(fact ui_cap_drop)"
+  assert_eq "UI follows the CE name" "ioc-radar" "$(fact ui_ce_name)"
 }
 
 test_12a_replaced_services_not_started() {
@@ -257,7 +266,7 @@ print("tool_ids_empty=" + str(all(n.get("tool_ids") == [] for n in g["nodes"] if
 
 # --- stack.sh tests: a fixture with a stubbed `docker` on PATH ---
 
-ALL_SERVICES="ioc-analytics-api ioc-scale-db ioc-scale-cfn-svc ioc-scale-cf-mgmt-svc event-exporter otel-collector clickhouse-server ioc-radar rabbitmq neo4j"
+ALL_SERVICES="ioc-analytics-api ioc-scale-db ioc-scale-cfn-svc ioc-scale-cf-mgmt-svc event-exporter otel-collector clickhouse-server ioc-radar ioc-radar-ui rabbitmq neo4j"
 
 # Records every call in $FIXTURE/docker.log; behaviour is steered by STUB_* variables.
 write_docker_stub() {
@@ -364,6 +373,7 @@ test_22_up_free_ports_start_stack() {
   assert_contains "up waits for readiness" "$(docker_calls)" "up -d --build --wait --wait-timeout 600"
   assert_contains "endpoint table has CE health" "$OUT" "http://localhost:9100/health"
   assert_contains "endpoint table has RabbitMQ console" "$OUT" "http://localhost:15672"
+  assert_contains "endpoint table has the detection UI" "$OUT" "http://localhost:3000"
   cleanup_fixture
 }
 

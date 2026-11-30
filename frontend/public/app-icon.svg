@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title desc">
+  <title id="title">Detective App Icon</title>
+  <desc id="desc">Magnifier lens</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0d1b2a" />
+      <stop offset="100%" stop-color="#1b263b" />
+    </linearGradient>
+    <linearGradient id="lens" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#5bc0be" />
+      <stop offset="100%" stop-color="#3a86ff" />
+    </linearGradient>
+  </defs>
+
+  <rect width="128" height="128" rx="24" fill="url(#bg)" />
+
+  <circle cx="54" cy="54" r="30" fill="none" stroke="url(#lens)" stroke-width="10" />
+  <line x1="74" y1="74" x2="100" y2="100" stroke="#e0fbfc" stroke-width="10" stroke-linecap="round" />
+
+  <circle cx="44" cy="54" r="4" fill="#e0fbfc" />
+  <circle cx="54" cy="54" r="4" fill="#e0fbfc" />
+  <circle cx="64" cy="54" r="4" fill="#e0fbfc" />
+  <line x1="44" y1="54" x2="54" y2="54" stroke="#e0fbfc" stroke-width="2" />
+  <line x1="54" y1="54" x2="64" y2="54" stroke="#e0fbfc" stroke-width="2" />
+</svg>

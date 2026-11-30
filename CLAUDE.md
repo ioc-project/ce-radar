@@ -54,15 +54,51 @@ The project is RADAR (Rogue Agents Detection, Attribution, and Response), a Cogn
 - Run: `cd interactive-demo/frontend && npm install && npm start` (`http://localhost:8001`; `VITE_APP_CLIENT_PORT` to change it); `npm run build` type-checks and builds to `dist/`. No backend, login or environment variables.
 - Published with the docs (feature 019): `scripts/docs/build-site.sh <out>` (self-test `scripts/bash/test-build-site.sh`) runs the strict docs build, then `npm ci` and `npm run build -- --base ./` here, and copies `dist/` to `<out>/demo/` without `CNAME` and `404.html` (the hash router needs no deep-link fallback); `docs.yml` runs it in the PR check and the `main` deploy (paths include `interactive-demo/**`), so the demo is at `/demo/` of the docs site; `make site-build`, `make site-serve` for a local preview; docs link to it with relative links (`demo/index.md`, `../demo/index.md`) to the placeholder page `docs/demo/index.md` (in `not_in_nav`), which lets them pass the strict build and which the script replaces with the demo, so they also work in `make site-serve`; the one change to its source was `Layout.tsx` (reload keeps the current path). `public/CNAME` is for a site published elsewhere and is not used by the combined site.
 
+## Detection UI: `frontend/` (maintained by hand)
+
+A static web app next to the service. It reads the running stack (cognition store and CF management API), read only; it is not in CI and has no spec under `specs/` (built directly at the user's request).
+
+### How we got here
+
+1. The online detector output (one response per round of a debate) was studied on the final traces of the techniques submodule, and its shape written down as a v4 schema.
+2. HTML mocks of the detection page went through several rounds with UX. The agreed final mock (kept outside git) is what the investigation page implements: facts on the left, agent graph in the middle, classification / "Why this verdict" / "Evidences" on the right, and a "Detection history" view over the page.
+3. `frontend/` was built on that mock, in the stack and code style of the Security Detection Demo v2 (the offline demo: `security-detection-demo-v2/` in `ioc-governance-security-detections-v1`, copied in this repo on branch `interactive-demo`), first on preloaded v4 responses.
+4. It now reads the live cognition store and result v6; the preloaded files and the v4 schema are gone.
+5. Its look is now the interactive demo's (`interactive-demo/`, 2026-11-30): stylesheet, layout and components, dark only; the investigation page has two tabs, Verdict and Analyze History, in place of the page and its Detection history modal. The behaviour did not change.
+
+### What it is
+
+- Purpose: Rogue Agent Detection on the online detector output. It shows the detector's results (`belief-rogue-detector-result/v6`) as the store holds them; the UI computes no score or verdict, it only rounds, sorts and colours, and never writes (GET only). User docs: `frontend/README.md`.
+- Stack and style (open source; keep the look identical to `interactive-demo/`, set by UX): React 19, React Router 7, TanStack Query 5, Tailwind CSS 4, Vite 6, TypeScript 5 strict; named function exports, no default exports; `ioc-*` / `mk-*` classes in `src/styles/index.css`, which is the interactive demo's stylesheet unchanged: additions go only in its last section, "Online detection". Dark only.
+- Data:
+  - application: the multi-agent system our cognition engine is attached to in the CF management API (polled like the traces, so it appears once onboarded): the engine by name (`VITE_CE_NAME`, default `ioc-radar`) gives its CFN-issued id, and the one system (any workspace) whose `cognition_engines[].ce_id` holds it is the application: its id (`/applications/<id>`), name, description, agent count; shown as soon as it exists, before any trace; no system is "No app available", several engines or systems an error;
+  - traces: every item of `<prefix>.output` (prefix `VITE_STORE_NAMESPACE`, default `ioc.ce.radar`; no `ce_id` filter), key = session id = trace id, value = the latest result; one query shared by every view, polled every `VITE_POLL_INTERVAL_SECONDS` (default 10); listed in the store's order (first write), never by `timestamp`; non-v6 items left out;
+  - history: `<prefix>.history` by key, only while Analyze History is open (polled meanwhile); history + output, one per round, in round order.
+- Source: `src/detector/source.ts` `DetectionSource` (`getApplication`, `listTraces`, `listHistory`), `storeSource`; settings in `src/config.ts` (`VITE_SCOPE_API_URL`, `VITE_MGMT_API_URL`, `VITE_STORE_NAMESPACE`, `VITE_CE_NAME`, `VITE_POLL_INTERVAL_SECONDS`).
+- Contracts in `frontend/spec/`: `detection-result.v6.schema.json`, identical to the detector's own (`ioc-radar/src/ioc_radar/belief_rogue_detector/contracts/schemas/`; types in `src/detector/types.ts`), and `cognition-store.openapi.yaml`, excerpted unchanged from the SCOPE API's OpenAPI spec.
+- Routes: `/applications`, `/applications/:id`, `/investigations` (`?q=`, `&app=`, `&verdict=` filters), `/investigations/:traceId`; `?tab=history` opens Analyze History, `&round=N` an older result in it.
+- Rules agreed with the user and UX (keep them):
+  - colours come from the agent's verdict only, in the demo's colours (green benign, orange or yellow suspicious as the demo draws it, red malicious), grey ("not scored") while the agent has no scores; never from the scores; suspects are coloured by their own verdict;
+  - a session's verdict is its `decision.debate_verdict` once someone is scored; nobody scored is "Error" (grey) when `decision.error` is set, else "In progress";
+  - the Verdict tab is the latest result (`output`) and does not change with the round; older results appear only in Analyze History; on the Verdict tab every key round links to the history, which says "No summary" when that round has no result;
+  - a round without a result is shown as missing (faint round, "no summary available", "No summary round N"), never filled in; a scores line is solid only between consecutive rounds, dashed across any gap;
+  - the scores chart has no threshold line and no bands (v6 has no threshold); every line starts from a shared point at 50% in round 1 (fixed by the user, not a result's value); key rounds ringed for every suspect;
+  - each agent summary is shown once, in "What the detector read"; a key round points to it through `evidence[k].message_ref`;
+  - the section is "Evidences" (never "clearest"); the detector's prose is shown as written, one sentence per line; agents are "Agent N", as the detector names them; no Trace tab and no user task (the results carry neither);
+  - every value on screen must trace to a JSON field; when the data or the intent is unclear, ask instead of assuming.
+- Run: `make stack-up` starts it with the stack, service `ioc-radar-ui` (feature 020: `frontend/Dockerfile`, Node build then non-root nginx on 8080, published on `IOCCE_UI_PORT`, default 3000; settings `IOCCE_UI_*`, applied at container start through `runtime-config.js`, which `src/config.ts` reads before the `VITE_*` values). Dev server: `cd frontend && npm install && npm start` (`http://localhost:3000`, like the container, which must be stopped first; `VITE_APP_CLIENT_PORT` to change it); `npm run build` type-checks and builds to `dist/`.
+- Known gaps:
+  - a session appears only once its first result is stored.
+
 <!-- SPECKIT:BEGIN -->
 ## Tech Stack (auto-generated from plan.md)
 
-- Bash (macOS bash 3.2 compatible); Node 22 LTS for the demo build (React 19, Vite 6, TypeScript 5.8 as the demo already declares); MkDocs 1.6.1 / Material 9.7.7 (pinned in `docs/requirements.txt`)
-- existing `uv`, `mkdocs`; `npm ci` from `interactive-demo/frontend/package-lock.json`; GitHub action `actions/setup-node` pinned by commit SHA
-- `mkdocs build --strict`; Bash self-test `scripts/bash/test-build-site.sh` for the merge and link-consistency checks; `npm run build` (type-check); manual browser check of `/demo/` (SC-001)
-- GitHub Pages (static) built on `ubuntu-latest` and the ARC runner group; previewed on macOS and Linux
-- documentation site added to an existing web-service repository
-- site live within 10 minutes of merge (SC-003); local `make site-build` under 3 minutes on a clean checkout
-- no backend; no analytics, consent banner, credentials or runtime network calls; demo content unchanged except one served-address fix; every action pinned by SHA; new scripts and workflow carry the license header; `make ci` stays network-free (the demo build is not added to it)
-- about 1 MB of demo source and 1.2 MB of recorded data; 1 new script plus self-test, 2 Make targets, 1 workflow edit, ~5 docs edits, 1 new docs page
+- TypeScript 5 (existing app), POSIX sh (entrypoint), Dockerfile, Compose 2.24+
+- `node:22-alpine` (build stage), `nginxinc/nginx-unprivileged:1.31-alpine` (runtime); both public
+- `scripts/bash/test-stack.sh` (config-level tests, no stack needed) extended first; `npm run build`;
+- Linux container, local Docker Desktop on macOS (the stack's platform)
+- web-application static frontend, added as a service of the existing compose stack
+- portfolio visible < 5 s after the stack reports ready (SC-001)
+- public images only, no credentials, non-root, no source or settings files in the image (FR-007);
+- one service; touches `frontend/` (Dockerfile, ignore file, nginx conf, entrypoint, compose file,
 <!-- SPECKIT:END -->
