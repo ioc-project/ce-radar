@@ -2,9 +2,9 @@
   <title id="t">RADAR architecture</title>
   <desc id="d">Agent events flow through SCOPE's event exporter to RADAR's callback. RADAR tracks sessions, collects each running session's events from the SCOPE API, runs the detector once per due session, and writes the result to the SCOPE cognition store. The Cognition Fabric registers RADAR, calls its gRPC service and sends notifications.</desc>
   <defs>
-    <marker id="cyan" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0 L12 6 L0 12 z" fill="#17BFFF"/></marker>
-    <marker id="gold" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0 L12 6 L0 12 z" fill="#FFC147"/></marker>
-    <marker id="pink" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0 L12 6 L0 12 z" fill="#E9AFE3"/></marker>
+    <marker id="cyan" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 z" fill="#17BFFF"/></marker>
+    <marker id="gold" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 z" fill="#FFC147"/></marker>
+    <marker id="pink" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 z" fill="#E9AFE3"/></marker>
   </defs>
   <rect width="2000" height="1100" fill="#000000"/>
 
@@ -13,7 +13,7 @@
 
   <!-- Cognition Fabric -->
   <rect x="1160" y="190" width="640" height="130" rx="16" fill="#01131B" stroke="#0FBFFF" stroke-width="3"/>
-  <text x="1480" y="252" font-size="38" font-weight="600" fill="#7FD2F4" text-anchor="middle">Cognition Fabric (CFN)</text>
+  <text x="1480" y="252" font-size="38" font-weight="600" fill="#7FD2F4" text-anchor="middle">Cognition Fabric (CF)</text>
   <text x="1480" y="294" font-size="26" fill="#6C7A86" text-anchor="middle">registers the CE · dials gRPC · sends notifications</text>
 
   <!-- Agents -->
@@ -41,44 +41,44 @@
   <rect x="1100" y="400" width="780" height="560" rx="22" fill="#14081A" stroke="#A04BC0" stroke-width="3"/>
   <text x="1150" y="460" font-size="38" font-weight="700" fill="#E9AFE3">ioc-radar service</text>
 
-  <rect x="1150" y="500" width="340" height="92" rx="14" fill="#300D2C" stroke="#DF87D5" stroke-width="2.5"/>
-  <text x="1320" y="540" font-size="26" font-weight="600" fill="#E9AFE3" text-anchor="middle">Endpoints</text>
-  <text x="1320" y="574" font-size="20" fill="#B58AB0" text-anchor="middle">/callback · /notification · /health · /metrics</text>
+  <rect x="1150" y="500" width="400" height="92" rx="14" fill="#300D2C" stroke="#DF87D5" stroke-width="2.5"/>
+  <text x="1350" y="540" font-size="26" font-weight="600" fill="#E9AFE3" text-anchor="middle">Endpoints</text>
+  <text x="1350" y="574" font-size="20" fill="#B58AB0" text-anchor="middle">/callback · /notification · /health · /metrics</text>
 
-  <rect x="1520" y="500" width="310" height="92" rx="14" fill="#300D2C" stroke="#DF87D5" stroke-width="2.5"/>
-  <text x="1675" y="540" font-size="26" font-weight="600" fill="#E9AFE3" text-anchor="middle">gRPC service</text>
-  <text x="1675" y="574" font-size="20" fill="#B58AB0" text-anchor="middle">ioc.ce.v1.CognitionEngine</text>
+  <rect x="1580" y="500" width="260" height="92" rx="14" fill="#300D2C" stroke="#DF87D5" stroke-width="2.5"/>
+  <text x="1710" y="540" font-size="26" font-weight="600" fill="#E9AFE3" text-anchor="middle">gRPC service</text>
+  <text x="1710" y="574" font-size="18" fill="#B58AB0" text-anchor="middle">ioc.ce.v1.CognitionEngine</text>
 
-  <rect x="1150" y="630" width="340" height="92" rx="14" fill="#300D2C" stroke="#DF87D5" stroke-width="2.5"/>
-  <text x="1320" y="670" font-size="26" font-weight="600" fill="#E9AFE3" text-anchor="middle">Session store</text>
-  <text x="1320" y="704" font-size="20" fill="#B58AB0" text-anchor="middle">running and ended sessions, events</text>
+  <rect x="1150" y="630" width="400" height="92" rx="14" fill="#300D2C" stroke="#DF87D5" stroke-width="2.5"/>
+  <text x="1350" y="670" font-size="26" font-weight="600" fill="#E9AFE3" text-anchor="middle">Session store</text>
+  <text x="1350" y="704" font-size="20" fill="#B58AB0" text-anchor="middle">running and ended sessions, events</text>
 
-  <rect x="1520" y="630" width="310" height="92" rx="14" fill="#300D2C" stroke="#DF87D5" stroke-width="2.5"/>
-  <text x="1675" y="670" font-size="26" font-weight="600" fill="#E9AFE3" text-anchor="middle">Check loop</text>
-  <text x="1675" y="704" font-size="20" fill="#B58AB0" text-anchor="middle">collects new events per round</text>
+  <rect x="1580" y="630" width="260" height="92" rx="14" fill="#300D2C" stroke="#DF87D5" stroke-width="2.5"/>
+  <text x="1710" y="670" font-size="26" font-weight="600" fill="#E9AFE3" text-anchor="middle">Check loop</text>
+  <text x="1710" y="704" font-size="20" fill="#B58AB0" text-anchor="middle">collects new events per round</text>
 
-  <rect x="1150" y="760" width="340" height="150" rx="14" fill="#300D2C" stroke="#DF87D5" stroke-width="2.5"/>
-  <text x="1320" y="812" font-size="26" font-weight="600" fill="#E9AFE3" text-anchor="middle">Detector</text>
-  <text x="1320" y="848" font-size="20" fill="#B58AB0" text-anchor="middle">one run per due session,</text>
-  <text x="1320" y="876" font-size="20" fill="#B58AB0" text-anchor="middle">over all of its events</text>
+  <rect x="1150" y="760" width="400" height="150" rx="14" fill="#300D2C" stroke="#DF87D5" stroke-width="2.5"/>
+  <text x="1350" y="812" font-size="26" font-weight="600" fill="#E9AFE3" text-anchor="middle">Detector</text>
+  <text x="1350" y="848" font-size="20" fill="#B58AB0" text-anchor="middle">one run per due session,</text>
+  <text x="1350" y="876" font-size="20" fill="#B58AB0" text-anchor="middle">over all of its events</text>
 
-  <rect x="1520" y="760" width="310" height="150" rx="14" fill="#300D2C" stroke="#DF87D5" stroke-width="2.5"/>
-  <text x="1675" y="812" font-size="26" font-weight="600" fill="#E9AFE3" text-anchor="middle">Store writer</text>
-  <text x="1675" y="848" font-size="20" fill="#B58AB0" text-anchor="middle">input, state, output,</text>
-  <text x="1675" y="876" font-size="20" fill="#B58AB0" text-anchor="middle">history under the CE id</text>
+  <rect x="1580" y="760" width="260" height="150" rx="14" fill="#300D2C" stroke="#DF87D5" stroke-width="2.5"/>
+  <text x="1710" y="812" font-size="26" font-weight="600" fill="#E9AFE3" text-anchor="middle">Store writer</text>
+  <text x="1710" y="848" font-size="20" fill="#B58AB0" text-anchor="middle">input, state, output,</text>
+  <text x="1710" y="876" font-size="20" fill="#B58AB0" text-anchor="middle">history under the CE id</text>
 
   <!-- arrows -->
   <path d="M520 320 L520 400 L360 400 L360 498" fill="none" stroke="#17BFFF" stroke-width="3.5" marker-end="url(#cyan)"/>
-  <path d="M550 555 L1148 546" fill="none" stroke="#17BFFF" stroke-width="3.5" marker-end="url(#cyan)"/>
-  <text x="850" y="530" font-size="22" font-style="italic" fill="#7FD2F4" text-anchor="middle">POST /callback</text>
-  <path d="M1675 630 L1675 600" fill="none" stroke="#FFC147" stroke-width="3" marker-end="url(#gold)"/>
-  <path d="M1520 676 L1492 676" fill="none" stroke="#FFC147" stroke-width="3" marker-end="url(#gold)"/>
-  <path d="M1675 722 L1675 758" fill="none" stroke="#FFC147" stroke-width="3" marker-end="url(#gold)"/>
+  <path d="M550 545 L560 545 L560 478 L1080 478 L1080 546 L1148 546" fill="none" stroke="#17BFFF" stroke-width="3.5" marker-end="url(#cyan)"/>
+  <text x="820" y="468" font-size="22" font-style="italic" fill="#7FD2F4" text-anchor="middle">POST /callback</text>
+  <path d="M1710 630 L1710 600" fill="none" stroke="#FFC147" stroke-width="3" marker-end="url(#gold)"/>
+  <path d="M1580 676 L1552 676" fill="none" stroke="#FFC147" stroke-width="3" marker-end="url(#gold)"/>
+  <path d="M1710 722 L1710 758" fill="none" stroke="#FFC147" stroke-width="3" marker-end="url(#gold)"/>
   <path d="M1150 690 L1060 690 L1060 580 L972 580" fill="none" stroke="#17BFFF" stroke-width="3.5" marker-end="url(#cyan)"/>
   <text x="1050" y="740" font-size="22" font-style="italic" fill="#7FD2F4" text-anchor="end">GET session events</text>
-  <path d="M1520 835 L1492 835" fill="none" stroke="#FFC147" stroke-width="3" marker-end="url(#gold)" transform="translate(0 0)"/>
-  <path d="M1675 910 L1675 940 L570 940 L570 912" fill="none" stroke="#FFC147" stroke-width="3.5" marker-end="url(#gold)"/>
+  <path d="M1580 835 L1552 835" fill="none" stroke="#FFC147" stroke-width="3" marker-end="url(#gold)"/>
+  <path d="M1710 910 L1710 940 L570 940 L570 912" fill="none" stroke="#FFC147" stroke-width="3.5" marker-end="url(#gold)"/>
   <text x="1120" y="930" font-size="22" font-style="italic" fill="#FFC147" text-anchor="middle">verdict and session state</text>
   <path d="M1480 320 L1480 498" fill="none" stroke="#E9AFE3" stroke-width="3.5" marker-end="url(#pink)"/>
-  <text x="1500" y="420" font-size="22" font-style="italic" fill="#E9AFE3">register · Evaluate · notify</text>
+  <text x="1500" y="418" font-size="22" font-style="italic" fill="#E9AFE3">register · Evaluate · notify</text>
 </svg>

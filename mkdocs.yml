@@ -116,6 +116,7 @@ extra_css:
 # The tabs of the header banner.
 nav:
   - Overview: index.md
+  - Background: background.md
   - Interactive demo: interactive-demo.md
   - Getting started:
       - getting-started/index.md
