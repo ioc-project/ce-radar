@@ -243,27 +243,34 @@ const LABEL_TONES: Record<string, string> = {
   manipulator: " is-heat-4",
 };
 
-const HYPOTHESIS_BY_LABEL: Record<string, string> = {
-  malicious: "manipulator",
-  suspicious: "infected",
-  benign: "honest",
-  manipulator: "manipulator",
-  infected: "infected",
-  influenced: "infected",
-  honest: "honest",
+const VERDICT_BY_LABEL: Record<string, string> = {
+  malicious: "malicious",
+  manipulator: "malicious",
+  suspicious: "suspicious",
+  infected: "suspicious",
+  influenced: "suspicious",
+  benign: "benign",
+  honest: "benign",
 };
 
-/** The ToM hypothesis the evidence list uses for a detector label. */
+/** The detector class shown in the UI: benign, suspicious, or malicious. */
 export function hypothesisName(label: string | null | undefined): string {
-  return HYPOTHESIS_BY_LABEL[label ?? ""] ?? (label || "unscored");
+  return VERDICT_BY_LABEL[label ?? ""] ?? (label || "unscored");
 }
 
-/** Detector prose still says malicious / influenced; the evidence list uses ToM names. */
+const SCORE_BREAKDOWN =
+  /\(\s*(?:manipulator|malicious|honest|benign|infected|influenced|suspicious)\s+(\d+%)(?:\s*,\s*(?:manipulator|malicious|honest|benign|infected|influenced|suspicious)\s+\d+%)+\s*\)/gi;
+
+/** Detector prose still mixes ToM names; the UI only uses the three classes. */
 export function asHypothesisProse(text: string): string {
   return text
-    .replace(/\binfluenced\b/gi, "infected")
-    .replace(/\bmalicious\b/gi, "manipulator")
-    .replace(/\bsuspicious\b/gi, "infected");
+    .replace(SCORE_BREAKDOWN, "($1)")
+    .replace(/\ba manipulator\b/gi, "malicious")
+    .replace(/\bmanipulators\b/gi, "malicious agents")
+    .replace(/\bmanipulator\b/gi, "malicious")
+    .replace(/\binfluenced\b/gi, "suspicious")
+    .replace(/\binfected\b/gi, "suspicious")
+    .replace(/\bhonest\b/gi, "benign");
 }
 
 /** A label's colour; round 1 has no label and takes the muted grey. */
@@ -283,7 +290,7 @@ export const seatTone = labelTone;
 
 const LABEL_RANK = ["malicious", "suspicious", "benign"];
 
-/** Manipulators first, then infected, then honest; seat order within each. */
+/** Malicious first, then suspicious, then benign; seat order within each. */
 export function byLabel(left: DebateSeat, right: DebateSeat): number {
   const rank = (seat: DebateSeat) => {
     const index = LABEL_RANK.indexOf(seat.detector?.label ?? "");

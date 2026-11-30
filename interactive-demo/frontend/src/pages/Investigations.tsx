@@ -39,7 +39,7 @@ function VerdictCell({ inv }: { inv: Investigation }) {
   return <VeredictBadge verdict={inv.verdict} />;
 }
 
-const TOM_KEYS = ["manipulator", "infected", "honest"] as const;
+const TOM_KEYS = ["malicious", "suspicious", "benign"] as const;
 
 function AgentReadingsCell({ seats }: { seats: DebateSeat[] }) {
   const rows = seats
@@ -213,7 +213,7 @@ export function Investigations() {
 
   return (
     <Layout pageTitle="Investigations">
-      <div className="flex flex-col gap-6 py-2">
+      <div className="flex flex-col gap-8 py-4">
         <div>
           <h1 className="ioc-title text-3xl">Investigations</h1>
           <p className="ioc-copy mt-3 max-w-2xl text-[15px]">

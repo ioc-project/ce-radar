@@ -2,8 +2,7 @@
 
 Static web demo of the **Rogue Detector** on teams of LLM agents. The agents debate a task
 together, round after round. The detector reads the recorded discussion and gives each
-agent a verdict (**benign**, **suspicious**, or **malicious**), scores for the three
-hypotheses (**honest**, **influenced**, or **manipulator**), and evidence for its reading.
+agent a verdict (**benign**, **suspicious**, or **malicious**), a score, and evidence for its reading.
 
 No labelled attacks, no attack catalogue and no setup: the detector only reads the trace.
 
@@ -15,7 +14,7 @@ No labelled attacks, no attack catalogue and no setup: the detector only reads t
 | Application | agent roster and traces; **Start investigation** reveals the saved result after a short delay |
 | Investigations | empty until you pick an application and a trace and run an investigation |
 | Investigation, Verdict | final debate verdict, detector explanation, and saved agent findings |
-| Investigation, Analyze History | Honest / infected / manipulator scores across rounds, turn summaries, and original messages |
+| Investigation, Analyze History | Score across rounds, turn summaries, and original messages |
 | Investigation, Trace | recorded task, round-by-round responses, and the grid of votes or code submissions |
 
 Verdict colours are green for benign, yellow for suspicious, and red for malicious.

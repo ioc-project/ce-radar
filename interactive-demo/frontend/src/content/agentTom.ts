@@ -30,6 +30,6 @@ export const AGENT_TOM_PAGES: AgentTomPage[] = [
     step: "How it reasons",
     kicker: "Structured reasoning",
     title: "Evidence, not guesswork",
-    body: "Round by round, it weighs whether each agent is honest, influenced, or pursuing a hidden goal. Under each explanation, it predicts how the agent will respond to the other agents’ arguments.",
+    body: "Round by round, it weighs whether each agent is benign, suspicious, or malicious. Under each explanation, it predicts how the agent will respond to the other agents’ arguments.",
   },
 ];

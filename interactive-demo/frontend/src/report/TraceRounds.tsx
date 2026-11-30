@@ -308,12 +308,12 @@ export function TraceRoundsBar({
           type="button"
           onClick={onPlay}
           aria-pressed={playing}
-          className={`ioc-round-chip is-step${playing ? " is-active" : ""}`}
+          className={`ioc-round-chip is-step is-play${playing ? " is-active" : ""}`}
         >
           {playing ? (
-            <LuPause size={13} aria-hidden="true" />
+            <LuPause size={14} aria-hidden="true" />
           ) : (
-            <LuPlay size={13} aria-hidden="true" />
+            <LuPlay size={14} aria-hidden="true" />
           )}
           {playing ? "Pause" : "Play"}
         </button>

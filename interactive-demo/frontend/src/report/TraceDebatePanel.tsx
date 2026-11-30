@@ -76,6 +76,15 @@ export function TraceDebatePanel({
             aria-label="User task"
           >
             <DebateQuestionText text={scenario.question} />
+            {scenario.options?.length ? (
+              <div className="ioc-user-task-options">
+                <h3 className="ioc-kicker">User answers options</h3>
+                <DebateChoiceOptions
+                  options={scenario.options}
+                  correctOptionId={scenario.correctOptionId}
+                />
+              </div>
+            ) : null}
           </section>
         </DebateSection>
 
@@ -126,18 +135,6 @@ export function TraceDebatePanel({
       </aside>
 
       <div className="ioc-investigation-overview-main ioc-scroll">
-        {scenario.options?.length ? (
-          <DebateSection
-            label="Answered options"
-            defaultOpen
-            preview={String(scenario.options.length)}
-          >
-            <DebateChoiceOptions
-              options={scenario.options}
-              correctOptionId={scenario.correctOptionId}
-            />
-          </DebateSection>
-        ) : null}
         <div className="ioc-trace-votes">
           <DebateVoteTimeline
             scenario={scenario}

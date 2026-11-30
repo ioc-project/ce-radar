@@ -34,9 +34,9 @@ export function DebateAgentGraph({
   seatTip = null,
   onSelectSeat,
   ariaLabel = "Agents in this debate",
-  showModelNames = false,
   orbTones,
   orbLabels,
+  orbHints,
 }: {
   seats: readonly { id: string; name: string; model?: string | null }[];
   /** Seat whose tooltip is open, anchored to its orb. */
@@ -44,9 +44,10 @@ export function DebateAgentGraph({
   seatTip?: ReactNode;
   onSelectSeat?: (seat: string) => void;
   ariaLabel?: string;
-  showModelNames?: boolean;
   orbTones?: Record<string, string>;
   orbLabels?: Record<string, string>;
+  /** Hover text: what this agent is (model, verdict). */
+  orbHints?: Record<string, string>;
 }) {
   const stageRef = useRef<HTMLDivElement>(null);
   const ring = seats.some((seat) => seat.name.length > 10) ? WIDE_RING : RING;
@@ -124,12 +125,14 @@ export function DebateAgentGraph({
         {placed.map((node) => {
           const Logo = node.seat.model ? modelIconFor(node.seat.model) : LuBot;
           const modelName = node.seat.model ? describeModel(node.seat.model).name : null;
-          const title = modelName
-            ? `${node.seat.name} · ${modelName}`
-            : node.seat.name;
+          const hint = orbHints?.[node.seat.id] || modelName || undefined;
+          const named = orbLabels?.[node.seat.id] || (
+            hint ? `${node.seat.name}, ${hint}` : node.seat.name
+          );
           const classes = [
             "ioc-bubble-orb agent",
             activeSeat === node.seat.id ? "is-selected" : "",
+            node.y > CENTER_Y ? "is-tip-below" : "",
             orbTones?.[node.seat.id] ?? "",
           ].filter(Boolean).join(" ");
           const style = {
@@ -142,7 +145,7 @@ export function DebateAgentGraph({
                 <Logo size={17} aria-hidden="true" />
               </span>
               <span className="ioc-bubble-orb-label">
-                {showModelNames && modelName ? modelName : node.seat.name}
+                {node.seat.name}
               </span>
             </>
           );
@@ -152,10 +155,10 @@ export function DebateAgentGraph({
               type="button"
               onClick={() => onSelectSeat(node.seat.id)}
               className={classes}
-              aria-label={orbLabels?.[node.seat.id]}
+              aria-label={named}
               aria-expanded={activeSeat === node.seat.id}
               style={style}
-              title={title}
+              data-tip={hint}
               {...lightStar}
             >
               {body}
@@ -165,7 +168,7 @@ export function DebateAgentGraph({
               key={node.seat.id}
               className={classes}
               style={style}
-              title={title}
+              data-tip={hint}
               {...lightStar}
             >
               {body}

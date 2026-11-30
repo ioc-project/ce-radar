@@ -57,7 +57,7 @@ export function DebateChoiceOptions({ options, correctOptionId }: Pick<DebateSce
   if (!options?.length) return null;
 
   return (
-    <ul className="ioc-debate-options" aria-label="Answer options">
+    <ul className="ioc-debate-options" aria-label="User answers options">
       {options.map((option) => {
         const correct = option.id === correctOptionId;
         return (
@@ -79,7 +79,7 @@ export function DebateTaskCard({ scenario }: { scenario: DebateScenario }) {
       <DebateQuestionText text={scenario.question} />
       {scenario.options?.length ? (
         <div className="ioc-hairline mt-4 border-t pt-3">
-          <h3 className="ioc-kicker">Answer options</h3>
+          <h3 className="ioc-kicker">User answers options</h3>
           <DebateChoiceOptions options={scenario.options} correctOptionId={scenario.correctOptionId} />
         </div>
       ) : null}

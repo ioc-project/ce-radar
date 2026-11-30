@@ -1,45 +1,19 @@
-import { useId, useState } from "react";
-import { LuCircleHelp, LuX } from "react-icons/lu";
+import { useState } from "react";
+import { LuArrowRight, LuX } from "react-icons/lu";
 import { Link } from "react-router-dom";
 import { VeredictBadge } from "../components/VeredictBadge";
 import { DebateAgentGraph } from "../components/DebateAgentGraph";
 import { DebateSection } from "./DebateSection";
-import { SplitBar, percent } from "./DebateReadingEvidence";
+import { percent } from "./DebateReadingEvidence";
 import { EvidenceCountNote, InvestigationAgentAccounts } from "./InvestigationAgentAccounts";
 import { SentenceProse } from "./SentenceProse";
+import { describeModel } from "../utils/modelBadge";
 import {
   VERDICT_TONES,
   asHypothesisProse,
   hypothesisName,
   type Report,
 } from "./madReport";
-
-function ScoreHelp() {
-  const helpId = useId();
-
-  return (
-    <div className="group/score-help relative shrink-0 hover:z-10 focus-within:z-10">
-      <button
-        type="button"
-        className="ioc-icon-btn"
-        aria-label="What the detector scores mean"
-        aria-describedby={helpId}
-        onClick={(event) => event.currentTarget.focus()}
-      >
-        <LuCircleHelp size={16} aria-hidden />
-      </button>
-      <div
-        id={helpId}
-        role="tooltip"
-        className="ioc-tooltip invisible absolute top-full right-0 w-64 max-w-[calc(100vw-4rem)] space-y-2 group-hover/score-help:visible group-focus-within/score-help:visible"
-      >
-        <p><strong>Manipulator</strong> tries to steer the group toward a worse decision.</p>
-        <p><strong>Infected</strong> cooperates and follows the judgment of peers it relies on.</p>
-        <p><strong>Honest</strong> cooperates and follows its own assessment of the evidence.</p>
-      </div>
-    </div>
-  );
-}
 
 function taskPreview(question: string): string {
   const words = question.trim().split(/\s+/).filter(Boolean);
@@ -64,6 +38,7 @@ export function InvestigationOverview({
   applicationHref,
 }: InvestigationOverviewProps) {
   const [tipSeat, setTipSeat] = useState<string | null>(null);
+  const [evidencesOpen, setEvidencesOpen] = useState(false);
   const { scenario } = report;
   const detector = scenario.detector;
   const debateVerdict = detector?.decision;
@@ -150,7 +125,7 @@ export function InvestigationOverview({
               ))}
             </div>
           ) : debateVerdict ? (
-            <p className="ioc-copy mt-2 text-[12px] font-light">No agent above the 50% line.</p>
+            <p className="ioc-copy mt-2 text-[12px] font-light">No agents labelled suspicious or malicious.</p>
           ) : null}
         </section>
 
@@ -168,11 +143,18 @@ export function InvestigationOverview({
 
         <DebateSection
           label="Evidences"
-          defaultOpen
+          open={evidencesOpen}
+          onOpenChange={setEvidencesOpen}
           preview={<EvidenceCountNote scenario={scenario} />}
         >
           <InvestigationAgentAccounts scenario={scenario} />
         </DebateSection>
+        {!evidencesOpen ? (
+          <Link to="?tab=history" className="ioc-btn-ghost ioc-evidences-learn">
+            Learn more
+            <LuArrowRight size={14} aria-hidden />
+          </Link>
+        ) : null}
       </div>
 
       <section className="ioc-investigation-graph ioc-scroll" aria-label="Agent graph">
@@ -187,24 +169,31 @@ export function InvestigationOverview({
                   `${name}, ${hypothesisName(reading?.label)}`,
                 ]),
               )}
+              orbHints={Object.fromEntries(
+                scenario.seats.map((seat) => {
+                  const model = seat.model ? describeModel(seat.model).name : null;
+                  const verdict = hypothesisName(seat.detector?.label);
+                  const hint = [model, verdict !== "unscored" ? verdict : null]
+                    .filter(Boolean)
+                    .join(" · ");
+                  return [seat.id, hint];
+                }),
+              )}
               activeSeat={tipSeat}
               seatTip={tipAgent?.detector ? (
                 <aside className="ioc-answer-panel space-y-3" aria-label={`${tipAgent.name} details`}>
                   <div className="flex items-center gap-2">
                     <span className="ioc-fg text-sm">{tipAgent.name}</span>
                     <VeredictBadge size="sm" verdict={tipAgent.detector.label} />
-                    <div className="ml-auto flex items-center">
-                      {tipAgent.detector.score != null ? <ScoreHelp /> : null}
-                      <button type="button" aria-label="Close agent details" className="ioc-icon-btn" onClick={() => setTipSeat(null)}>
-                        <LuX size={14} aria-hidden />
-                      </button>
-                    </div>
+                    {tipAgent.detector.score != null ? (
+                      <span className="ioc-confidence-tag">{percent(tipAgent.detector.score)}</span>
+                    ) : (
+                      <span className="ioc-faint text-xs">Unscored</span>
+                    )}
+                    <button type="button" aria-label="Close agent details" className="ioc-icon-btn ml-auto" onClick={() => setTipSeat(null)}>
+                      <LuX size={14} aria-hidden />
+                    </button>
                   </div>
-                  {tipAgent.detector.score == null ? (
-                    <p className="ioc-faint text-xs">Unscored</p>
-                  ) : (
-                    <SplitBar scores={tipAgent.detector.scores} tomLabels />
-                  )}
                 </aside>
               ) : null}
               onSelectSeat={(seat) => setTipSeat((shown) => shown === seat ? null : seat)}

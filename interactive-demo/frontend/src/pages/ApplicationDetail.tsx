@@ -51,7 +51,7 @@ export function ApplicationDetail() {
 
   return (
     <Layout pageTitle={application?.name ?? "Application"}>
-      <div className="flex flex-col gap-5 py-2">
+      <div className="flex flex-col gap-7 py-4">
         <div className="flex flex-col items-start gap-4 md:grid md:grid-cols-[minmax(0,1fr)_17rem_minmax(0,1fr)] md:items-center">
           <div className="min-w-0 max-w-[26rem]">
             <button
@@ -71,7 +71,6 @@ export function ApplicationDetail() {
                 seats={largestTeam}
                 ariaLabel={largestTeam.map((seat) =>
                   `${seat.name}${seat.model ? `, ${describeModel(seat.model).name}` : ""}`).join(". ")}
-                showModelNames
                 activeSeat={tipSeat}
                 onSelectSeat={(seat) => setTipSeat((shown) => shown === seat ? null : seat)}
                 orbLabels={Object.fromEntries(

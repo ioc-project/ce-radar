@@ -29,7 +29,7 @@ interface LayoutProps {
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
   `ioc-nav-link ${isActive ? "ioc-nav-link-active" : ""}`;
 
-const BRAND_TITLE = "Rogue Agents Detection, Attribution, and Response";
+export const BRAND_TITLE = "Rogue Agents Detection, Attribution, and Response";
 
 function BrandMark() {
   const ref = useRef<HTMLAnchorElement>(null);
@@ -82,7 +82,7 @@ export function Layout({
   breadcrumbs,
   pageActions,
   isFullWidth = false,
-  wideContent = false,
+  wideContent: _wideContent = false,
   headerAction,
 }: LayoutProps) {
   const { investigations } = useInvestigations();
@@ -116,7 +116,7 @@ export function Layout({
       <div className="ioc-rainbow shrink-0" />
 
       <header className="ioc-header sticky top-0 z-[60] h-[48px] shrink-0">
-        <div className="flex h-full items-center gap-0 px-2 py-0 sm:px-6">
+        <div className="ioc-container flex h-full items-center gap-0 px-2 py-0 sm:px-6">
           <BrandMark />
           <div className="mx-1 hidden h-5 w-px shrink-0 bg-[color:var(--ioc-glass-border)] sm:block" />
           <nav aria-label="Main navigation" className="ioc-scroll ml-1 flex h-full min-w-0 items-stretch overflow-x-auto whitespace-nowrap">
@@ -167,36 +167,30 @@ export function Layout({
       </header>
 
       {pageTitle || breadcrumbs?.length || pageActions ? (
-        <div className="ioc-page-bar ioc-page-bar-sticky flex w-full items-center gap-3">
-          <div className="min-w-0 flex-1">
-            {breadcrumbs?.length ? (
-              <div className="px-6 py-2">
-                <Breadcrumbs items={breadcrumbs} />
+        <div className="ioc-page-bar ioc-page-bar-sticky">
+          <div className="ioc-container flex w-full items-center gap-3">
+            <div className="min-w-0 flex-1">
+              {breadcrumbs?.length ? (
+                <div className="px-6 py-2">
+                  <Breadcrumbs items={breadcrumbs} />
+                </div>
+              ) : pageTitle ? (
+                <PageTitle title={pageTitle} />
+              ) : null}
+            </div>
+            {pageActions ? (
+              <div className="flex shrink-0 items-center gap-2 px-6 py-2">
+                {pageActions}
               </div>
-            ) : pageTitle ? (
-              <PageTitle title={pageTitle} />
             ) : null}
           </div>
-          {pageActions ? (
-            <div className="flex shrink-0 items-center gap-2 px-6 py-2">
-              {pageActions}
-            </div>
-          ) : null}
         </div>
       ) : null}
 
       {investigationDialog}
 
       <main className="flex w-full flex-1 flex-col">
-        <div
-          className={
-            isFullWidth
-              ? "w-full"
-              : wideContent
-                ? "mx-auto w-[90%] p-6"
-                : "mx-auto w-full max-w-[1390px] p-6 xl:max-w-[1680px] 2xl:max-w-[1920px]"
-          }
-        >
+        <div className={isFullWidth ? "ioc-container" : "ioc-container px-8 py-8"}>
           {children}
         </div>
       </main>

@@ -62,7 +62,7 @@ export function Applications() {
 
   return (
     <Layout pageTitle="Applications">
-      <div className="flex flex-col gap-8 py-2">
+      <div className="flex flex-col gap-10 py-4">
         <div>
           <h1 className="ioc-title text-3xl md:text-4xl">Application portfolio</h1>
           <p className="ioc-copy mt-3 text-[15px]">
@@ -70,7 +70,7 @@ export function Applications() {
           </p>
         </div>
 
-        <div className="relative z-10 grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <div className="relative z-10 grid grid-cols-2 gap-5 sm:grid-cols-3">
           <StatWidget
             label="Apps"
             value={applications.length}
@@ -96,7 +96,7 @@ export function Applications() {
             <p className="ioc-copy">No applications yet.</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+          <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
             {cards.map(
               ({
                 app,

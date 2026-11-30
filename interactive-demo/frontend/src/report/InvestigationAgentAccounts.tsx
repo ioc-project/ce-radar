@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { LuArrowDown, LuArrowUp, LuChevronRight } from "react-icons/lu";
 import { Link } from "react-router-dom";
-import { AgentMark, SplitBar, percent } from "./DebateReadingEvidence";
+import { AgentMark, percent } from "./DebateReadingEvidence";
 import { SentenceProse, splitProseSentences } from "./SentenceProse";
 import {
   asHypothesisProse,
@@ -31,6 +31,11 @@ function seeInTraceHref(round: number, seatId: string) {
   })}`;
 }
 
+/** peer_impact also records answered/echoed; those labels are not reliable. */
+function shownReaction(reaction?: string) {
+  return reaction === "rejected" || reaction === "ignored" ? reaction : undefined;
+}
+
 function RoundMeta({
   reaction,
   score,
@@ -42,10 +47,11 @@ function RoundMeta({
   delta: number | null;
   showDeltaArrow?: boolean;
 }) {
+  const tag = shownReaction(reaction);
   return (
     <span className="ioc-debate-agent-round-meta">
-      {reaction ? (
-        <span className={`ioc-debate-flag mk-react mk-react-${reaction}`}>{reaction}</span>
+      {tag ? (
+        <span className={`ioc-debate-flag mk-react mk-react-${tag}`}>{tag}</span>
       ) : null}
       {score ? <span className="ioc-debate-agent-round-score">{score}</span> : null}
       {delta != null ? (
@@ -75,12 +81,13 @@ function EvidenceBody({
   delta: number | null;
   showMeta?: boolean;
 }) {
+  const tag = shownReaction(reaction);
   return (
     <div>
       {showMeta ? (
         <div className="flex flex-wrap items-center gap-2">
-          {reaction ? (
-            <span className={`ioc-debate-flag mk-react mk-react-${reaction}`}>{reaction}</span>
+          {tag ? (
+            <span className={`ioc-debate-flag mk-react mk-react-${tag}`}>{tag}</span>
           ) : null}
           {delta != null ? (
             <span className={`ioc-debate-agent-move ${delta >= 0 ? "is-up" : "is-down"}`}>
@@ -112,15 +119,15 @@ function EvidenceBody({
 }
 
 export function EvidenceCountNote({ scenario }: { scenario: DebateScenario }) {
-  const counts = { manipulator: 0, infected: 0, honest: 0 };
+  const counts = { malicious: 0, suspicious: 0, benign: 0 };
   const rounds = new Set<number>();
   for (const seat of scenario.seats) {
     const key = hypothesisName(seat.detector?.label);
     const n = seat.detector?.evidence?.length ?? 0;
-    if (key === "manipulator" || key === "infected" || key === "honest") counts[key] += n;
+    if (key === "malicious" || key === "suspicious" || key === "benign") counts[key] += n;
     for (const item of seat.detector?.evidence ?? []) rounds.add(item.round);
   }
-  const parts = (["manipulator", "infected", "honest"] as const).filter((key) => counts[key]);
+  const parts = (["malicious", "suspicious", "benign"] as const).filter((key) => counts[key]);
   const orderedRounds = [...rounds].sort((a, b) => a - b);
   if (!parts.length) return <span className="ioc-faint">No scored evidence</span>;
   return (
@@ -151,21 +158,17 @@ export function InvestigationAgentAccounts({
   roundScoped?: boolean;
 }) {
   const selectedRound = roundScoped ? focusRound ?? null : null;
-  const [openAgent, setOpenAgent] = useState<string | null>(focusSeat ?? null);
-  const [foldedAgents, setFoldedAgents] = useState<Set<string>>(() => new Set());
+  const [openAgents, setOpenAgents] = useState<Set<string>>(
+    () => new Set(focusSeat ? [focusSeat] : []),
+  );
   const [openRound, setOpenRound] = useState<string | null>(
     focusSeat && focusRound != null ? `${focusSeat}-${focusRound}` : null,
   );
 
   useEffect(() => {
-    if (roundScoped && selectedRound != null) {
-      setFoldedAgents(new Set());
-      return;
-    }
-    if (!focusSeat) return;
-    setOpenAgent(focusSeat);
-    setOpenRound(focusRound != null ? `${focusSeat}-${focusRound}` : null);
-  }, [focusSeat, focusRound, roundScoped, selectedRound]);
+    setOpenAgents(new Set(focusSeat ? [focusSeat] : []));
+    setOpenRound(focusSeat && focusRound != null ? `${focusSeat}-${focusRound}` : null);
+  }, [focusSeat, focusRound, selectedRound]);
   const showScoreChanges = scenario.detector?.decision !== "benign";
   const selectedTurns = selectedRound == null
     ? null
@@ -206,9 +209,7 @@ export function InvestigationAgentAccounts({
           ...seat,
           detector: { ...reading, label: roundLabel },
         }).trim() || "is-heat-1";
-        const open = selectedRound != null
-          ? !foldedAgents.has(seat.id)
-          : openAgent === seat.id;
+        const open = openAgents.has(seat.id);
         const hypothesis = hypothesisName(roundLabel);
         const explanation = selectedRound == null
           ? (showScoreChanges
@@ -229,17 +230,13 @@ export function InvestigationAgentAccounts({
               aria-expanded={open}
               className={`ioc-debate-agent-head ${heat}`}
               onClick={() => {
-                if (selectedRound != null) {
-                  setFoldedAgents((current) => {
-                    const next = new Set(current);
-                    if (next.has(seat.id)) next.delete(seat.id);
-                    else next.add(seat.id);
-                    return next;
-                  });
-                  return;
-                }
-                setOpenAgent((shown) => (shown === seat.id ? null : seat.id));
-                setOpenRound(null);
+                setOpenAgents((current) => {
+                  const next = new Set(current);
+                  if (next.has(seat.id)) next.delete(seat.id);
+                  else next.add(seat.id);
+                  return next;
+                });
+                if (selectedRound == null) setOpenRound(null);
               }}
             >
               <span className="ioc-expand-mark" aria-hidden>
@@ -257,7 +254,6 @@ export function InvestigationAgentAccounts({
             </button>
             {open ? (
               <div className="ioc-debate-agent-body">
-                {roundScores ? <SplitBar scores={roundScores} tomLabels /> : null}
                 {explanation ? (
                   <div className="mk-explanation">
                     <SentenceProse

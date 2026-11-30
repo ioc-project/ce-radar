@@ -215,6 +215,12 @@ input:disabled,
   color: var(--ioc-text);
 }
 
+.ioc-container {
+  width: 100%;
+  max-width: 90rem;
+  margin-inline: auto;
+}
+
 .ioc-shell::before {
   content: "";
   position: fixed;
@@ -447,6 +453,12 @@ body::-webkit-scrollbar {
   box-shadow: none;
 }
 
+.ioc-evidences-learn {
+  justify-self: start;
+  width: max-content;
+  margin-top: 0.15rem;
+}
+
 .ioc-investigation-overview {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -503,7 +515,8 @@ body::-webkit-scrollbar {
 }
 
 .ioc-investigation-agent-graph .ioc-bubble-graph {
-  padding-bottom: 0.5rem;
+  padding: 1.15rem 0 1.25rem;
+  overflow: visible;
 }
 
 .ioc-investigation-agent-graph .ioc-bubble-graph.is-vertical .ioc-bubble-stage {
@@ -1847,6 +1860,31 @@ button.ioc-chat-toggle:focus-visible .ioc-chat-chevron {
   opacity: 0.5;
 }
 
+.ioc-round-chip.is-play {
+  padding-inline: 0.7rem;
+  border-color: color-mix(in srgb, var(--ioc-kicker) 70%, var(--ioc-glass-border));
+  background: color-mix(in srgb, var(--ioc-kicker) 20%, transparent);
+  color: var(--ioc-text);
+  font-size: 12px;
+  box-shadow: 0 0 12px color-mix(in srgb, var(--ioc-kicker) 30%, transparent);
+}
+
+.ioc-round-chip.is-play:hover {
+  border-color: var(--ioc-kicker);
+  background: color-mix(in srgb, var(--ioc-kicker) 28%, transparent);
+  color: var(--ioc-text);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--ioc-kicker) 42%, transparent);
+}
+
+.ioc-round-chip.is-play.is-active {
+  border-color: var(--ioc-kicker);
+  background: color-mix(in srgb, var(--ioc-kicker) 30%, transparent);
+  color: var(--ioc-text);
+  box-shadow:
+    0 0 16px color-mix(in srgb, var(--ioc-kicker) 46%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--ioc-kicker) 45%, transparent);
+}
+
 /* Recorded debates -------------------------------------------------------- */
 
 /* The influence graph borrows the component graph's orbs and connectors so the
@@ -1877,8 +1915,7 @@ button.ioc-chat-toggle:focus-visible .ioc-chat-chevron {
   color: color-mix(in srgb, var(--ioc-kicker) 70%, transparent);
 }
 
-/* The detector's mind over the run: one line per agent against the flag it
-   has to cross. Bands rather than gridlines, so height reads as a verdict.
+/* The detector's mind over the run: one line per agent, score over rounds.
    The drawing is stretched to the column; everything that has to stay
    legible — the scales, the key and the points you can hover — is laid out
    over it in HTML rather than inside the SVG. */
@@ -1935,25 +1972,6 @@ button.ioc-chat-toggle:focus-visible .ioc-chat-chevron {
   stroke-dasharray: 4 3;
 }
 
-.ioc-score-metrics {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem;
-}
-
-.ioc-score-metrics .ioc-round-chip {
-  gap: 0.45rem;
-}
-
-.ioc-score-metric-mark {
-  display: inline-block;
-  width: 0.85rem;
-  height: 2px;
-  border-radius: 1px;
-  flex-shrink: 0;
-}
-
 .ioc-score-line {
   stroke-width: 1.6;
   stroke-linecap: round;
@@ -2001,11 +2019,6 @@ button.ioc-chat-toggle:focus-visible .ioc-chat-chevron {
 .ioc-score-axis.is-bottom {
   top: 100%;
   color: var(--ioc-heat-1);
-}
-
-.ioc-score-chart:not(.is-manipulator) .ioc-score-axis.is-top,
-.ioc-score-chart:not(.is-manipulator) .ioc-score-axis.is-bottom {
-  color: var(--ioc-faint);
 }
 
 /* One target per score, sitting on the line it belongs to and visible, so
@@ -2118,9 +2131,9 @@ button.ioc-chat-toggle:focus-visible .ioc-chat-chevron {
 }
 
 .ioc-score-key {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem 0.4rem;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.35rem;
   margin: 0 0 0 3rem;
   padding: 0;
   list-style: none;
@@ -2129,16 +2142,23 @@ button.ioc-chat-toggle:focus-visible .ioc-chat-chevron {
   font-weight: 300;
 }
 
+.ioc-score-key > li {
+  min-width: 0;
+}
+
 .ioc-score-key button {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
+  width: 100%;
+  min-width: 0;
+  gap: 0.28rem;
   border: 1px solid var(--ioc-glass-border);
   border-radius: 999px;
-  padding: 0.2rem 0.55rem;
+  padding: 0.2rem 0.4rem;
   background: transparent;
   color: var(--ioc-text);
   font: inherit;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -2672,8 +2692,49 @@ html[data-theme="light"] .ioc-debate-graph .ioc-bubble-arrow.is-on.is-toned {
 .ioc-score-dot[data-tip]:hover::after,
 .ioc-score-dot[data-tip]:focus-visible::after,
 .ioc-vote-cell[data-tip]:hover::after,
-.ioc-vote-cell[data-tip]:focus-visible::after {
+.ioc-vote-cell[data-tip]:focus-visible::after,
+.ioc-debate-graph .ioc-bubble-orb[data-tip]:hover::after,
+.ioc-debate-graph .ioc-bubble-orb[data-tip]:focus-visible::after {
   opacity: 1;
+}
+
+.ioc-debate-graph .ioc-bubble-orb[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 0.45rem);
+  transform: translateX(-50%);
+  z-index: 50;
+  width: max-content;
+  max-width: 11rem;
+  border: 1px solid var(--ioc-glass-border);
+  border-radius: 0.4rem;
+  padding: 0.35rem 0.55rem;
+  background: color-mix(in srgb, var(--ioc-bg) 88%, #0a3040);
+  box-shadow: 0 0 18px rgba(0, 0, 0, 0.45);
+  color: var(--ioc-text);
+  font-size: 11px;
+  font-weight: 300;
+  line-height: 1.35;
+  text-align: center;
+  white-space: normal;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+
+.ioc-debate-graph .ioc-bubble-orb.is-tip-below[data-tip]::after {
+  top: calc(100% + 0.45rem);
+  bottom: auto;
+}
+
+.ioc-debate-graph .ioc-bubble-orb[data-tip]:hover,
+.ioc-debate-graph .ioc-bubble-orb[data-tip]:focus-visible {
+  z-index: 50;
+}
+
+.ioc-debate-graph .ioc-bubble-orb.is-selected[data-tip]::after {
+  opacity: 0;
 }
 
 /* The hovered cell paints its tooltip over its neighbours. */
@@ -3177,15 +3238,18 @@ html[data-theme="light"] .ioc-debate-graph .ioc-bubble-arrow.is-on.is-toned {
   background: currentColor;
 }
 
-.mk-ev-count.is-honest {
+.mk-ev-count.is-honest,
+.mk-ev-count.is-benign {
   color: var(--ioc-heat-1);
 }
 
-.mk-ev-count.is-infected {
+.mk-ev-count.is-infected,
+.mk-ev-count.is-suspicious {
   color: var(--ioc-heat-2);
 }
 
-.mk-ev-count.is-manipulator {
+.mk-ev-count.is-manipulator,
+.mk-ev-count.is-malicious {
   color: var(--ioc-heat-4);
 }
 
@@ -3231,6 +3295,16 @@ html[data-theme="light"] .ioc-debate-graph .ioc-bubble-arrow.is-on.is-toned {
   font-weight: 300;
   line-height: 1.6;
   white-space: pre-wrap;
+}
+
+.ioc-user-task-options {
+  margin-top: 1.15rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--ioc-glass-border);
+}
+
+.ioc-user-task-options .ioc-debate-options {
+  margin-top: 0.65rem;
 }
 
 .ioc-debate-options {
@@ -4108,7 +4182,8 @@ html[data-theme="light"] .ioc-orb-tip .ioc-answer-panel {
 }
 
 .ioc-application-agent-star .ioc-bubble-graph.ioc-debate-graph {
-  padding: 0;
+  padding: 1.6rem 0 1.4rem;
+  overflow: visible;
 }
 
 .ioc-application-agent-star .ioc-bubble-stage .ioc-bubble-orb.agent {
@@ -4617,10 +4692,10 @@ body.ioc-touring {
   position: fixed;
   z-index: 82;
   pointer-events: auto;
-  width: min(24rem, calc(100vw - 2rem));
-  padding: 1.15rem 2.6rem 1.2rem 1.25rem;
+  width: min(26rem, calc(100vw - 2.5rem));
+  padding: 1.4rem 2.8rem 1.45rem 1.45rem;
   border: 1px solid var(--ioc-glass-border);
-  border-radius: 0.85rem;
+  border-radius: 1rem;
   background: color-mix(in srgb, var(--ioc-bg) 92%, #041820);
   color: var(--ioc-text);
   box-shadow:
@@ -4658,7 +4733,50 @@ body.ioc-touring {
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  width: min(28rem, calc(100vw - 2rem));
+  width: min(34rem, calc(100vw - 2.5rem));
+  padding: 2.4rem 2.1rem 2.15rem;
+  text-align: center;
+}
+
+.ioc-tour-welcome .ioc-tour-close {
+  top: 0.9rem;
+  right: 0.9rem;
+}
+
+.ioc-tour-welcome-art {
+  display: block;
+  width: 9.75rem;
+  height: 9.75rem;
+  margin: 0.15rem auto 1.45rem;
+}
+
+.ioc-tour-welcome-title {
+  margin-top: 0.7rem;
+  font-size: 1.85rem;
+  line-height: 1.15;
+}
+
+.ioc-tour-welcome-name {
+  margin: 0.7rem auto 0;
+  max-width: 22rem;
+  color: var(--ioc-kicker);
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  line-height: 1.45;
+}
+
+.ioc-tour-welcome-body {
+  margin: 1.25rem auto 0;
+  max-width: 28.5rem;
+  font-size: 15px;
+  line-height: 1.65;
+}
+
+.ioc-tour-welcome-actions {
+  justify-content: center;
+  gap: 0.85rem;
+  margin-top: 1.85rem;
 }
 
 .ioc-run-overlay {

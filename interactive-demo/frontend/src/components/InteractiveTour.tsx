@@ -6,8 +6,26 @@ import {
   ensureCompletedInvestigation,
   investigationIdFor,
 } from "../cms/investigationRuns";
+import { BRAND_TITLE } from "./Layout";
 
 export const INTERACTIVE_TOUR_EVENT = "radar:interactive-tour";
+const WELCOME_KEY = "radar:welcome-seen:v1";
+
+function hasSeenWelcome(): boolean {
+  try {
+    return window.localStorage.getItem(WELCOME_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function markWelcomeSeen(): void {
+  try {
+    window.localStorage.setItem(WELCOME_KEY, "1");
+  } catch {
+    // Private mode can block localStorage; the invite still closes.
+  }
+}
 
 type StepId =
   | "welcome"
@@ -30,8 +48,8 @@ interface Step {
 const STEPS: Step[] = [
   {
     id: "welcome",
-    title: "Welcome",
-    body: "This short walkthrough opens an application, a recorded trace, starts an investigation, then reads the verdict and its tabs.",
+    title: "Welcome to RADAR",
+    body: "Take a short walkthrough of applications, traces, and how an investigation is read — or skip and look around on your own.",
   },
   {
     id: "app",
@@ -90,6 +108,79 @@ interface Hole {
   width: number;
   height: number;
   radius: number;
+}
+
+function WelcomeRadarArt() {
+  const nodes = [
+    [120, 28],
+    [192, 68],
+    [192, 172],
+    [120, 212],
+    [48, 172],
+    [48, 68],
+  ];
+  return (
+    <svg
+      viewBox="0 0 240 240"
+      className="ioc-tour-welcome-art"
+      aria-hidden="true"
+      fill="none"
+    >
+      <defs>
+        <linearGradient id="tour-radar-beam" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#04a4ca" stopOpacity="0.2" />
+          <stop offset="50%" stopColor="#7ddcf0" stopOpacity="0.95" />
+          <stop offset="100%" stopColor="#04a4ca" stopOpacity="0.2" />
+        </linearGradient>
+        <filter id="tour-radar-soft" x="-80%" y="-80%" width="260%" height="260%">
+          <feGaussianBlur stdDeviation="6" />
+        </filter>
+      </defs>
+      <circle
+        className="ioc-landing-constellation-glow"
+        cx="120"
+        cy="120"
+        r="36"
+        fill="rgba(125,220,240,0.22)"
+        filter="url(#tour-radar-soft)"
+      />
+      <circle cx="120" cy="120" r="92" stroke="rgba(154,216,234,0.22)" strokeWidth="1.4" />
+      <circle
+        cx="120"
+        cy="120"
+        r="58"
+        fill="rgba(4,164,202,0.06)"
+        stroke="rgba(125,220,240,0.32)"
+        strokeWidth="1.4"
+      />
+      {nodes.map(([x, y]) => (
+        <line
+          key={`l-${x}-${y}`}
+          x1="120"
+          y1="120"
+          x2={x}
+          y2={y}
+          stroke="url(#tour-radar-beam)"
+          strokeWidth="1.5"
+        />
+      ))}
+      {nodes.map(([x, y], i) => (
+        <g key={`n-${x}-${y}`}>
+          <circle
+            className="ioc-landing-constellation-glow"
+            cx={x}
+            cy={y}
+            r="14"
+            fill="rgba(4,164,202,0.18)"
+            filter="url(#tour-radar-soft)"
+            style={{ animationDelay: `${i * 0.45}s` }}
+          />
+          <circle cx={x} cy={y} r="7" fill="#e8fbff" />
+        </g>
+      ))}
+      <circle cx="120" cy="120" r="10" fill="#7ddcf0" />
+    </svg>
+  );
 }
 
 function readAttr(selector: string, name: string): string {
@@ -168,7 +259,7 @@ export function InteractiveTour() {
   const goTo = useCallback(async (nextIndex: number) => {
     const next = STEPS[nextIndex];
     rememberTargets();
-    if (next.id === "app" || next.id === "welcome") {
+    if (next.id === "app") {
       if (location.pathname !== "/applications") {
         navigate("/applications");
       }
@@ -214,13 +305,27 @@ export function InteractiveTour() {
   }, [location.pathname, navigate, rememberTargets]);
 
   const close = useCallback(() => {
+    markWelcomeSeen();
     setIndex(null);
     setHole(null);
   }, []);
 
+  const startWalkthrough = useCallback(() => {
+    markWelcomeSeen();
+    void goTo(1);
+  }, [goTo]);
+
+  const offeredWelcome = useRef(false);
+  useEffect(() => {
+    if (offeredWelcome.current || hasSeenWelcome()) return;
+    offeredWelcome.current = true;
+    void goTo(0);
+  }, [goTo]);
+
   useEffect(() => {
     function onStart() {
-      void goTo(0);
+      markWelcomeSeen();
+      void goTo(1);
     }
     window.addEventListener(INTERACTIVE_TOUR_EVENT, onStart);
     return () => window.removeEventListener(INTERACTIVE_TOUR_EVENT, onStart);
@@ -251,16 +356,17 @@ export function InteractiveTour() {
         close();
       } else if (event.key === "ArrowRight") {
         event.preventDefault();
-        if (index != null && index < STEPS.length - 1) void goTo(index + 1);
+        if (index === 0) startWalkthrough();
+        else if (index != null && index < STEPS.length - 1) void goTo(index + 1);
         else close();
       } else if (event.key === "ArrowLeft") {
         event.preventDefault();
-        if (index != null && index > 0) void goTo(index - 1);
+        if (index != null && index > 1) void goTo(index - 1);
       }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [running, index, goTo, close]);
+  }, [running, index, goTo, close, startWalkthrough]);
 
   if (!running || !step || typeof document === "undefined") {
     return null;
@@ -281,17 +387,29 @@ export function InteractiveTour() {
 
       <div
         className={welcome ? "ioc-tour-welcome" : "ioc-tour-tip"}
+        data-tour={welcome ? "welcome" : undefined}
         style={welcome ? undefined : tipStyle(hole)}
       >
-        <button type="button" className="ioc-tour-close" aria-label="End tour" onClick={close}>
+        <button
+          type="button"
+          className="ioc-tour-close"
+          aria-label={welcome ? "Skip" : "End tour"}
+          onClick={close}
+        >
           <LuX size={16} />
         </button>
+        {welcome ? <WelcomeRadarArt /> : null}
         <p className="ioc-kicker">
-          {welcome ? "Interactive tour" : `${index} / ${STEPS.length - 1}`}
+          {welcome ? "Getting started" : `${index} / ${STEPS.length - 1}`}
         </p>
-        <h2 id="ioc-tour-title" className="ioc-title mt-1 text-xl">{step.title}</h2>
-        <p className="ioc-copy mt-2 text-[14px] leading-relaxed">{step.body}</p>
-        <div className="mt-4 flex flex-wrap items-center gap-2">
+        <h2 id="ioc-tour-title" className={`ioc-title${welcome ? " ioc-tour-welcome-title" : " mt-1 text-xl"}`}>
+          {step.title}
+        </h2>
+        {welcome ? <p className="ioc-tour-welcome-name">{BRAND_TITLE}</p> : null}
+        <p className={`ioc-copy leading-relaxed${welcome ? " ioc-tour-welcome-body" : " mt-2 text-[14px]"}`}>
+          {step.body}
+        </p>
+        <div className={`flex flex-wrap items-center${welcome ? " ioc-tour-welcome-actions" : " mt-4 gap-2"}`}>
           {welcome ? (
             <>
               <button type="button" className="ioc-btn-ghost" onClick={close}>
@@ -299,10 +417,11 @@ export function InteractiveTour() {
               </button>
               <button
                 type="button"
-                className="ioc-btn-primary ioc-btn-glow ml-auto"
-                onClick={() => void goTo(1)}
+                className="ioc-btn-primary ioc-btn-glow"
+                data-tour="welcome-start"
+                onClick={startWalkthrough}
               >
-                Start tour
+                Walkthrough
                 <LuArrowRight size={14} aria-hidden />
               </button>
             </>
@@ -311,8 +430,8 @@ export function InteractiveTour() {
               <button
                 type="button"
                 className="ioc-btn-ghost"
-                disabled={index <= 0}
-                onClick={() => void goTo(Math.max(0, (index ?? 1) - 1))}
+                disabled={index <= 1}
+                onClick={() => void goTo(Math.max(1, (index ?? 1) - 1))}
               >
                 <LuArrowLeft size={14} aria-hidden />
                 Back

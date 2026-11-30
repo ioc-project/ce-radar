@@ -9,10 +9,7 @@ import {
 
 const W = 360;
 const H = 144;
-const THRESHOLD = 0.5;
-const METRICS = ["honest", "infected", "manipulator"] as const;
-
-type ScoreMetric = (typeof METRICS)[number];
+const SCORE_KEY = "manipulator";
 
 function across(index: number, count: number): number {
   return count < 2 ? 0.5 : index / (count - 1);
@@ -30,49 +27,35 @@ function capitalize(label: string): string {
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
-function scoreOf(
-  scores: Record<string, number> | undefined,
-  key: ScoreMetric,
-): number | undefined {
-  if (!scores) return undefined;
-  if (key === "infected") {
-    const value = scores.infected ?? scores.influenced;
-    return value;
-  }
-  return scores[key];
+function scoreOf(scores: Record<string, number> | undefined): number | undefined {
+  return scores?.[SCORE_KEY];
 }
 
-function changeOf(
-  change: Record<string, number> | null | undefined,
-  key: ScoreMetric,
-): number | undefined {
-  if (!change) return undefined;
-  if (key === "infected") return change.infected ?? change.influenced;
-  return change[key];
+function changeOf(change: Record<string, number> | null | undefined): number | undefined {
+  return change?.[SCORE_KEY];
 }
 
 function tomHue(label: string | null | undefined): string {
   return labelHue(hypothesisName(label));
 }
 
-function gradientId(traceId: string, seatId: string, metric: ScoreMetric): string {
-  return `ioc-score-${metric}-${traceId}-${seatId}`.replace(/[^\w-]/g, "");
+function gradientId(traceId: string, seatId: string): string {
+  return `ioc-score-${traceId}-${seatId}`.replace(/[^\w-]/g, "");
 }
 
 function sharedPrior(
   rounds: readonly DebateRound[],
   agentCount: number,
-  key: ScoreMetric,
 ): { round: number; score: number } | undefined {
   const firstScoredIndex = rounds.findIndex(({ turns }) =>
-    turns.some((turn) => scoreOf(turn.detector?.scores, key) != null),
+    turns.some((turn) => scoreOf(turn.detector?.scores) != null),
   );
   const previous = rounds[firstScoredIndex - 1];
   const firstScored = rounds[firstScoredIndex];
   if (!previous || !firstScored || firstScored.turns.length !== agentCount) return;
   const priors = firstScored.turns.map(({ detector }) => {
-    const score = scoreOf(detector?.scores, key);
-    const change = changeOf(detector?.change, key);
+    const score = scoreOf(detector?.scores);
+    const change = changeOf(detector?.change);
     return score == null || change == null ? NaN : score - change;
   });
   const score = priors[0];
@@ -92,12 +75,11 @@ export function DebateScoreChart({
   onSelectRound: (round: number) => void;
   onSelectPoint: (round: number, seatId: string) => void;
 }) {
-  const [metric, setMetric] = useState<ScoreMetric>("manipulator");
   const [litSeat, setLitSeat] = useState<string | null>(null);
   const rounds = scenario.rounds;
   const startingPrior = useMemo(
-    () => sharedPrior(rounds, scenario.seats.length, metric),
-    [rounds, scenario.seats.length, metric],
+    () => sharedPrior(rounds, scenario.seats.length),
+    [rounds, scenario.seats.length],
   );
   const roundNumbers = rounds.map(({ round }) => round);
 
@@ -106,7 +88,7 @@ export function DebateScoreChart({
     return scenario.seats.flatMap((seat) => {
       const samples = rounds.map((round) => {
         const reading = round.turns.find((entry) => entry.seat === seat.id)?.detector;
-        const score = scoreOf(reading?.scores, metric);
+        const score = scoreOf(reading?.scores);
         if (score == null) {
           if (startingPrior && round.round === startingPrior.round) {
             return { score: startingPrior.score, label: null, changedFrom: null };
@@ -120,19 +102,17 @@ export function DebateScoreChart({
       if (samples.every((sample) => sample === null)) return [];
       return [{ seat, samples }];
     });
-  }, [scenario.seats, rounds, startingPrior, metric]);
+  }, [scenario.seats, rounds, startingPrior]);
 
   if (series.length === 0 && !startingPrior) {
     return null;
   }
 
-  const thresholdY = down(THRESHOLD) * H;
   const checkpoint = rounds.find(({ round }) => round === selectedRound)
     ?? rounds[rounds.length - 1];
   const checkpointEvidence = new Map<string, number[]>(
     (checkpoint?.turns ?? []).map((turn) => [turn.seat, turn.detector?.keyRounds ?? []]),
   );
-  const isManipulator = metric === "manipulator";
 
   function emphasis(seatId: string) {
     if (!litSeat) return "";
@@ -140,62 +120,21 @@ export function DebateScoreChart({
   }
 
   return (
-    <figure className={`ioc-score-chart is-${metric}`}>
-      <div className="ioc-score-metrics" role="tablist" aria-label="Score">
-        {METRICS.map((id) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={metric === id}
-            onClick={() => setMetric(id)}
-            className={`ioc-round-chip is-wide${metric === id ? " is-active" : ""}`}
-          >
-            <span
-              className="ioc-score-metric-mark"
-              style={{ background: labelHue(id) }}
-              aria-hidden
-            />
-            {capitalize(id)}
-          </button>
-        ))}
-      </div>
-
-      <p className="ioc-score-axis-y">{capitalize(metric)} score</p>
+    <figure className="ioc-score-chart">
+      <p className="ioc-score-axis-y">Score</p>
       <div className="ioc-score-chart-plot">
         <svg
           viewBox={`0 0 ${W} ${H}`}
           className="ioc-score-chart-svg"
           preserveAspectRatio="none"
           role="img"
-          aria-label={`${capitalize(metric)} score for each agent after each round`}
+          aria-label="Score for each agent after each round"
         >
-          {isManipulator ? (
-            <>
-              <rect x={0} y={0} width={W} height={thresholdY} className="ioc-score-band is-flagged" />
-              <rect
-                x={0}
-                y={thresholdY}
-                width={W}
-                height={H - thresholdY}
-                className="ioc-score-band is-clear"
-              />
-              <line
-                x1={0}
-                x2={W}
-                y1={thresholdY}
-                y2={thresholdY}
-                className="ioc-score-flag"
-                vectorEffect="non-scaling-stroke"
-              />
-            </>
-          ) : null}
-
           <defs>
             {series.map(({ seat, samples }) => (
               <linearGradient
                 key={`grad-${seat.id}`}
-                id={gradientId(scenario.traceId, seat.id, metric)}
+                id={gradientId(scenario.traceId, seat.id)}
                 gradientUnits="userSpaceOnUse"
                 x1={0}
                 x2={W}
@@ -233,7 +172,7 @@ export function DebateScoreChart({
                 key={seat.id}
                 d={path}
                 fill="none"
-                stroke={`url(#${gradientId(scenario.traceId, seat.id, metric)})`}
+                stroke={`url(#${gradientId(scenario.traceId, seat.id)})`}
                 vectorEffect="non-scaling-stroke"
                 className={`ioc-score-line${emphasis(seat.id)}`}
               />
@@ -247,7 +186,7 @@ export function DebateScoreChart({
         {startingPrior ? (
           <span
             role="img"
-            aria-label={`Round ${startingPrior.round} · Shared starting score · ${capitalize(metric)} ${percent(startingPrior.score)}`}
+            aria-label={`Round ${startingPrior.round} · Shared starting score · ${percent(startingPrior.score)}`}
             className="ioc-score-dot is-prior is-start"
             style={{
               left: "0%",
@@ -268,7 +207,7 @@ export function DebateScoreChart({
             const tooltip = [
               seat.name,
               `Round ${round}`,
-              `${capitalize(metric)} ${percent(score)}`,
+              percent(score),
               label ? capitalize(hypothesisName(label)) : null,
               keyEvidence ? "Key evidence" : null,
             ].filter(Boolean).join(" · ");
