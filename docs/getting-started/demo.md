@@ -1,5 +1,7 @@
 # Demo: run the attack experiment
 
+This is the live demo: real debates through the running stack. For the offline, recorded demo that needs no setup, see the [interactive demo](../interactive-demo.md).
+
 `mad_attack_env/` is the test app of this repository. It runs multi-agent debates in which some agents are attackers, and sends the debates' events through the stack, so RADAR has real sessions to judge. This page walks through one run from start to finish. The flags and variables are listed in [Attack experiments](../operations/experiments.md).
 
 ## What the demo does

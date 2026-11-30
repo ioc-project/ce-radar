@@ -11,13 +11,18 @@ site_name: Cognition Engines / RADAR
 site_description: >-
   Rogue Agents Detection, Attribution, and Response: a Cognition Engine for the Cognition Fabric.
 # The one place the site address is written. Confirm it against the page_url the deploy job prints.
-site_url: https://cisco-eti.github.io/radar/
-repo_url: https://github.com/cisco-eti/radar
-repo_name: cisco-eti/radar
+site_url: https://ioc-project.github.io/ce-radar/
+repo_url: https://github.com/ioc-project/ce-radar
+repo_name: ioc-project/ce-radar
 edit_uri: edit/main/docs/
 
 # Not part of the site: the build's pinned dependencies, the provenance note of the copied assets, and the
 # repository's maintenance records.
+# demo/index.md is a placeholder that scripts/docs/build-site.sh replaces with the demo's build; it is a page
+# (so links to it pass the strict build) but not in the navigation.
+not_in_nav: |
+  demo/index.md
+
 exclude_docs: |
   requirements.txt
   assets/PROVENANCE.md
@@ -111,6 +116,8 @@ extra_css:
 # The tabs of the header banner.
 nav:
   - Overview: index.md
+  - Background: background.md
+  - Interactive demo: interactive-demo.md
   - Getting started:
       - getting-started/index.md
       - Run the container: getting-started/standalone.md

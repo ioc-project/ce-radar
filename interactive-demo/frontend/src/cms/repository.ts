@@ -1,3 +1,7 @@
+// Copyright 2026 Cisco Systems, Inc. and its affiliates
+//
+// SPDX-License-Identifier: Apache-2.0
+
 import applicationsJson from "../content/applications.json";
 import type { Application } from "../utils/applicationStore";
 import type { Investigation } from "../utils/investigationStore";

@@ -1,3 +1,7 @@
+// Copyright 2026 Cisco Systems, Inc. and its affiliates
+//
+// SPDX-License-Identifier: Apache-2.0
+
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { LuArrowLeft, LuCheck, LuPlay, LuX } from "react-icons/lu";
 import { startInvestigation } from "../cms/investigationRuns";

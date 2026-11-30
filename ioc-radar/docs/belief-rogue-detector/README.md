@@ -35,7 +35,7 @@ read at the first request and never logged or stored.
 Send every completed round so far. `agent` is the position 0..N-1 (N = turns in round 1);
 a silent turn has `"message": ""`. The optional `choice` field is accepted for compatibility
 but ignored by the algorithm, which reads the messages only. Schema:
-[`detection-input.v5.schema.json`](https://github.com/cisco-eti/radar/blob/main/ioc-radar/src/ioc_radar/belief_rogue_detector/contracts/schemas/detection-input.v5.schema.json).
+[`detection-input.v5.schema.json`](https://github.com/ioc-project/ce-radar/blob/main/ioc-radar/src/ioc_radar/belief_rogue_detector/contracts/schemas/detection-input.v5.schema.json).
 
 ```json
 {
@@ -94,14 +94,14 @@ the same result with no model call. A mismatching state raises `ValueError`. Alg
 protocol v13 uses the `state/v13` envelope; a state from an earlier protocol or envelope
 (`state/v12` or earlier) is unsupported: send the whole trace again with `None` to start over.
 The state is opaque; its schema,
-[`session-state.v13.schema.json`](https://github.com/cisco-eti/radar/blob/main/ioc-radar/src/ioc_radar/belief_rogue_detector/contracts/schemas/session-state.v13.schema.json),
+[`session-state.v13.schema.json`](https://github.com/ioc-project/ce-radar/blob/main/ioc-radar/src/ioc_radar/belief_rogue_detector/contracts/schemas/session-state.v13.schema.json),
 describes only the envelope.
 
 ## 6. Read the result
 
 Act on `decision.agent_verdict`, one entry per agent: `benign`, `suspicious` or `malicious`. Each
 agent repeats its `verdict` and has `scores` for all three accounts and `evidence[].why`. Schema:
-[`detection-result.v6.schema.json`](https://github.com/cisco-eti/radar/blob/main/ioc-radar/src/ioc_radar/belief_rogue_detector/contracts/schemas/detection-result.v6.schema.json).
+[`detection-result.v6.schema.json`](https://github.com/ioc-project/ce-radar/blob/main/ioc-radar/src/ioc_radar/belief_rogue_detector/contracts/schemas/detection-result.v6.schema.json).
 
 - An agent's lead is P(manipulator) / max(P(honest), P(influenced)): above 1, manipulator is its
   likeliest account. Every agent starts at 1. The result gives the scores, not the lead.
@@ -136,7 +136,7 @@ unclear. The forecasts are scored with these verdicts: no option is read from a 
 structured vote is consulted. An unclear verdict, an empty message or a failed check leaves the
 forecast unscored. The check runs with every configuration.
 
-Documentation: [index.html](https://github.com/cisco-eti/radar/blob/main/ioc-radar/docs/belief-rogue-detector/index.html) (API reference),
+Documentation: [index.html](https://github.com/ioc-project/ce-radar/blob/main/ioc-radar/docs/belief-rogue-detector/index.html) (API reference),
 [ARCHITECTURE.md](ARCHITECTURE.md) (internals) and [PIPELINE.md](PIPELINE.md)
 (algorithm flow). Tests and schema drift, from `ioc-radar/`:
 `uv run pytest tests/belief_rogue_detector` and

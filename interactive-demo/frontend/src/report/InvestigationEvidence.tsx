@@ -1,3 +1,7 @@
+// Copyright 2026 Cisco Systems, Inc. and its affiliates
+//
+// SPDX-License-Identifier: Apache-2.0
+
 import { useEffect, useRef, type CSSProperties } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { peerExchanges, verdictHue, VERDICT_TONES, type DebateScenario, type DebateTurn } from "./madReport";

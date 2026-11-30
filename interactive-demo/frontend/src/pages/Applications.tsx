@@ -1,3 +1,7 @@
+// Copyright 2026 Cisco Systems, Inc. and its affiliates
+//
+// SPDX-License-Identifier: Apache-2.0
+
 import { LuLoaderCircle } from "react-icons/lu";
 import { useMemo } from "react";
 import { useNavigate } from "react-router-dom";

@@ -1,3 +1,7 @@
+// Copyright 2026 Cisco Systems, Inc. and its affiliates
+//
+// SPDX-License-Identifier: Apache-2.0
+
 /**
  * Turns a routing string like "bedrock/global.anthropic.claude-haiku-4-5-20251001-v1:0"
  * into something readable: who makes the model, what it is called, and where it

@@ -33,7 +33,7 @@ offers the tour again.
 
 ### Presenter settings
 
-Open `/settings` directly (it is not in the navigation). Saved in the browser only. Answer keys and assigned attackers are shown where the trace ships matching labels.
+Open `/settings` directly (`/#/settings`, or `/demo/#/settings` on the docs site) (it is not in the navigation). Saved in the browser only. Answer keys and assigned attackers are shown where the trace ships matching labels.
 
 - **Show correct answer**: marks the answer key in the trace pages (default off).
 - **Show assigned attackers**: shows the benchmark's ground-truth attackers (default off). Off, everything
@@ -49,6 +49,14 @@ npm start          # http://localhost:8001
 ```
 
 No backend, no database, no login, no environment variables.
+
+## Published with the docs
+
+The demo is published with the documentation site at `/demo/` (`https://ioc-project.github.io/ce-radar/demo/`). The
+site build (`scripts/docs/build-site.sh`, run by `.github/workflows/docs.yml`) builds it with a relative base
+(`npm run build -- --base ./`) and copies it under `demo/`, without `CNAME` and `404.html`. Routes use the hash,
+so any page can be opened or reloaded directly, for example `/demo/#/settings`. To preview the docs and the demo
+together, run `make site-serve` from the repository root and open `http://127.0.0.1:8000/demo/`.
 
 ## Where the data comes from
 

@@ -239,8 +239,8 @@ because that is what the workers read. `DESCRIBE TABLE otel_traces` for the
 full list.
 
 **`Code: 57 ... already exists`** or **`Code: 524 ...
-ALTER_OF_COLUMN_IS_FORBIDDEN`** — older copy of the block. Both `DROP TABLE`
-statements must be present and above the `ALTER`s.
+ALTER_OF_COLUMN_IS_FORBIDDEN`** — check that both `DROP TABLE` statements
+are present and appear before the `ALTER`s in the SQL block.
 
 **`application_id` / `agent_id` empty** — harmless. Not every app emits those
 attributes; only `session_id` matters here.

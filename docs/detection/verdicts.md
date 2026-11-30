@@ -4,6 +4,8 @@ For each completed session, RADAR runs the belief rogue detector (see [the detec
 
 ## Verdict levels
 
+The [interactive demo](../interactive-demo.md) ([open it](../demo/index.md)) shows these verdicts on recorded debates, with the verdict colours: green for benign, yellow for suspicious, red for malicious.
+
 Each agent is `benign`, `suspicious` or `malicious`. The result also holds a `debate_verdict`, the most severe of the agents' verdicts, and `suspects`, the agents whose verdict is suspicious or malicious.
 
 The detector gives each agent chances for three accounts: honest, influenced and manipulator. An agent's lead is the chance of manipulator divided by the larger of the other two. It is above 1 when manipulator is the likeliest account, and every agent starts at 1.

@@ -9,7 +9,7 @@ The workflows are in `.github/workflows/`.
 | `ci.yml` | Pull requests that touch the service, `mad_attack_env/`, scripts, YAML, Python or shell files; manually | Any job below |
 | `lint.yml` | Pushes to `main` and pull requests | The super-linter on markdown, YAML, JSON and Python (ruff) |
 | `schema-drift.yml` | Pull requests that touch a copied file or its check; Mondays and Thursdays; manually | A vendored copy differs from its upstream |
-| `docs.yml` | Pull requests, and pushes to `main`, that touch `docs/`, `mkdocs.yml`, `overrides/`, the documentation scripts, `ioc-radar/src/ioc_radar/config.py` or the detector documents; manually | The strict site build or the configuration-reference check fails |
+| `docs.yml` | Pull requests, and pushes to `main`, that touch `docs/`, `mkdocs.yml`, `overrides/`, the documentation scripts, `interactive-demo/`, `ioc-radar/src/ioc_radar/config.py` or the detector documents; manually | The strict site build, the interactive demo build or the configuration-reference check fails |
 | `stale.yml` | Saturdays; manually | Does not gate changes; marks inactive issues and pull requests stale |
 
 The jobs of `ci.yml`:
@@ -26,8 +26,8 @@ The jobs of `docs.yml`:
 
 | Job | Runs on | What it does | Fails when |
 |-----|---------|--------------|------------|
-| `check` | pull requests only | The configuration-reference self-test and check, then `mkdocs build --strict`; nothing is published | A setting and the configuration page differ, or the build finds a broken link, unknown anchor, missing include or unlisted page |
-| `build` | pushes to `main` and manual starts | The same checks and build, then uploads the site as the Pages artifact | The same |
+| `check` | pull requests only | Sets up Node 22, runs the configuration-reference and combined-site self-tests and the configuration-reference check, then `scripts/docs/build-site.sh site`: the strict docs build, the demo build and the merge; nothing is published | A setting and the configuration page differ, the docs build finds a broken link, unknown anchor, missing include or unlisted page, or the demo does not build |
+| `build` | pushes to `main` and manual starts | The same checks and build, then uploads the site (docs at `/`, demo at `/demo/`) as the Pages artifact | The same |
 | `deploy` | after `build` | Publishes the artifact to GitHub Pages; the only job with `pages: write` | Pages is not enabled (Settings, Pages, Source: GitHub Actions) |
 
 A newer run replaces an older one in progress.

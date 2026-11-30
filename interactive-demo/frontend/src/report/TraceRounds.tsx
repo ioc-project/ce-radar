@@ -1,3 +1,7 @@
+// Copyright 2026 Cisco Systems, Inc. and its affiliates
+//
+// SPDX-License-Identifier: Apache-2.0
+
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { LuArrowLeft, LuArrowRight, LuChevronRight, LuPause, LuPlay } from "react-icons/lu";
 import { useSearchParams } from "react-router-dom";

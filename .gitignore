@@ -45,3 +45,6 @@ helloworld.bin
 
 # Platform secrets directory mounted by the vendored compose file (created by make stack-setup)
 deploy/.secrets/
+
+# Combined documentation site and demo build (scripts/docs/build-site.sh, make site-build)
+/site/

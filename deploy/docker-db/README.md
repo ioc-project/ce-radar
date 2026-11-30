@@ -52,18 +52,13 @@ URL, source commit, index digest and platform digests. When adopting a new DB
 version in the stack, align `IOC_SCALE_DB_TAG` in `.env.example` and its Compose
 fallback; the current default is `0.2.0`.
 
-### Registry access and public release
+### Verify the published image
 
-While the package is private, use an existing Docker login with permission to
-read it. The workflow authenticates its own pushes with `GITHUB_TOKEN`; a public
-source repository does not automatically give anonymous access to its packages.
+The published `ghcr.io/ioc-project/ioc-scale-db:0.2.0` image supports anonymous
+pulls for both architectures. The publishing workflow authenticates its pushes
+with `GITHUB_TOKEN`.
 
-Repository and GHCR package visibility are separate settings. Their owners
-change them manually as part of the public release; this publishing workflow
-does not change either setting. Verify the image with authenticated access before
-release. Anonymous download checks follow confirmation that the package is public.
-
-Verify the result carries both architectures:
+Inspect the manifest and pull each architecture:
 
 ```bash
 docker buildx imagetools inspect ghcr.io/ioc-project/ioc-scale-db:0.2.0
