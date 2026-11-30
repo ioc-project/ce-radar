@@ -86,19 +86,19 @@ A static web app next to the service. It reads the running stack (cognition stor
   - each agent summary is shown once, in "What the detector read"; a key round points to it through `evidence[k].message_ref`;
   - the section is "Evidences" (never "clearest"); the detector's prose is shown as written, one sentence per line; agents are "Agent N", as the detector names them; no Trace tab and no user task (the results carry neither);
   - every value on screen must trace to a JSON field; when the data or the intent is unclear, ask instead of assuming.
-- Run: the stack up (`make stack-up`), then `cd frontend && npm install && npm start` (`http://localhost:8001`; `VITE_APP_CLIENT_PORT` to change it); `npm run build` type-checks and builds to `dist/`.
-- Known gaps (`frontend/README.md`, "Not yet"):
+- Run: `make stack-up` starts it with the stack, service `ioc-radar-ui` (feature 020: `frontend/Dockerfile`, Node build then non-root nginx on 8080, published on `IOCCE_UI_PORT`, default 3000; settings `IOCCE_UI_*`, applied at container start through `runtime-config.js`, which `src/config.ts` reads before the `VITE_*` values). Dev server: `cd frontend && npm install && npm start` (`http://localhost:3000`, like the container, which must be stopped first; `VITE_APP_CLIENT_PORT` to change it); `npm run build` type-checks and builds to `dist/`.
+- Known gaps:
   - a session appears only once its first result is stored.
 
 <!-- SPECKIT:BEGIN -->
 ## Tech Stack (auto-generated from plan.md)
 
-- Bash (macOS bash 3.2 compatible); Node 22 LTS for the demo build (React 19, Vite 6, TypeScript 5.8 as the demo already declares); MkDocs 1.6.1 / Material 9.7.7 (pinned in `docs/requirements.txt`)
-- existing `uv`, `mkdocs`; `npm ci` from `interactive-demo/frontend/package-lock.json`; GitHub action `actions/setup-node` pinned by commit SHA
-- `mkdocs build --strict`; Bash self-test `scripts/bash/test-build-site.sh` for the merge and link-consistency checks; `npm run build` (type-check); manual browser check of `/demo/` (SC-001)
-- GitHub Pages (static) built on `ubuntu-latest` and the ARC runner group; previewed on macOS and Linux
-- documentation site added to an existing web-service repository
-- site live within 10 minutes of merge (SC-003); local `make site-build` under 3 minutes on a clean checkout
-- no backend; no analytics, consent banner, credentials or runtime network calls; demo content unchanged except one served-address fix; every action pinned by SHA; new scripts and workflow carry the license header; `make ci` stays network-free (the demo build is not added to it)
-- about 1 MB of demo source and 1.2 MB of recorded data; 1 new script plus self-test, 2 Make targets, 1 workflow edit, ~5 docs edits, 1 new docs page
+- TypeScript 5 (existing app), POSIX sh (entrypoint), Dockerfile, Compose 2.24+
+- `node:22-alpine` (build stage), `nginxinc/nginx-unprivileged:1.29-alpine` (runtime); both public
+- `scripts/bash/test-stack.sh` (config-level tests, no stack needed) extended first; `npm run build`;
+- Linux container, local Docker Desktop on macOS (the stack's platform)
+- web-application static frontend, added as a service of the existing compose stack
+- portfolio visible < 5 s after the stack reports ready (SC-001)
+- public images only, no credentials, non-root, no source or settings files in the image (FR-007);
+- one service; touches `frontend/` (Dockerfile, ignore file, nginx conf, entrypoint, compose file,
 <!-- SPECKIT:END -->

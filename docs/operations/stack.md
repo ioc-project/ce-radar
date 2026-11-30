@@ -9,7 +9,7 @@ Run `make help` for the current list of targets. All commands run from the repos
 | Target | What it does |
 |--------|--------------|
 | `make stack-setup` | Creates a missing `.env` from `.env.example` and lists the values you must fill in. It never overwrites an existing `.env`. |
-| `make stack-up` | Checks the settings, ports and Compose version, starts everything and waits until it is ready. |
+| `make stack-up` | Checks the settings, ports and Compose version, starts everything, the detection UI included (`http://localhost:3000`), and waits until it is ready. |
 | `make ce-build` | Builds only the `ioc-radar` image with the stack's Compose config. |
 | `make stack-down` | Stops the stack and keeps stored data. |
 | `make stack-clean` | Stops the stack and deletes stored data (the named volumes). |

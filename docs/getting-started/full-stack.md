@@ -7,7 +7,7 @@ This path starts the Cognition Fabric platform, SCOPE and RADAR together. The pl
 - Docker with Compose 2.24 or newer. `make stack-up` checks the version and stops with a message if it is older.
 - GNU Make and Bash.
 - About 8 GiB of memory for Docker. With less, Neo4j, ClickHouse and RabbitMQ can be killed after start; `make stack-up` warns when memory is low.
-- Free host ports. The start fails fast and names a port that is in use. RADAR is published on `9100` (HTTP) and `50051` (gRPC).
+- Free host ports. The start fails fast and names a port that is in use. RADAR is published on `9100` (HTTP) and `50051` (gRPC), the detection UI on `3000`.
 - Model gateway credentials for the platform and the detector.
 
 On macOS use Docker Desktop. The stack reaches host services through `host.docker.internal`, which Docker Desktop provides.
@@ -38,7 +38,7 @@ If an image pull from `ghcr.io` is denied, sign in once with `docker login ghcr.
 curl http://localhost:9100/health
 ```
 
-The endpoint answers HTTP 200 while RADAR runs, and its body reports whether SCOPE is reachable. `make stack-up` prints the other service addresses when it is ready.
+The endpoint answers HTTP 200 while RADAR runs, and its body reports whether SCOPE is reachable. `make stack-up` prints the other service addresses when it is ready; the detection UI is at `http://localhost:3000`.
 
 To generate traffic, run `make stack-experiment`; it needs `uv`. The `make help` output lists every target and its options.
 
