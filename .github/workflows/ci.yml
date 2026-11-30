@@ -25,8 +25,7 @@ permissions:
 jobs:
   test:
     name: lint, type-check, test
-    runs-on:
-      group: ${{ vars.DEFAULT_ARC_RUNNERS }}
+    runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: ioc-radar
@@ -41,8 +40,7 @@ jobs:
 
   reference-check:
     name: no reference to the previous name or the removed techniques repository
-    runs-on:
-      group: ${{ vars.DEFAULT_ARC_RUNNERS }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: scripts/bash/test-check-no-old-name.sh
@@ -50,8 +48,7 @@ jobs:
 
   license-headers:
     name: Copyright and SPDX header on every source file
-    runs-on:
-      group: ${{ vars.DEFAULT_ARC_RUNNERS }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: scripts/bash/test-check-license-headers.sh
@@ -59,8 +56,7 @@ jobs:
 
   attack-env:
     name: mad_attack_env lint and test
-    runs-on:
-      group: ${{ vars.DEFAULT_ARC_RUNNERS }}
+    runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: mad_attack_env
@@ -73,8 +69,7 @@ jobs:
 
   security:
     name: dependency audit and secret scan
-    runs-on:
-      group: ${{ vars.DEFAULT_ARC_RUNNERS }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:

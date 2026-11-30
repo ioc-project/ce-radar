@@ -29,8 +29,7 @@ permissions:
 jobs:
   schema-drift:
     name: vendored event schema matches ioc-project/scope main
-    runs-on:
-      group: ${{ vars.DEFAULT_ARC_RUNNERS }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: scripts/bash/test-check-schema-drift.sh
@@ -38,8 +37,7 @@ jobs:
 
   compose-drift:
     name: vendored platform files match ioc-project/cognition-fabric main
-    runs-on:
-      group: ${{ vars.DEFAULT_ARC_RUNNERS }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: scripts/bash/test-check-compose-drift.sh
