@@ -1,88 +1,80 @@
-import { useCallback, useEffect, useState } from "react";
-import { LuArrowLeft, LuHistory, LuShieldOff } from "react-icons/lu";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useCallback, useEffect } from "react";
+import { LuArrowLeft, LuHistory, LuShield, LuShieldOff } from "react-icons/lu";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { InvestigationFrame } from "../components/InvestigationFrame";
 import { Layout } from "../components/Layout";
-import { APPLICATION } from "../content/application";
-import { useTraceResponses } from "../hooks/useDetections";
-import { useEvidenceReader } from "../hooks/useEvidenceReader";
+import { VerdictBadge } from "../components/VerdictBadge";
+import { traceStatus } from "../detector/reading";
 import {
-  DetectionHistory,
-  type HistorySections,
-} from "../report/DetectionHistory";
-import { DetectionView } from "../report/DetectionView";
+  useApplication,
+  useHistoryResponses,
+  useTrace,
+} from "../hooks/useDetections";
+import { useEvidenceReader } from "../hooks/useEvidenceReader";
 import type { SummaryRef } from "../report/EvidenceList";
-import { ExplainerModal } from "../report/ExplainerModal";
+import { HistoryView } from "../report/HistoryView";
+import { VerdictView } from "../report/VerdictView";
 
-const HISTORY_LABEL = "Detection history";
+const VIEWS = [
+  { id: "overview", label: "Verdict", icon: LuShield },
+  { id: "history", label: "Analyze History", icon: LuHistory },
+] as const;
 
 /**
- * A trace under detection. The page is the latest response the detector
- * sent; the detection history opens over it to read the older ones, and the
- * address keeps it open (`?history`, and `?round=` for an older response) so
- * it can be shared.
+ * A session under detection, as the demo's investigation page. The Verdict
+ * tab is the session's latest result, from the shared list of sessions, so
+ * it changes when a new result is stored. Analyze History (`?tab=history`,
+ * `&round=N` for an older result) reads the session's earlier results, and
+ * only while it is open.
  */
 export function InvestigationDetail() {
-  // The router hands the id back decoded; trace ids carry ":" and "/".
+  // The router hands the id back decoded; session ids may carry ":" or "/".
   const { traceId } = useParams<{ traceId: string }>();
   const navigate = useNavigate();
   const [search, setSearch] = useSearchParams();
-  const { responses, loading } = useTraceResponses(traceId);
+  const tab = search.get("tab") === "history" ? "history" : "overview";
+  const { latest, loading, error } = useTrace(traceId);
+  const { application } = useApplication();
+  const history = useHistoryResponses(traceId, latest, tab === "history");
   const reader = useEvidenceReader();
   const { showSummary, clearFocus } = reader;
-  const [historySections, setHistorySections] = useState<HistorySections>({
-    scores: true,
-    evidence: true,
-    readings: true,
-  });
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "auto" });
-  }, [traceId]);
+  }, [traceId, tab]);
 
-  const latest = responses[responses.length - 1];
-  const answeredRounds = new Set(
-    responses.map((response) => response.decision.round),
-  );
-  const historyOpen = search.has("history");
-  const asked = Number(search.get("round"));
-  const historyRound = answeredRounds.has(asked)
+  const asked = search.has("round") ? Number(search.get("round")) : null;
+  const historyRound = history.responses.some((response) => response.decision.round === asked)
     ? asked
-    : (latest?.decision.round ?? 0);
+    : null;
 
   const showRound = useCallback(
-    (round: number) => {
-      clearFocus();
+    (round: number | null) => {
       setSearch(
-        round === latest?.decision.round
-          ? { history: "" }
-          : { history: "", round: String(round) },
+        round === null ? { tab: "history" } : { tab: "history", round: String(round) },
         { replace: true },
       );
     },
-    [clearFocus, latest, setSearch],
+    [setSearch],
   );
 
-  function openHistory(summary?: SummaryRef) {
-    setSearch({ history: "" }, { replace: true });
-    if (summary) {
+  /** From the Verdict tab: Analyze History, on a key round's summary. */
+  const openSummary = useCallback(
+    (summary: SummaryRef) => {
+      setSearch({ tab: "history" });
       showSummary(summary);
-    } else {
-      clearFocus();
-    }
-  }
-
-  // Stable, so the modal does not take focus back on every render.
-  const closeHistory = useCallback(() => {
-    clearFocus();
-    setSearch({}, { replace: true });
-  }, [clearFocus, setSearch]);
+    },
+    [setSearch, showSummary],
+  );
 
   if (!loading && !latest) {
     return (
       <Layout pageTitle="Investigation">
         <div className="flex flex-col items-center justify-center gap-3 px-6 py-16">
           <LuShieldOff size={36} className="ioc-faint" />
-          <p className="ioc-copy text-sm">No detection for this trace</p>
+          <p className="ioc-copy text-sm">
+            {error ? error.message : `Session not found: ${traceId ?? ""}`}
+          </p>
           <button
             onClick={() => navigate("/investigations")}
             className="ioc-link mt-2 inline-flex items-center gap-1.5 text-sm"
@@ -98,61 +90,79 @@ export function InvestigationDetail() {
   if (!latest) {
     return (
       <Layout pageTitle="Investigation">
-        <p className="ioc-faint py-10 text-center text-sm font-light">
-          Loading detection...
-        </p>
+        <p className="ioc-faint py-10 text-center text-sm font-light">Loading report...</p>
       </Layout>
     );
   }
 
-  const applicationPath = `/applications/${APPLICATION.id}`;
-  const historyAction = (
-    <button
-      type="button"
-      className={`ioc-cta ioc-cta-compact${historyOpen ? " is-on" : ""}`}
-      aria-haspopup="dialog"
-      aria-expanded={historyOpen}
-      onClick={() => (historyOpen ? closeHistory() : openHistory())}
-    >
-      <LuHistory size={15} />
-      {HISTORY_LABEL}
-    </button>
-  );
+  // Without the management plane the application has no id to link to.
+  const applicationPath = application ? `/applications/${application.id}` : "/applications";
+  const applicationName = application?.name ?? "Application";
 
   return (
     <Layout
-      pageActions={historyAction}
+      isFullWidth
       breadcrumbs={[
         { label: "Applications", to: "/applications" },
-        { label: APPLICATION.name, to: applicationPath },
-        { label: latest.trace_id },
+        { label: applicationName, to: applicationPath },
+        { label: "Investigations", to: "/investigations" },
+        { label: "Investigation" },
       ]}
     >
-      <DetectionView
-        latest={latest}
-        answeredRounds={answeredRounds}
-        applicationName={APPLICATION.name}
-        applicationHref={applicationPath}
-        historyLabel={HISTORY_LABEL}
-        reader={reader}
-        onOpenHistory={openHistory}
-      />
-
-      <ExplainerModal
-        isOpen={historyOpen}
-        onClose={closeHistory}
-        title={HISTORY_LABEL}
-        panelClassName="ioc-history-panel"
+      <InvestigationFrame
+        heading={
+          <div className="flex flex-col items-start py-2">
+            <Link to="/investigations" className="ioc-back mb-3">
+              <LuArrowLeft size={14} />
+              Investigations
+            </Link>
+            <div className="flex flex-wrap items-center gap-3">
+              <h1 className="ioc-title text-3xl">Investigation</h1>
+              <VerdictBadge verdict={traceStatus(latest)} />
+            </div>
+            {application?.description ? (
+              <p className="ioc-copy mt-3 max-w-2xl text-[15px]">{application.description}</p>
+            ) : null}
+          </div>
+        }
+        tabs={
+          <div className="ioc-investigation-tabs" aria-label="Investigation views">
+            {VIEWS.map((view) => {
+              const Icon = view.icon;
+              return (
+                <Link
+                  key={view.id}
+                  to={view.id === "history" ? "?tab=history" : "?"}
+                  onClick={() => clearFocus()}
+                  aria-current={view.id === tab ? "page" : undefined}
+                  className={`ioc-investigation-tab${view.id === tab ? " is-active" : ""}`}
+                >
+                  <Icon size={14} aria-hidden />
+                  {view.label}
+                </Link>
+              );
+            })}
+          </div>
+        }
       >
-        <DetectionHistory
-          responses={responses}
-          round={historyRound}
-          onShowRound={showRound}
-          reader={reader}
-          sections={historySections}
-          onSectionsChange={setHistorySections}
-        />
-      </ExplainerModal>
+        {tab === "overview" ? (
+          <VerdictView
+            latest={latest}
+            applicationName={applicationName}
+            applicationHref={applicationPath}
+            reader={reader}
+            onShowSummary={openSummary}
+          />
+        ) : (
+          <HistoryView
+            responses={history.responses}
+            round={historyRound}
+            onShowRound={showRound}
+            reader={reader}
+            loading={history.loading}
+          />
+        )}
+      </InvestigationFrame>
     </Layout>
   );
 }

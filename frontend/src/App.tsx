@@ -7,7 +7,6 @@ import {
   Routes,
   useLocation,
 } from "react-router-dom";
-import { ThemeProvider } from "./hooks/useTheme";
 import { ApplicationDetail } from "./pages/ApplicationDetail";
 import { Applications } from "./pages/Applications";
 import { InvestigationDetail } from "./pages/InvestigationDetail";
@@ -39,21 +38,19 @@ function ScrollToTop() {
 export function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <ThemeProvider>
-        <BrowserRouter>
-          <ScrollToTop />
-          <Routes>
-            <Route path="/applications" element={<Applications />} />
-            <Route path="/applications/:id" element={<ApplicationDetail />} />
-            <Route path="/investigations" element={<Investigations />} />
-            <Route
-              path="/investigations/:traceId"
-              element={<InvestigationDetail />}
-            />
-            <Route path="*" element={<Navigate to="/applications" replace />} />
-          </Routes>
-        </BrowserRouter>
-      </ThemeProvider>
+      <BrowserRouter>
+        <ScrollToTop />
+        <Routes>
+          <Route path="/applications" element={<Applications />} />
+          <Route path="/applications/:id" element={<ApplicationDetail />} />
+          <Route path="/investigations" element={<Investigations />} />
+          <Route
+            path="/investigations/:traceId"
+            element={<InvestigationDetail />}
+          />
+          <Route path="*" element={<Navigate to="/applications" replace />} />
+        </Routes>
+      </BrowserRouter>
     </QueryClientProvider>
   );
 }

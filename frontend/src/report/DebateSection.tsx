@@ -8,8 +8,6 @@ import { LuChevronDown } from "react-icons/lu";
  */
 export function DebateSection({
   label,
-  note,
-  noteFlush = false,
   preview,
   defaultOpen = true,
   open: openProp,
@@ -17,11 +15,6 @@ export function DebateSection({
   children,
 }: {
   label: string;
-  /** Said under the heading whether open or folded: what the section is
-      read from. */
-  note?: ReactNode;
-  /** Lines the note up with the heading rather than indenting it. */
-  noteFlush?: boolean;
   /** Stands in for the body while folded, so the heading is not a bare line. */
   preview?: ReactNode;
   defaultOpen?: boolean;
@@ -51,13 +44,6 @@ export function DebateSection({
       >
         <span className="ioc-debate-section-label">
           <span className="ioc-kicker">{label}</span>
-          {note ? (
-            <span
-              className={`ioc-debate-section-note${noteFlush ? " is-flush" : ""}`}
-            >
-              {note}
-            </span>
-          ) : null}
           {!open && preview ? (
             <span className="ioc-debate-section-preview">{preview}</span>
           ) : null}

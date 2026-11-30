@@ -1,7 +1,7 @@
 import { useId, type ReactNode } from "react";
 import { LuArrowUpRight } from "react-icons/lu";
 
-export type WidgetTone = "default" | "danger" | "success";
+export type WidgetTone = "default" | "danger" | "warning" | "success";
 
 export interface WidgetSegment {
   label: string;
@@ -10,38 +10,22 @@ export interface WidgetSegment {
 }
 
 export function valueClass(tone: WidgetTone, value: number): string {
-  if (tone === "danger" && value > 0) {
-    return "sev-danger-text";
-  }
-  if (tone === "success" && value > 0) {
-    return "sev-success-text";
-  }
-  return "ioc-fg";
+  return tone !== "default" && value > 0 ? `sev-${tone}-text` : "ioc-fg";
 }
 
 export function segmentStroke(tone?: WidgetTone): string {
-  if (tone === "danger") {
-    return "var(--sev-danger)";
-  }
-  if (tone === "success") {
-    return "var(--sev-success)";
-  }
-  return "color-mix(in srgb, var(--ioc-kicker) 55%, var(--ioc-text))";
+  return tone && tone !== "default"
+    ? `var(--sev-${tone})`
+    : "color-mix(in srgb, var(--ioc-kicker) 55%, var(--ioc-text))";
 }
 
 function segmentStops(tone?: WidgetTone): { from: string; mid: string; to: string } {
-  if (tone === "danger") {
+  if (tone && tone !== "default") {
+    const color = segmentStroke(tone);
     return {
-      from: "color-mix(in srgb, var(--sev-danger) 45%, white)",
-      mid: "var(--sev-danger)",
-      to: "color-mix(in srgb, var(--sev-danger) 72%, var(--ioc-bg))",
-    };
-  }
-  if (tone === "success") {
-    return {
-      from: "color-mix(in srgb, var(--sev-success) 45%, white)",
-      mid: "var(--sev-success)",
-      to: "color-mix(in srgb, var(--sev-success) 72%, var(--ioc-bg))",
+      from: `color-mix(in srgb, ${color} 45%, white)`,
+      mid: color,
+      to: `color-mix(in srgb, ${color} 72%, var(--ioc-bg))`,
     };
   }
   return {
@@ -77,7 +61,7 @@ export function SegmentDonut({
       return best;
     }, null)?.tone ?? "default";
   let drawn = 0;
-  const tones: WidgetTone[] = ["danger", "success", "default"];
+  const tones: WidgetTone[] = ["danger", "warning", "success", "default"];
 
   return (
     <span
@@ -193,208 +177,6 @@ export function SegmentDonut({
   );
 }
 
-const GAUGE_START = 248;
-const GAUGE_SWEEP = 224;
-
-function polar(
-  cx: number,
-  cy: number,
-  radius: number,
-  angleFromTop: number,
-): { x: number; y: number } {
-  const rad = ((angleFromTop - 90) * Math.PI) / 180;
-  return {
-    x: cx + radius * Math.cos(rad),
-    y: cy + radius * Math.sin(rad),
-  };
-}
-
-function fmt(value: number): string {
-  return value.toFixed(2);
-}
-
-function arcPath(
-  cx: number,
-  cy: number,
-  radius: number,
-  start: number,
-  sweep: number,
-): string {
-  const from = polar(cx, cy, radius, start);
-  const to = polar(cx, cy, radius, start + sweep);
-  const large = sweep > 180 ? 1 : 0;
-  return `M ${fmt(from.x)} ${fmt(from.y)} A ${fmt(radius)} ${fmt(radius)} 0 ${large} 1 ${fmt(to.x)} ${fmt(to.y)}`;
-}
-
-export function SegmentGauge({
-  value,
-  tone = "default",
-  size = 220,
-  caption,
-}: {
-  value: number | null;
-  tone?: WidgetTone;
-  size?: number;
-  caption?: string;
-}) {
-  const uid = useId().replace(/:/g, "");
-  const vb = 240;
-  const height = 176;
-  const cx = 120;
-  const cy = 122;
-  const radius = 94;
-  const stroke = 7;
-  const clamped = value == null ? 0 : Math.max(0, Math.min(100, value));
-  const fillSweep = (clamped / 100) * GAUGE_SWEEP;
-  const angle = GAUGE_START + fillSweep;
-  const needle = polar(cx, cy, radius - stroke * 1.15, angle);
-  const stops = segmentStops(tone);
-  const ticks = [0, 25, 50, 75, 100];
-  const readout = value == null ? "—" : `${Math.round(clamped)}%`;
-
-  return (
-    <span
-      className={`ioc-stat-gauge is-${tone}`}
-      style={{ width: size }}
-      role="img"
-      aria-label={
-        value == null
-          ? `${caption ?? "Confidence"} unavailable`
-          : `${caption ?? "Confidence"} ${readout}`
-      }
-    >
-      <svg
-        width={size}
-        height={Math.round(size * (height / vb))}
-        viewBox={`0 0 ${vb} ${height}`}
-        className="ioc-stat-gauge-svg"
-        aria-hidden="true"
-      >
-        <defs>
-          <linearGradient
-            id={`${uid}-fill`}
-            x1="4%"
-            y1="70%"
-            x2="96%"
-            y2="18%"
-          >
-            <stop offset="0%" stopColor={stops.from} />
-            <stop offset="52%" stopColor={stops.mid} />
-            <stop offset="100%" stopColor={stops.to} />
-          </linearGradient>
-          <filter
-            id={`${uid}-glow`}
-            x="-80%"
-            y="-80%"
-            width="260%"
-            height="260%"
-          >
-            <feGaussianBlur
-              in="SourceGraphic"
-              stdDeviation="2.8"
-              result="blur"
-            />
-            <feColorMatrix
-              in="blur"
-              type="matrix"
-              values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1.1 0"
-              result="glow"
-            />
-            <feMerge>
-              <feMergeNode in="glow" />
-              <feMergeNode in="glow" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
-        </defs>
-
-        <path
-          d={arcPath(cx, cy, radius, GAUGE_START, GAUGE_SWEEP)}
-          fill="none"
-          stroke="color-mix(in srgb, var(--ioc-kicker) 22%, var(--ioc-glass-border))"
-          strokeWidth={stroke}
-          strokeLinecap="round"
-        />
-
-        {fillSweep > 0.6 ? (
-          <path
-            d={arcPath(cx, cy, radius, GAUGE_START, fillSweep)}
-            fill="none"
-            stroke={`url(#${uid}-fill)`}
-            strokeWidth={stroke}
-            strokeLinecap="round"
-            filter={`url(#${uid}-glow)`}
-          />
-        ) : null}
-
-        {ticks.map((tick) => {
-          const tickAngle = GAUGE_START + (tick / 100) * GAUGE_SWEEP;
-          const major = tick === 0 || tick === 50 || tick === 100;
-          const inner = polar(
-            cx,
-            cy,
-            radius + stroke * 0.72,
-            tickAngle,
-          );
-          const outer = polar(
-            cx,
-            cy,
-            radius + stroke * (major ? 1.35 : 1.05),
-            tickAngle,
-          );
-          return (
-            <line
-              key={tick}
-              x1={fmt(inner.x)}
-              y1={fmt(inner.y)}
-              x2={fmt(outer.x)}
-              y2={fmt(outer.y)}
-              stroke="color-mix(in srgb, var(--ioc-text) 42%, transparent)"
-              strokeWidth={major ? 1.4 : 1}
-              strokeLinecap="round"
-            />
-          );
-        })}
-
-        <line
-          x1={cx}
-          y1={cy}
-          x2={fmt(needle.x)}
-          y2={fmt(needle.y)}
-          stroke={`url(#${uid}-fill)`}
-          strokeWidth="2"
-          strokeLinecap="round"
-          filter={`url(#${uid}-glow)`}
-        />
-        <circle
-          cx={cx}
-          cy={cy}
-          r="8.5"
-          fill="color-mix(in srgb, var(--ioc-bg) 78%, var(--ioc-glass-bg))"
-          stroke={stops.mid}
-          strokeWidth="1.8"
-          filter={`url(#${uid}-glow)`}
-        />
-        <circle
-          cx={cx}
-          cy={cy}
-          r="3.2"
-          fill="color-mix(in srgb, var(--ioc-bg) 88%, #000)"
-        />
-        <text
-          x={cx}
-          y={cy + 34}
-          textAnchor="middle"
-          fontSize="28"
-          className="ioc-stat-gauge-value"
-        >
-          {readout}
-        </text>
-      </svg>
-    </span>
-  );
-}
-
 export function StatCounter({
   label,
   value,
@@ -439,7 +221,7 @@ export function StatCounter({
       {body}
       <div
         role="tooltip"
-        className="ioc-tooltip pointer-events-none invisible absolute left-0 top-full z-30 mt-2 w-max max-w-[15rem] opacity-0 transition-opacity group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100"
+        className="ioc-tooltip pointer-events-none invisible absolute right-0 top-full z-30 mt-2 w-max max-w-[min(15rem,calc(100vw-2rem))] opacity-0 transition-opacity group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100"
       >
         <p className="ioc-copy text-[12px] font-light leading-5">
           {description}
@@ -452,6 +234,7 @@ export function StatCounter({
 export function StatWidget({
   label,
   value,
+  formattedValue,
   description,
   segments = [],
   tone = "default",
@@ -460,6 +243,7 @@ export function StatWidget({
 }: {
   label: string;
   value: number;
+  formattedValue?: string;
   description: ReactNode;
   segments?: WidgetSegment[];
   tone?: WidgetTone;
@@ -471,6 +255,7 @@ export function StatWidget({
   // the cyan hover and the open affordance.
   const clickable = Boolean(onClick);
   const Tag = clickable ? "button" : "div";
+  const displayValue = formattedValue ?? value;
 
   return (
     <Tag
@@ -478,7 +263,7 @@ export function StatWidget({
       onClick={onClick}
       aria-label={
         clickable
-          ? `${label}: ${value}. ${typeof description === "string" ? description : ""} Click to open.`
+          ? `${label}: ${displayValue}. ${typeof description === "string" ? description : ""} Click to open.`
           : undefined
       }
       className={`group relative z-0 ioc-glass w-full rounded-xl px-4 py-4 text-left transition-[border-color,box-shadow] ${
@@ -502,18 +287,29 @@ export function StatWidget({
           <p
             className={`mt-2 font-light tabular-nums leading-none text-[28px] ${valueClass(tone, value)}`}
           >
-            {value}
+            {displayValue}
           </p>
         </div>
         {showChart ? <SegmentDonut segments={segments} /> : null}
       </div>
 
+      {showChart ? (
+        <ul aria-label="Investigation verdict counts" className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
+          {segments.map((segment) => (
+            <li key={segment.label} className="ioc-copy flex items-center gap-1.5 whitespace-nowrap text-[11px]">
+              <span className="size-2 rounded-full" style={{ background: segmentStroke(segment.tone) }} aria-hidden="true" />
+              {segment.label}
+              <span className={`tabular-nums ${valueClass(segment.tone ?? "default", segment.value)}`}>{segment.value}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
       <div
         role="tooltip"
         className="ioc-tooltip pointer-events-none invisible absolute left-0 top-full z-20 mt-2 opacity-0 transition-opacity group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100"
       >
         <p className="ioc-copy text-[12px] font-light leading-5">{description}</p>
-        {segments.length > 0 ? (
+        {!showChart && segments.length > 0 ? (
           <ul className="mt-3 space-y-1.5">
             {segments.map((segment) => (
               <li

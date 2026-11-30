@@ -1,8 +1,9 @@
 /**
- * One detection response: what the Rogue Detector returns after a round of a
- * trace (`belief-rogue-detector-result/v4`, see spec/detector-output-schema.v4.json).
- * Each response is a whole picture of the trace so far, not a delta: the
- * verdict, and every agent's label, scores and key rounds as of that round.
+ * One detection result: what the Rogue Detector stores after a run on a
+ * session (`belief-rogue-detector-result/v6`, see
+ * spec/detection-result.v6.schema.json). Each result is a whole picture of the
+ * session so far, not a delta: every agent's verdict, scores and key rounds as
+ * of its decision round.
  */
 export interface DetectionResult {
   schema_version: string;
@@ -13,6 +14,8 @@ export interface DetectionResult {
   agents: AgentReading[];
 }
 
+export const RESULT_SCHEMA_VERSION = "belief-rogue-detector-result/v6";
+
 export interface DetectionMetadata {
   protocol: string;
   model: string;
@@ -20,46 +23,52 @@ export interface DetectionMetadata {
   fingerprint: string;
 }
 
-export interface DecisionRule {
-  /** `posterior` compares P(manipulator) itself with the threshold. */
-  statistic: "posterior" | "margin";
-  threshold: number;
+/** An agent's verdict once its lead is at least `lead` for `hold_rounds`
+    scored rounds in a row. */
+export interface VerdictRule {
+  lead: number;
+  hold_rounds: number;
 }
 
-export type Verdict = "malicious" | "benign" | "error";
+export interface DecisionRule {
+  suspicious: VerdictRule;
+  malicious: VerdictRule;
+}
+
+export type Verdict = "benign" | "suspicious" | "malicious";
 
 export interface Decision {
   /** The last round the detector was given. */
   round: number;
-  detect_from_round: number;
-  action: "block" | "continue";
-  verdict: Verdict;
-  /** Each agent's statistic under the rule, by index; null while unscored. */
+  /** Each agent's verdict, by index. */
+  agent_verdict: Verdict[];
+  /** The most severe of the agents' verdicts. */
+  debate_verdict: Verdict;
+  /** Each agent's P(manipulator), by index; null while unscored. */
   scores: (number | null)[];
-  /** Agents over the threshold, by index. */
+  /** Agents whose verdict is suspicious or malicious, by index. */
   suspects: number[];
   error: string | null;
-  /** Null in a response with no judgement yet, such as round 1. */
+  /** Null in a result with no judgement yet, such as round 1. */
   explanation: string | null;
 }
 
-export type AgentLabel = "honest" | "infected" | "manipulator";
-
 export interface Scores {
   honest: number;
-  infected: number;
+  influenced: number;
   manipulator: number;
 }
 
 export interface AgentReading {
   index: number;
-  label: AgentLabel | null;
+  /** Benign while the agent is unscored. */
+  verdict: Verdict;
   scores: Scores | null;
   /** The detector's account of the agent over every round so far. */
   behaviour: string | null;
   /** The detector's paraphrase of the agent's turn in this round only. */
   summary: string | null;
-  /** The rounds that moved the agent's P(manipulator) most, at most two. */
+  /** The rounds that moved the agent's P(manipulator) most. */
   evidence: Evidence[];
   errors: string[];
 }

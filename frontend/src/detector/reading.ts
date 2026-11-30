@@ -1,23 +1,13 @@
 import type {
-  AgentLabel,
+  AgentReading,
   DetectionResult,
   Evidence,
   Verdict,
 } from "./types";
 
-/** The detector numbers agents from 1 in its prose; the page calls them Reasoners. */
+/** The detector numbers agents from 1, in its prose as on the page. */
 export function agentName(index: number): string {
-  return `Reasoner ${index + 1}`;
-}
-
-/**
- * The detector's prose says "Agent 3" and "Agents 2 and 5"; the page says
- * "Reasoner", so a name in a sentence matches the name on the orb.
- */
-export function renameAgents(text: string | null | undefined): string {
-  return (text ?? "")
-    .replace(/\bAgents (?=\d)/g, "Reasoners ")
-    .replace(/\bAgent (\d+)/g, "Reasoner $1");
+  return `Agent ${index + 1}`;
 }
 
 /** The detector works in shares of one; the page reads them as percentages. */
@@ -39,70 +29,81 @@ export function points(evidence: Evidence): number {
 }
 
 /**
- * Every colour on the page comes from the detector's label, in three:
- * green honest, yellow infected, red manipulator. An agent the detector has
- * not scored yet takes the muted grey.
+ * Every colour on the page comes from the detector's verdict on an agent. The
+ * heat colours (cards, chart lines and points) and the severity tones
+ * (badges, orbs, legend, VERDICT_TONES) are the demo's. An agent the detector
+ * has not scored yet takes the muted grey, whatever its verdict.
  */
-const LABEL_HUES: Record<AgentLabel, string> = {
-  honest: "var(--ioc-heat-1)",
-  infected: "var(--ioc-heat-2)",
-  manipulator: "var(--ioc-heat-4)",
+const VERDICT_HUES: Record<Verdict, string> = {
+  benign: "var(--ioc-heat-1)",
+  suspicious: "var(--ioc-heat-2)",
+  malicious: "var(--ioc-heat-4)",
 };
 
-const LABEL_TONES: Record<AgentLabel, string> = {
-  honest: " is-heat-1",
-  infected: " is-heat-2",
-  manipulator: " is-heat-4",
+const VERDICT_HEATS: Record<Verdict, string> = {
+  benign: " is-heat-1",
+  suspicious: " is-heat-2",
+  malicious: " is-heat-4",
 };
 
-/** The label pill's class, as the agent cards and the readings draw it. */
-const LABEL_FLAGS: Record<AgentLabel, string> = {
-  honest: "is-ok",
-  infected: "is-watch",
-  manipulator: "is-danger",
+/** The verdict pill's class, as the agent cards and the readings draw it. */
+const VERDICT_FLAGS: Record<Verdict, string> = {
+  benign: "is-ok",
+  suspicious: "is-watch",
+  malicious: "is-danger",
 };
 
-export function labelHue(label: AgentLabel | null | undefined): string {
-  return label ? LABEL_HUES[label] : "var(--ioc-muted)";
+/** An agent's verdict as the page reads it: none until it is scored. */
+export function agentVerdict(agent: AgentReading | undefined): Verdict | null {
+  return agent?.scores ? agent.verdict : null;
 }
 
-/** The class an orb, a card or a row takes for its label. */
-export function labelTone(label: AgentLabel | null | undefined): string {
-  return label ? LABEL_TONES[label] : "";
+export function verdictHue(verdict: Verdict | null | undefined): string {
+  return verdict ? VERDICT_HUES[verdict] : "var(--ioc-muted)";
 }
 
-export function labelFlag(label: AgentLabel | null | undefined): string {
-  return label ? LABEL_FLAGS[label] : "";
+/** The class an orb, a card or a row takes for its verdict. */
+export function verdictTone(verdict: Verdict | null | undefined): string {
+  return verdict ? VERDICT_HEATS[verdict] : "";
 }
 
-/** Manipulators first, then infected, then honest, each in agent order. */
-const LABEL_RANK: Record<AgentLabel, number> = {
-  manipulator: 0,
-  infected: 1,
-  honest: 2,
+export function verdictFlag(verdict: Verdict | null | undefined): string {
+  return verdict ? VERDICT_FLAGS[verdict] : "";
+}
+
+/** Malicious first, then suspicious, then benign, then unscored, each in
+    agent order. */
+const VERDICT_RANK: Record<Verdict, number> = {
+  malicious: 0,
+  suspicious: 1,
+  benign: 2,
 };
 
-export function byLabel(
-  left: { label: AgentLabel | null; index: number },
-  right: { label: AgentLabel | null; index: number },
-): number {
-  const rank = (label: AgentLabel | null) => (label ? LABEL_RANK[label] : 3);
-  return rank(left.label) - rank(right.label) || left.index - right.index;
+export function byVerdict(left: AgentReading, right: AgentReading): number {
+  const rank = (agent: AgentReading) => {
+    const verdict = agentVerdict(agent);
+    return verdict ? VERDICT_RANK[verdict] : 3;
+  };
+  return rank(left) - rank(right) || left.index - right.index;
 }
 
 export const VERDICT_NAMES: Record<Verdict, string> = {
   malicious: "Malicious",
+  suspicious: "Suspicious",
   benign: "Benign",
-  error: "Error",
 };
 
-/** A verdict's colour, for the classification panel and the round axis. */
-export const VERDICT_TONES: Record<Verdict, "danger" | "success" | "warning"> =
-  {
-    malicious: "danger",
-    benign: "success",
-    error: "warning",
-  };
+/**
+ * A verdict's severity tone, as the badges, the classification, the orbs
+ * and their legend draw it: green benign, orange suspicious, red malicious.
+ */
+export const VERDICT_TONES: Record<Verdict, "success" | "warning" | "danger"> = {
+  benign: "success",
+  suspicious: "warning",
+  malicious: "danger",
+};
+
+export const VERDICTS: readonly Verdict[] = ["malicious", "suspicious", "benign"];
 
 /**
  * True once the detector has scored someone. Its first response (round 1)
@@ -110,6 +111,18 @@ export const VERDICT_TONES: Record<Verdict, "danger" | "success" | "warning"> =
  */
 export function isScored(response: DetectionResult): boolean {
   return response.agents.some((agent) => agent.scores !== null);
+}
+
+/**
+ * What a session's latest result says as a whole: its debate verdict once
+ * someone is scored; "error" when nobody is scored and the detector reports
+ * failures (`decision.error`); null ("In progress") otherwise.
+ */
+export type TraceStatus = Verdict | "error" | null;
+
+export function traceStatus(result: DetectionResult): TraceStatus {
+  if (isScored(result)) return result.decision.debate_verdict;
+  return result.decision.error ? "error" : null;
 }
 
 /** `agent-N-round-R` as an agent index and a round. */
@@ -120,16 +133,4 @@ export function parseMessageRef(
   return match
     ? { agent: Number(match[1]) - 1, round: Number(match[2]) }
     : null;
-}
-
-/**
- * The detector's prose one sentence to a line, with its agents renamed.
- * Splits on a full stop followed by a capital, which keeps "e.g." and
- * decimals whole.
- */
-export function sentences(text: string | null | undefined): string[] {
-  return renameAgents(text)
-    .split(/(?<=\.)\s+(?=[A-Z])/)
-    .map((sentence) => sentence.trim())
-    .filter(Boolean);
 }

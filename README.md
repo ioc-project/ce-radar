@@ -16,9 +16,9 @@ Workspace for RADAR (Rogue Agents Detection, Attribution, and Response), the Cog
 | `.specify/`, `.claude/`, `.agents/`, `.cursor/` | Spec-kit templates and generated agent skills. |
 | `.github/workflows/` | CI (see below). |
 
-> **Web UI.** `frontend/` is a static app that runs on its own, without the service, the stack or a backend
-> (`cd frontend && npm install && npm start`). It is not connected to the CE yet: it reads preloaded detector
-> responses until a cognition store client exists.
+> **Web UI.** `frontend/` is a static app that reads the running stack, read only: the CE's results from the
+> cognition store (polled) and the application from the CF management API (`make stack-up`, then
+> `cd frontend && npm install && npm start`). See `frontend/README.md`.
 
 ## The service
 

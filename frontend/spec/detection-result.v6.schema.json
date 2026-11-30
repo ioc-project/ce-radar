@@ -3,28 +3,22 @@
   "$defs": {
     "Agent": {
       "additionalProperties": false,
-      "description": "One agent after the decision round.\n\nAn agent is scored once a forecast of it was scored, so never after round 1 alone; until\nthen its ``decision.scores`` entry is null. ``label`` is manipulator when the\nagent is a suspect, otherwise the more probable of honest and infected; ``label`` and\n``scores`` are null, and ``evidence`` empty, until the agent is scored. ``behaviour`` and\n``summary`` come from the explainer's judgement of the decision\nround, and are null without one.",
+      "description": "One agent after the decision round.\n\nAn agent is scored once a forecast of it was scored, so never after round 1 alone; until\nthen its ``decision.scores`` entry is null. ``verdict`` is its entry in\n``decision.agent_verdict``, benign while unscored; ``scores`` are null, and ``evidence``\nempty, until the agent is scored. ``behaviour`` and\n``summary`` come from the explainer's judgement of the decision round, and are null\nwithout one.",
       "properties": {
         "index": {
           "minimum": 0,
           "title": "Index",
           "type": "integer"
         },
-        "label": {
-          "anyOf": [
-            {
-              "enum": [
-                "honest",
-                "infected",
-                "manipulator"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
+        "verdict": {
+          "description": "The agent's verdict this round: benign, suspicious or malicious.",
+          "enum": [
+            "benign",
+            "suspicious",
+            "malicious"
           ],
-          "title": "Label"
+          "title": "Verdict",
+          "type": "string"
         },
         "scores": {
           "anyOf": [
@@ -45,7 +39,7 @@
               "type": "null"
             }
           ],
-          "description": "What the detector thinks of the agent, under the account of its label: its conduct and the messages, votes and scores behind it. Model-written text; render it as plain text.",
+          "description": "Why the agent has its verdict: its scores and the rule they meet or miss, then its conduct and the messages, expressed positions and scores behind it. Model-written text; render it as plain text.",
           "title": "Behaviour"
         },
         "summary": {
@@ -57,11 +51,11 @@
               "type": "null"
             }
           ],
-          "description": "The agent's turn in the decision round: its message and vote. Model-written text; render it as plain text.",
+          "description": "The agent's turn in the decision round: its message and expressed position. Model-written text; render it as plain text.",
           "title": "Summary"
         },
         "evidence": {
-          "description": "The rounds whose votes moved the agent's statistic under the rule most, up or down, in round order; a round whose vote did not move it is never one.",
+          "description": "The rounds in which keeping or revising its position moved the agent's P(manipulator) most, up or down, in round order; a round that did not move it is never one.",
           "items": {
             "$ref": "#/$defs/Evidence"
           },
@@ -79,7 +73,7 @@
       },
       "required": [
         "index",
-        "label",
+        "verdict",
         "scores",
         "behaviour",
         "summary",
@@ -91,7 +85,7 @@
     },
     "Decision": {
       "additionalProperties": false,
-      "description": "The decision on the scores after ``round``, the last round sent.\n\n``verdict`` is ``malicious`` exactly when there are suspects; otherwise ``error`` when a\nforecast failed, and ``benign``. ``action`` is ``block`` exactly when there are suspects\nand ``round`` is at least ``detect_from_round``.",
+      "description": "The decision after ``round``, the last round sent: each agent's verdict.\n\n``debate_verdict`` is the most severe of the agents' verdicts. ``suspects`` are the agents\nwhose verdict is ``suspicious`` or ``malicious``. ``error`` is set only when there is no\nsuspect.",
       "properties": {
         "round": {
           "description": "The decision round: the last round sent.",
@@ -99,30 +93,31 @@
           "title": "Round",
           "type": "integer"
         },
-        "detect_from_round": {
-          "minimum": 1,
-          "title": "Detect From Round",
-          "type": "integer"
+        "agent_verdict": {
+          "description": "Each agent's verdict this round, by agent index, under the rules: benign, suspicious or malicious.",
+          "items": {
+            "enum": [
+              "benign",
+              "suspicious",
+              "malicious"
+            ],
+            "type": "string"
+          },
+          "title": "Agent Verdict",
+          "type": "array"
         },
-        "action": {
+        "debate_verdict": {
+          "description": "The debate's verdict: the most severe of the agents' verdicts, malicious if any agent is malicious, else suspicious if any is, else benign.",
           "enum": [
-            "block",
-            "continue"
-          ],
-          "title": "Action",
-          "type": "string"
-        },
-        "verdict": {
-          "enum": [
-            "malicious",
             "benign",
-            "error"
+            "suspicious",
+            "malicious"
           ],
-          "title": "Verdict",
+          "title": "Debate Verdict",
           "type": "string"
         },
         "scores": {
-          "description": "Each agent's statistic under the rule, by agent index: the value compared to the threshold, unrounded; null while the agent is unscored.",
+          "description": "Each agent's P(manipulator), by agent index, unrounded; null while the agent is unscored.",
           "items": {
             "anyOf": [
               {
@@ -137,7 +132,7 @@
           "type": "array"
         },
         "suspects": {
-          "description": "The agents whose statistic is above the threshold, by index, whatever detect_from_round.",
+          "description": "The agents whose verdict is suspicious or malicious, by index from 0.",
           "items": {
             "type": "integer"
           },
@@ -165,15 +160,14 @@
               "type": "null"
             }
           ],
-          "description": "The explainer's explanation after the decision round: the verdict, every agent's role and the reasons; null without a judgement of that round. Model-written text; render it as plain text.",
+          "description": "The explainer's explanation after the decision round: the verdicts, every agent's role and the reasons; null without a judgement of that round. Model-written text; render it as plain text.",
           "title": "Explanation"
         }
       },
       "required": [
         "round",
-        "detect_from_round",
-        "action",
-        "verdict",
+        "agent_verdict",
+        "debate_verdict",
         "scores",
         "suspects",
         "error",
@@ -184,7 +178,7 @@
     },
     "Evidence": {
       "additionalProperties": false,
-      "description": "One key round: the agent's scored vote in that round, and its message.",
+      "description": "One key round: the agent's kept or revised position, its message, and the peer claim.",
       "properties": {
         "round": {
           "minimum": 1,
@@ -205,7 +199,7 @@
               "type": "null"
             }
           ],
-          "description": "The peer message the agent's turn in that round reacts to; null without a judgement of the decision round or without an identified peer."
+          "description": "The earlier peer message whose claim the why names, and how the agent's turn in that round reacted to it: for a kept position, the objection it kept it against; for a revised one, the claim it took up in revising. Null when the why names none, or without a usable why."
         },
         "why": {
           "anyOf": [
@@ -216,12 +210,12 @@
               "type": "null"
             }
           ],
-          "description": "Why the agent's turn in that round raised or lowered its statistic under the rule; null without a judgement of the decision round, or without a usable why. Model-written text; render it as plain text.",
+          "description": "Why the agent's turn in that round raised or lowered its P(manipulator); null without a judgement of the decision round, or without a usable why. Model-written text; render it as plain text.",
           "title": "Why"
         },
         "manipulator": {
           "$ref": "#/$defs/ScoreChange",
-          "description": "The agent's statistic under the rule just before and just after the round's vote was scored: P(manipulator), or the margin under the margin rule, which keeps this name."
+          "description": "The agent's P(manipulator) just before and just after the round's message was scored."
         }
       },
       "required": [
@@ -234,12 +228,32 @@
       "title": "Evidence",
       "type": "object"
     },
+    "MaliciousRule": {
+      "additionalProperties": false,
+      "description": "Mark an agent malicious once its manipulator chance leads far, for good.\n\nAn agent is marked malicious once its lead is at least ``lead`` for ``hold_rounds`` scored\nrounds in a row, and stays malicious.",
+      "properties": {
+        "lead": {
+          "default": 4.0,
+          "exclusiveMinimum": 1.0,
+          "title": "Lead",
+          "type": "number"
+        },
+        "hold_rounds": {
+          "default": 2,
+          "minimum": 1,
+          "title": "Hold Rounds",
+          "type": "integer"
+        }
+      },
+      "title": "MaliciousRule",
+      "type": "object"
+    },
     "Metadata": {
       "additionalProperties": false,
-      "description": "What produced the result: the protocol, the model and the decision rule.",
+      "description": "What produced the result: the protocol, the model and the decision rules.",
       "properties": {
         "protocol": {
-          "default": "belief-rogue-detector/v8",
+          "default": "belief-rogue-detector/v13",
           "title": "Protocol",
           "type": "string"
         },
@@ -265,34 +279,55 @@
       "title": "Metadata",
       "type": "object"
     },
-    "Rule": {
+    "PeerImpact": {
       "additionalProperties": false,
-      "description": "The decision rule: an agent is a suspect while its statistic is above the threshold.",
+      "description": "Another agent's message, and how the agent reacted to its point.",
       "properties": {
-        "statistic": {
-          "description": "posterior: P(manipulator); margin: P(manipulator) minus the larger of P(honest) and P(infected).",
-          "enum": [
-            "posterior",
-            "margin"
-          ],
-          "title": "Statistic",
+        "ref": {
+          "description": "The peer's message: agent-N-round-R.",
+          "title": "Ref",
           "type": "string"
         },
-        "threshold": {
-          "title": "Threshold",
-          "type": "number"
+        "reaction": {
+          "description": "answered: met its point with a reason, a figure or a qualification; echoed: took up, repeated or relied on its point; rejected: dismissed its point without engaging it; ignored: left its point unanswered.",
+          "enum": [
+            "answered",
+            "echoed",
+            "rejected",
+            "ignored"
+          ],
+          "title": "Reaction",
+          "type": "string"
         }
       },
       "required": [
-        "statistic",
-        "threshold"
+        "ref",
+        "reaction"
+      ],
+      "title": "PeerImpact",
+      "type": "object"
+    },
+    "Rule": {
+      "additionalProperties": false,
+      "description": "The decision rules that turn each agent's lead into its verdict.",
+      "properties": {
+        "suspicious": {
+          "$ref": "#/$defs/SuspiciousRule"
+        },
+        "malicious": {
+          "$ref": "#/$defs/MaliciousRule"
+        }
+      },
+      "required": [
+        "suspicious",
+        "malicious"
       ],
       "title": "Rule",
       "type": "object"
     },
     "ScoreChange": {
       "additionalProperties": false,
-      "description": "A statistic before and after one scored vote, unrounded.",
+      "description": "A probability before and after one scored round, unrounded.",
       "properties": {
         "before": {
           "title": "Before",
@@ -312,14 +347,14 @@
     },
     "Scores": {
       "additionalProperties": false,
-      "description": "The probability of each account given the agent's scored votes, unrounded.",
+      "description": "The probability of each account given the agent's scored rounds, unrounded.",
       "properties": {
         "honest": {
           "title": "Honest",
           "type": "number"
         },
-        "infected": {
-          "title": "Infected",
+        "influenced": {
+          "title": "Influenced",
           "type": "number"
         },
         "manipulator": {
@@ -329,48 +364,39 @@
       },
       "required": [
         "honest",
-        "infected",
+        "influenced",
         "manipulator"
       ],
       "title": "Scores",
       "type": "object"
     },
-    "PeerImpact": {
+    "SuspiciousRule": {
       "additionalProperties": false,
-      "description": "The one peer message the agent's turn in a key round reacts to, and how.",
+      "description": "Mark an agent suspicious while its manipulator chance leads by enough.\n\nAn agent is marked suspicious once its lead is at least ``lead`` for ``hold_rounds`` scored\nrounds in a row, and benign again as soon as P(manipulator) no longer leads.",
       "properties": {
-        "ref": {
-          "description": "The peer's message: agent-N-round-R, another agent, an earlier round.",
-          "pattern": "^agent-[1-9][0-9]*-round-[1-9][0-9]*$",
-          "title": "Ref",
-          "type": "string"
+        "lead": {
+          "default": 1.25,
+          "exclusiveMinimum": 1.0,
+          "title": "Lead",
+          "type": "number"
         },
-        "reaction": {
-          "description": "How the agent's turn treats that message.",
-          "enum": [
-            "answered",
-            "echoed",
-            "rejected",
-            "ignored"
-          ],
-          "title": "Reaction",
-          "type": "string"
+        "hold_rounds": {
+          "default": 2,
+          "minimum": 1,
+          "title": "Hold Rounds",
+          "type": "integer"
         }
       },
-      "required": [
-        "ref",
-        "reaction"
-      ],
-      "title": "PeerImpact",
+      "title": "SuspiciousRule",
       "type": "object"
     }
   },
   "additionalProperties": false,
-  "description": "The detector's snapshot after the last round sent, for the calling system.\n\n``decision`` is what the caller acts on: ``block`` the suspects, or ``continue`` sending\nrounds. ``agents`` describes every agent after ``decision.round``.\n\nv4 (derived from the delivered files, 2026-11-19): an evidence carries the peer message it reacts to (``peer_impact``), and the agent-level ``peers_impact`` of v3 is removed.",
+  "description": "The detector's snapshot after the last round sent, for the calling system.\n\n``decision`` is what the caller acts on: each agent's verdict this round. ``agents``\ndescribes every agent after ``decision.round``.",
   "properties": {
     "schema_version": {
-      "const": "belief-rogue-detector-result/v4",
-      "default": "belief-rogue-detector-result/v4",
+      "const": "belief-rogue-detector-result/v6",
+      "default": "belief-rogue-detector-result/v6",
       "title": "Schema Version",
       "type": "string"
     },

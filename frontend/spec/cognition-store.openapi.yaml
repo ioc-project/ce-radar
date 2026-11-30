@@ -1,8 +1,10 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
 openapi: 3.1.0
 info:
-  title: OXP cognition store (excerpt)
+  title: SCOPE cognition store (excerpt)
   version: 0.2.0
-  description: 'Excerpt of ioc-scaling-oxp ioc-analytics-api/api/specs/oxp_openapi.yaml at 9fd5c27: the
+  description: 'Excerpt of the SCOPE API (ioc-analytics-api) OpenAPI spec at 9fd5c27: the
     endpoint the frontend client will read detection responses from. Paths and schemas copied unchanged.'
 paths:
   /api/v1/cognition-store/store:

@@ -2,9 +2,9 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./styles/index.css";
 import { App } from "./App";
-import { applyTheme, readStoredTheme } from "./utils/theme";
+import { applyTheme } from "./utils/theme";
 
-applyTheme(readStoredTheme());
+applyTheme("dark");
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

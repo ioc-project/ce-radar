@@ -1,9 +1,13 @@
 /// <reference types="vite/client" />
 
-// Only the dev-server port is configurable: the detection responses are read
-// from preload_artifacts/ until the cognition store client exists.
+// Where the UI reads from; defaults in src/config.ts, documented in README.md.
 interface ImportMetaEnv {
   readonly VITE_APP_CLIENT_PORT?: string;
+  readonly VITE_SCOPE_API_URL?: string;
+  readonly VITE_MGMT_API_URL?: string;
+  readonly VITE_STORE_NAMESPACE?: string;
+  readonly VITE_CE_NAME?: string;
+  readonly VITE_POLL_INTERVAL_SECONDS?: string;
 }
 
 interface ImportMeta {

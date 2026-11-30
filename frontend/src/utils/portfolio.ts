@@ -1,24 +1,58 @@
-import { isScored } from "../detector/reading";
+import { agentVerdict, traceStatus, VERDICTS, type TraceStatus } from "../detector/reading";
 import type { TraceSummary } from "../detector/source";
+import type { DetectionResult, Verdict } from "../detector/types";
 
 export interface PortfolioStats {
   traces: number;
-  /** The most agents in any one trace. */
-  agents: number;
   malicious: number;
+  suspicious: number;
   benign: number;
+  error: number;
 }
 
-/** What the lists count, read off each trace's newest response. */
+/** What the lists count, read off each trace's latest result. */
 export function getPortfolioStats(traces: TraceSummary[]): PortfolioStats {
-  const scored = traces.filter(({ latest }) => isScored(latest));
+  const statuses = traces.map(({ latest }) => traceStatus(latest));
   return {
     traces: traces.length,
-    agents: Math.max(0, ...traces.map(({ latest }) => latest.agents.length)),
-    malicious: scored.filter(
-      ({ latest }) => latest.decision.verdict === "malicious",
-    ).length,
-    benign: scored.filter(({ latest }) => latest.decision.verdict === "benign")
-      .length,
+    malicious: statuses.filter((status) => status === "malicious").length,
+    suspicious: statuses.filter((status) => status === "suspicious").length,
+    benign: statuses.filter((status) => status === "benign").length,
+    error: statuses.filter((status) => status === "error").length,
   };
+}
+
+/** Sessions with an outcome: a verdict or an error. */
+export function resultCount(stats: PortfolioStats): number {
+  return stats.malicious + stats.suspicious + stats.benign + stats.error;
+}
+
+/** The latest result's verdict, "error", or null while in progress. */
+export function traceVerdict(latest: DetectionResult): TraceStatus {
+  return traceStatus(latest);
+}
+
+/** How many agents the result gives each verdict, most severe first. */
+export function verdictCounts(
+  latest: DetectionResult,
+): { verdict: Verdict; count: number }[] {
+  return VERDICTS.map((verdict) => ({
+    verdict,
+    count: latest.agents.filter((agent) => agentVerdict(agent) === verdict).length,
+  })).filter(({ count }) => count > 0);
+}
+
+/** The store's write time, as the demo writes its dates. */
+export function formatTraceDate(timestamp: string | null | undefined): string {
+  const ms = timestamp ? Date.parse(timestamp) : Number.NaN;
+  if (!Number.isFinite(ms)) {
+    return "—";
+  }
+  return new Intl.DateTimeFormat(undefined, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(ms);
 }

@@ -100,3 +100,21 @@ export function FloatingTip({
     document.body,
   );
 }
+
+/** Anchors a tip to a point given in percentages of an element's own box. */
+export function pointInBox(
+  box: { current: HTMLElement | null },
+  xPercent: number,
+  yPercent: number,
+): () => Point | null {
+  return () => {
+    const rect = box.current?.getBoundingClientRect();
+    if (!rect) {
+      return null;
+    }
+    return {
+      x: rect.left + (xPercent / 100) * rect.width,
+      y: rect.top + (yPercent / 100) * rect.height,
+    };
+  };
+}
