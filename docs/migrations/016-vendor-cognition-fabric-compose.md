@@ -68,6 +68,13 @@ Upstream `main` moved six commits and the drift check failed, so the copy was up
 - Upstream added `deploy/ce/compose.yaml`, which the new `run-stack.sh` includes for `down`, `status` and `logs`. It is not copied, like `deploy/enforcement/`: nothing here runs `run-stack.sh` (the stack starts through `scripts/bash/stack.sh` and the root `docker-compose.yml`) and the platform compose file does not mount it. The lock file's list is unchanged.
 - Checked: `scripts/bash/check-compose-drift.sh` exit 0, its self-test, `scripts/bash/test-stack.sh` (294 passed, 0 failed), `docker compose --env-file .env.example config --services` (15 services).
 
+## Update: 2026-11-30, `9f123d3` to `d42f88e`
+
+Upstream's two newer commits (`014aa5e`, `d42f88e`) changed `deploy/docker-compose.yml` (image-link
+comments now point to `ioc-project`), `deploy/docker-db/README.md` and `deploy/scripts/README.md`.
+These were re-copied and `commit=` in `deploy/cognition-fabric.lock` is `d42f88e`. The platform block
+of `.env.example` did not change. `ce/compose.yaml` is still not copied.
+
 ## Rollback
 
 Revert the commit: it restores `.gitmodules`, the gitlink and the old scripts. Run

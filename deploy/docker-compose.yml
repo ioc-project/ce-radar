@@ -99,7 +99,7 @@ services:
   # Mgmt Backend Service - FastAPI backend for workspaces, users, CFN nodes
   # Port Mapping: 9000:9000
   ioc-scale-cf-mgmt-svc:
-    # Image Link: https://github.com/cisco-eti/ioc-scale-cf-mgmt-svc/pkgs/container/ioc-scale-cf-mgmt-svc
+    # Image Link: https://github.com/orgs/ioc-project/packages/container/package/ioc-scale-cf-mgmt-svc
     image: ${CF_REGISTRY:-ghcr.io/ioc-project}/ioc-scale-cf-mgmt-svc:${CF_MGMT_SVC_TAG:-latest}
     platform: ${DOCKER_DEFAULT_PLATFORM:-linux/arm64}
     container_name: ioc-scale-cf-mgmt-svc
@@ -147,7 +147,7 @@ services:
   # Mgmt. Plane UI - Next.js frontend for management plane
   # Port Mapping: 9001:9001
   ioc-scale-cf-mgmt-plane-ui:
-    # Image Link: https://github.com/cisco-eti/ioc-scale-cf-ui/pkgs/container/ioc-scale-cf-ui
+    # Image Link: https://github.com/orgs/ioc-project/packages/container/package/ioc-scale-cf-ui
     image: ${CF_REGISTRY:-ghcr.io/ioc-project}/ioc-scale-cf-ui:${CF_UI_TAG:-latest}
     platform: ${DOCKER_DEFAULT_PLATFORM:-linux/arm64}
     container_name: ioc-scale-cf-mgmt-plane-ui
@@ -168,7 +168,7 @@ services:
   # CFN Service - Cognition Fabric Node
   # Port Mapping: 9002:9002 (HTTP)
   ioc-scale-cfn-svc:
-    # Image Link: https://github.com/cisco-eti/ioc-scale-cfn-svc/pkgs/container/ioc-scale-cfn-svc
+    # Image Link: https://github.com/orgs/ioc-project/packages/container/package/ioc-scale-cfn-svc
     image: ${CF_REGISTRY:-ghcr.io/ioc-project}/ioc-scale-cfn-svc:${CFN_SVC_TAG:-latest}
     platform: ${DOCKER_DEFAULT_PLATFORM:-linux/arm64}
     container_name: ioc-scale-cfn-svc
@@ -215,7 +215,7 @@ services:
   # Edit demo-ce/config/config.json (or DEMO_CE_CONFIG_FILE) before starting.
   # Port Mapping: 18001:18001 (gRPC), 18000:18000 (HTTP), host loopback only
   ioc-scale-cf-demo-ce:
-    # Image Link: https://github.com/cisco-eti/ioc-scale-cf-demo-ce/pkgs/container/ioc-scale-cf-demo-ce%2Fdemo-ce
+    # Image Link: https://github.com/orgs/ioc-project/packages/container/package/ioc-scale-cf-demo-ce%2Fdemo-ce
     image: ${CF_REGISTRY:-ghcr.io/ioc-project}/ioc-scale-cf-demo-ce/demo-ce:${CF_DEMO_CE_TAG:-latest}
     platform: ${DOCKER_DEFAULT_PLATFORM:-linux/arm64}
     container_name: ioc-scale-cf-demo-ce
@@ -225,7 +225,7 @@ services:
     restart: unless-stopped
     environment:
       - CFN_URL=http://ioc-scale-cfn-svc:9002
-      - OXP_API_URL=http://ioc-analytics-api:8000
+      - SCOPE_API_URL=http://ioc-analytics-api:8000
       - ADVERTISED_GRPC_ADDRESS=ioc-scale-cf-demo-ce:18001
       - CE_NAME=${DEMO_CE_NAME:-demo-ce}
       - CE_VERSION=1.0.0
