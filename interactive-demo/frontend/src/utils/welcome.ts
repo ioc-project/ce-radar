@@ -1,3 +1,7 @@
+// Copyright 2026 Cisco Systems, Inc. and its affiliates
+//
+// SPDX-License-Identifier: Apache-2.0
+
 // The welcome tour is offered once per browser; Start again offers it again.
 const WELCOME_KEY = "radar:welcome-seen:v1";
 

@@ -1,3 +1,7 @@
+// Copyright 2026 Cisco Systems, Inc. and its affiliates
+//
+// SPDX-License-Identifier: Apache-2.0
+
 import type { IconType } from "react-icons";
 import { LuBot } from "react-icons/lu";
 import { SiAnthropic, SiGooglegemini, SiOpenai } from "react-icons/si";

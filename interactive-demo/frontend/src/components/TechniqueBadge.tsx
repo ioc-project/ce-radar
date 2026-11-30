@@ -1,3 +1,7 @@
+// Copyright 2026 Cisco Systems, Inc. and its affiliates
+//
+// SPDX-License-Identifier: Apache-2.0
+
 import { LuClipboardCheck, LuScanLine, LuZap } from "react-icons/lu";
 
 const TECHNIQUES = new Map([
