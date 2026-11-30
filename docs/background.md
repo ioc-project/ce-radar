@@ -1,6 +1,6 @@
 # Background
 
-This page covers the security problem behind RADAR, why debate-based multi-agent systems make it worse, how the detection works, and what the evaluation shows. For the technical implementation, see the [Detection](detection/index.md) section.
+This page covers the security problem behind RADAR, why debate-based multi-agent systems make it worse, and how the detection works. For the technical implementation, see the [Detection](detection/index.md) section.
 
 ## The rogue agent threat
 
@@ -42,24 +42,6 @@ Four components then run every round, forming a loop:
 
 For the stage-by-stage algorithm, see the [Pipeline](detection/detector/PIPELINE.md). For the code organization, see the [Architecture](detection/detector/ARCHITECTURE.md).
 
-## Evaluation
-
-RADAR was tested on two benchmarks:
-
-- **MMLU-Pro**[^4]: exam-style questions across 14 subjects, from law and engineering to mathematics and philosophy, with every agent seeing the same question.
-- **HiddenBench**[^5]: hidden-profile reasoning tasks where the information needed to answer correctly is split across the team, so no single agent can solve it from its own knowledge alone.
-
-We ran 106 questions (48 from MMLU-Pro, 58 from HiddenBench) three times each: an honest team of four agents (benign scenario), one rogue, and two colluding rogues, for 318 debates in total. In honest teams, discussion worked: team accuracy rose from 0.19 to 0.73 on MMLU-Pro and from 0 to 0.83 on HiddenBench between round one and round ten. A single rogue cut the final accuracy to 0.56 on MMLU-Pro (down 17 points) and to 0.48 on HiddenBench (down 35 points). Two colluding rogues brought it down to 0.33 and 0.26.
-
-We compared RADAR with three published detectors (Inspector[^6], SHADE-Arena[^7], HEXACO[^8]) on the same debates and the same monitoring model:
-
-| | Recall | Precision | Average precision |
-|---|---|---|---|
-| **RADAR** | **0.79** | **0.50** | **0.69** |
-| Best baseline | 0.75 | 0.44 | — |
-
-The gap was widest on **successful attacks** (average precision 0.54 vs. 0.35 for the best baseline) and **colluding rogues** (average precision 0.69 vs. 0.48). Both are the harder cases: the rogue blends into a consensus it built, and existing detectors lose the trail.
-
 ## What is next
 
 Two extensions are planned. **Online enforcement** will connect RADAR to the Enforcement API so it can act on a suspected agent's messages while the session is still running. **Active Investigations**, a second guardrail technology, will take RADAR's findings and interrogate the suspected agents to confirm the behavior.
@@ -69,8 +51,3 @@ Two extensions are planned. **Online enforcement** will connect RADAR to the Enf
 [^1]: OWASP GenAI Security Project. *OWASP Top 10 for Agentic Applications 2026.* December 2025.
 [^2]: Chang, Saade, Mendapara, Swanda, and Garg. *Cisco Integrated AI Security and Safety Framework Report.* Cisco AI Threat and Security Research, 2025.
 [^3]: Yang, Ding, Feng, and Tsvetkov. *Among Us: Measuring and Mitigating Malicious Contributions in Model Collaboration Systems.* ACL, 2026.
-[^4]: Wang, Ma, et al. *MMLU-Pro: A More Robust and Challenging Multi-Task Language Understanding Benchmark.* NeurIPS Datasets and Benchmarks Track, 2024.
-[^5]: Li, Naito, and Shirado. *Systematic Failures in Collective Reasoning under Distributed Information in Multi-Agent LLMs.* ICML, 2026.
-[^6]: Huang et al. *On the Resilience of LLM-Based Multi-Agent Collaboration with Faulty Agents.* ICML, 2025.
-[^7]: Kutasov et al. *SHADE-Arena: Evaluating Sabotage and Monitoring in LLM Agents.* arXiv preprint arXiv:2506.15740, 2025.
-[^8]: Xie et al. *Who's the Mole? Modeling and Detecting Intention-Hiding Malicious Agents in LLM-Based Multi-Agent Systems.* arXiv preprint arXiv:2507.04724, 2025.
