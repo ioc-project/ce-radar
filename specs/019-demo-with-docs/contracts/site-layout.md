@@ -19,4 +19,4 @@
 
 ## Docs link form
 
-`[text](https://cisco-eti.github.io/radar/demo/)`; the prefix must equal `site_url` in `mkdocs.yml`.
+`[text](https://ioc-project.github.io/radar/demo/)`; the prefix must equal `site_url` in `mkdocs.yml`.

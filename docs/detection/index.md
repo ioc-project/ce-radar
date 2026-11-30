@@ -8,6 +8,6 @@ This section follows one session from its first event to a verdict, in order.
 4. The detector scores each agent from the messages of the completed rounds and applies the verdict rules. See [Verdicts](verdicts.md) and the [detector documents](detector/README.md), which cover its [architecture](detector/ARCHITECTURE.md) and [pipeline](detector/PIPELINE.md).
 5. RADAR writes the input, state, result and history to the SCOPE cognition store, under the `ce_id` the Cognition Fabric issued. See [Cognition store](store.md).
 
-To see a detection on recorded debates, without running anything, use the [interactive demo](../interactive-demo.md) ([open it](https://cisco-eti.github.io/radar/demo/)).
+To see a detection on recorded debates, without running anything, use the [interactive demo](../interactive-demo.md) ([open it](https://ioc-project.github.io/radar/demo/)).
 
 Settings for each step are in the [configuration reference](../configuration/index.md).

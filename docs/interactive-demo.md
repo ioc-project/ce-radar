@@ -2,7 +2,7 @@
 
 The interactive demo shows the RADAR Rogue Detector on teams of LLM agents, in your browser, with nothing to install.
 
-[Open the interactive demo](https://cisco-eti.github.io/radar/demo/){ .md-button .md-button--primary target=_blank }
+[Open the interactive demo](https://ioc-project.github.io/radar/demo/){ .md-button .md-button--primary target=_blank }
 
 ## What it shows
 

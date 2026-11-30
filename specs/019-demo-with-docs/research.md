@@ -15,7 +15,7 @@
 ## R3. Linking from the docs under `mkdocs build --strict`
 
 - **Finding** (tested): `/radar/demo/` → "absolute link" warning; `../demo/index.html` → "target not found"; `demo/` → "unrecognized relative link". All three fail strict.
-- **Decision**: link with the full URL `https://cisco-eti.github.io/radar/demo/` (external links are not validated), and have `build-site.sh` fail if any docs link to a `/demo/` URL differs from `site_url` + `demo/`.
+- **Decision**: link with the full URL `https://ioc-project.github.io/radar/demo/` (external links are not validated), and have `build-site.sh` fail if any docs link to a `/demo/` URL differs from `site_url` + `demo/`.
 - **Rationale**: keeps all `validation:` settings at `warn` (FR-012). Cost: on a local preview or fork the links go to the published demo; documented in `writing-docs.md`.
 - **Alternatives**: relax `absolute_links`/`unrecognized_links` to `ignore` (weakens broken-link detection for all pages); a stub `docs/demo/index.md` (collides with the demo's `index.html`).
 

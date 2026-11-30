@@ -2,7 +2,7 @@
 
 How the code of `ioc_radar.belief_rogue_detector` is organized. For the algorithm itself, see
 [PIPELINE.md](PIPELINE.md). For the public API, see [README.md](README.md) and
-[index.html](https://github.com/cisco-eti/radar/blob/main/ioc-radar/docs/belief-rogue-detector/index.html).
+[index.html](https://github.com/ioc-project/radar/blob/main/ioc-radar/docs/belief-rogue-detector/index.html).
 
 ## Package Layout
 

@@ -14,7 +14,7 @@
   },
   "documentation": [
     {
-      "source_url": "https://github.com/cisco-eti/radar/blob/main/mad_attack_env/inputs/configs/final_14102026/mmlupro-benign.yaml",
+      "source_url": "https://github.com/ioc-project/radar/blob/main/mad_attack_env/inputs/configs/final_14102026/mmlupro-benign.yaml",
       "media_type": "application/yaml"
     }
   ],

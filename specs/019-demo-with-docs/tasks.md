@@ -54,7 +54,7 @@ description: "Task list for feature 019: interactive demo published with the doc
 
 **Independent Test**: from `docs/index.md` and `getting-started/index.md` reach the demo link in at most two clicks; `make docs-build` passes with no warnings.
 
-- [X] T009 [P] [US2] Create `docs/interactive-demo.md`: what the demo is (offline, recorded debates and saved detector results, AI Decision Team and AI Law Team), how to use it (Start investigation, Interactive tour, `/settings`), what it is not (no CE or SCOPE connection, not a security product), how it differs from [Demo: run the attack experiment](getting-started/demo.md), and the link `https://cisco-eti.github.io/radar/demo/`; include the page's license line style used by the other docs
+- [X] T009 [P] [US2] Create `docs/interactive-demo.md`: what the demo is (offline, recorded debates and saved detector results, AI Decision Team and AI Law Team), how to use it (Start investigation, Interactive tour, `/settings`), what it is not (no CE or SCOPE connection, not a security product), how it differs from [Demo: run the attack experiment](getting-started/demo.md), and the link `https://ioc-project.github.io/radar/demo/`; include the page's license line style used by the other docs
 - [X] T010 [US2] Add the nav entry `Interactive demo: interactive-demo.md` as a top-level item after Overview in `mkdocs.yml` (FR-011)
 - [X] T011 [P] [US2] Add a "Try it without installing" row and sentence with the demo link to `docs/index.md` (FR-008)
 - [X] T012 [P] [US2] Describe the demo and its difference from the attack experiment in `docs/getting-started/index.md`, and add a cross-link at the top of `docs/getting-started/demo.md` (FR-009)
@@ -101,7 +101,7 @@ description: "Task list for feature 019: interactive demo published with the doc
 - [ ] T023 Run `make ci` and confirm it still passes (license headers, old-name check, lint, config reference), and that `git status` shows no build output
 - [X] T024 Confirm the privacy rule (FR-015): grep `site/demo` for analytics or tracker hosts and external `http(s)` references; confirm `site/` contains no analytics identifier
 - [ ] T025 Run the full `quickstart.md` verification once more on the final tree and mark spec success criteria SC-001 to SC-007 as met or not in a short note at the end of `specs/019-demo-with-docs/checklists/requirements.md`
-- [ ] T027 After the merge to `main` (post-deploy): open `https://cisco-eti.github.io/radar/demo` without a trailing slash and confirm it reaches the demo (FR-004), open `/demo/#/settings` and reload, and time merge to live against SC-003 (10 minutes); record the result in `checklists/requirements.md`
+- [ ] T027 After the merge to `main` (post-deploy): open `https://ioc-project.github.io/radar/demo` without a trailing slash and confirm it reaches the demo (FR-004), open `/demo/#/settings` and reload, and time merge to live against SC-003 (10 minutes); record the result in `checklists/requirements.md`
 - [X] T028 [US2] In `docs/getting-started/demo.md`, add a one-line subtitle or note that this is the live attack-experiment demo, distinct from the offline [interactive demo](../interactive-demo.md) (terminology, with T012)
 
 ---

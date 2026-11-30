@@ -11,9 +11,9 @@ site_name: Cognition Engines / RADAR
 site_description: >-
   Rogue Agents Detection, Attribution, and Response: a Cognition Engine for the Cognition Fabric.
 # The one place the site address is written. Confirm it against the page_url the deploy job prints.
-site_url: https://cisco-eti.github.io/radar/
-repo_url: https://github.com/cisco-eti/radar
-repo_name: cisco-eti/radar
+site_url: https://ioc-project.github.io/radar/
+repo_url: https://github.com/ioc-project/radar
+repo_name: ioc-project/radar
 edit_uri: edit/main/docs/
 
 # Not part of the site: the build's pinned dependencies, the provenance note of the copied assets, and the
