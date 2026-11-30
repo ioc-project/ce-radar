@@ -5,7 +5,7 @@
 
 ## Summary
 
-Build the `interactive-demo/frontend` app with a relative asset base and copy its output into the MkDocs output as `/demo/`, so one Pages artifact carries both. One script (`scripts/docs/build-site.sh`) does the docs strict build, the demo build and the merge; the docs workflow (PR check and `main` deploy) and two new Make targets call it. The docs link to the demo with full URLs (the only link form the strict build accepts for a path outside the docs), checked against `site_url` by the script. One demo source line changes (a root-absolute reload in `Layout.tsx`).
+Build the `interactive-demo/frontend` app with a relative asset base and copy its output into the MkDocs output as `/demo/`, so one Pages artifact carries both. One script (`scripts/docs/build-site.sh`) does the docs strict build, the demo build and the merge; the docs workflow (PR check and `main` deploy) and two new Make targets call it. The docs link to the demo with relative links to a placeholder page `docs/demo/index.md` (in `not_in_nav`), which the script replaces with the demo's build, so the links work on Pages and in the local preview. One demo source line changes (a root-absolute reload in `Layout.tsx`).
 
 ## Technical Context
 
@@ -55,6 +55,7 @@ Makefile                                   # site-build, site-serve targets
 .github/workflows/docs.yml                 # setup-node, call build-site.sh, add interactive-demo/** paths
 mkdocs.yml                                 # nav entry "Interactive demo" pointing to the new docs page
 docs/index.md                              # mention + link
+docs/demo/index.md                         # placeholder page, replaced by the demo build in the combined site
 docs/interactive-demo.md                   # new top-level page: what it is, how it differs from the attack experiment
 docs/getting-started/index.md              # mention + link
 docs/getting-started/demo.md               # cross-link to the offline demo

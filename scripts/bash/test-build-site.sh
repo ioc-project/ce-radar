@@ -3,8 +3,9 @@
 #  SPDX-License-Identifier: Apache-2.0
 # test-build-site.sh — shows that scripts/docs/build-site.sh merges the documentation site and the interactive
 # demo into one folder (docs at the root, demo under demo/), drops the demo's CNAME and 404.html, and fails,
-# naming the step, when the demo index is missing, when the built demo references an external script or
-# stylesheet, or when a docs link to the demo does not start with site_url.
+# naming the step, when the demo index is missing or when the built demo references an external script or
+# stylesheet. The docs hold a placeholder page at demo/index.md (so relative links to the demo pass the strict
+# build); the test shows the demo's build replaces it.
 # Usage: scripts/bash/test-build-site.sh
 #   Builds a throwaway repository layout with stub build commands in a temporary folder (nothing in this
 #   repository is touched, no network). Prints one PASS/FAIL line per assertion; exits 1 if any fails.
@@ -24,16 +25,17 @@ cleanup() { [ -z "$TMP" ] || rm -rf "$TMP"; }
 trap cleanup EXIT
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/build-site.XXXXXX")"
 
-# The fake repository: mkdocs.yml with site_url, one docs page, the demo folder.
+# The fake repository: mkdocs.yml, one docs page, the demo folder.
 FAKE="$TMP/repo"
 mkdir -p "$FAKE/docs" "$FAKE/interactive-demo/frontend"
-printf 'site_name: t\nsite_url: https://example.test/radar/\n' > "$FAKE/mkdocs.yml"
-printf '# Home\n\nTry the [demo](https://example.test/radar/demo/).\n' > "$FAKE/docs/index.md"
+printf 'site_name: t\n' > "$FAKE/mkdocs.yml"
+printf '# Home\n\nTry the [demo](demo/index.md).\n' > "$FAKE/docs/index.md"
 
-# Stub commands. The docs stub writes an index; the demo stub writes a dist the way the real build does,
+# Stub commands. The docs stub writes an index and the placeholder the real docs build makes from
+# docs/demo/index.md (with a second file, to show nothing of it is left); the demo stub writes a dist the way the real build does,
 # plus the two files that must not be published. STUB_EXTERNAL=1 adds an external script reference.
 # shellcheck disable=SC2016  # the stub commands expand when build-site.sh runs them
-export BUILD_SITE_DOCS_CMD='mkdir -p "$1" && echo docs > "$1/index.html"'
+export BUILD_SITE_DOCS_CMD='mkdir -p "$1/demo" && echo docs > "$1/index.html" && echo placeholder > "$1/demo/index.html" && echo leftover > "$1/demo/placeholder-only.html"'
 # shellcheck disable=SC2016
 export BUILD_SITE_DEMO_CMD='mkdir -p dist/assets && if [ "${STUB_NO_INDEX:-0}" != 1 ]; then
   if [ "${STUB_EXTERNAL:-0}" = 1 ]; then echo "<script src=\"https://cdn.example.org/x.js\"></script>" > dist/index.html
@@ -67,6 +69,8 @@ assert_file "$TMP/out-a/demo/index.html" "demo index is under demo/"
 assert_file "$TMP/out-a/demo/assets/app.js" "demo assets are copied"
 assert_no_file "$TMP/out-a/demo/CNAME" "demo CNAME is not published"
 assert_no_file "$TMP/out-a/demo/404.html" "demo 404.html is not published"
+if grep -q "assets/app.js" "$TMP/out-a/demo/index.html"; then pass "the demo replaces the docs placeholder at demo/index.html"; else fail "the demo replaces the docs placeholder at demo/index.html"; fi
+assert_no_file "$TMP/out-a/demo/placeholder-only.html" "nothing of the placeholder is left under demo/"
 
 # (b) an earlier output is replaced, not merged into
 mkdir -p "$TMP/out-b" && echo old > "$TMP/out-b/stale.html"
@@ -84,19 +88,7 @@ STUB_EXTERNAL=1 run_build "$TMP/out-d"
 assert_rc 1 "an external script reference in the demo fails"
 assert_out_contains "cdn.example.org" "the message names the external reference"
 
-# (e) a docs link to the demo that does not start with site_url
-printf '[bad](https://example.test/other/demo/)\n' >> "$FAKE/docs/index.md"
-run_build "$TMP/out-e"
-assert_rc 1 "a docs link to /demo/ with the wrong prefix fails"
-assert_out_contains "https://example.test/other/demo/" "the message names the link"
-printf '# Home\n\nTry the [demo](https://example.test/radar/demo/).\n' > "$FAKE/docs/index.md"
-
-# (f) an unrelated external link containing /demo is not checked
-printf '[x](https://github.com/o/r/tree/main/demo/)\n' >> "$FAKE/docs/index.md"
-run_build "$TMP/out-f"
-assert_rc 0 "links to other hosts are ignored"
-
-# (g) missing output argument, and a refused dangerous one
+# (e) missing output argument, and a refused dangerous one
 set +e; OUT="$(BUILD_SITE_ROOT="$FAKE" bash "$BUILD" 2>&1)"; RC=$?; set -e
 assert_rc 2 "a missing output folder argument is a usage error"
 set +e; OUT="$(BUILD_SITE_ROOT="$FAKE" bash "$BUILD" / 2>&1)"; RC=$?; set -e

@@ -18,6 +18,11 @@ edit_uri: edit/main/docs/
 
 # Not part of the site: the build's pinned dependencies, the provenance note of the copied assets, and the
 # repository's maintenance records.
+# demo/index.md is a placeholder that scripts/docs/build-site.sh replaces with the demo's build; it is a page
+# (so links to it pass the strict build) but not in the navigation.
+not_in_nav: |
+  demo/index.md
+
 exclude_docs: |
   requirements.txt
   assets/PROVENANCE.md

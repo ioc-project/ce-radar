@@ -2,7 +2,7 @@
 
 You can try the detector without installing anything, or run RADAR in one of two ways.
 
-- The [interactive demo](../interactive-demo.md) ([open it](https://ioc-project.github.io/radar/demo/)) plays back recorded agent debates and the detector's saved results in your browser. It is offline and does not run the service.
+- The [interactive demo](../interactive-demo.md) ([open it](../demo/index.md)) plays back recorded agent debates and the detector's saved results in your browser. It is offline and does not run the service.
 
 - [Run the container](standalone.md) builds the `ioc-radar` image and runs it alone. Use it to try the service against a SCOPE API you already have.
 - [Run the full stack](full-stack.md) starts the Cognition Fabric platform, SCOPE and RADAR together with Docker Compose. Use it to see RADAR register with the fabric and score sessions from generated traffic.

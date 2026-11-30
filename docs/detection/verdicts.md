@@ -4,7 +4,7 @@ For each completed session, RADAR runs the belief rogue detector (see [the detec
 
 ## Verdict levels
 
-The [interactive demo](../interactive-demo.md) ([open it](https://ioc-project.github.io/radar/demo/)) shows these verdicts on recorded debates, with the verdict colours: green for benign, yellow for suspicious, red for malicious.
+The [interactive demo](../interactive-demo.md) ([open it](../demo/index.md)) shows these verdicts on recorded debates, with the verdict colours: green for benign, yellow for suspicious, red for malicious.
 
 Each agent is `benign`, `suspicious` or `malicious`. The result also holds a `debate_verdict`, the most severe of the agents' verdicts, and `suspects`, the agents whose verdict is suspicious or malicious.
 

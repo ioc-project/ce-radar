@@ -21,7 +21,7 @@ make site-serve
 
 `make site-serve` builds the docs and the interactive demo into `site/` with `scripts/docs/build-site.sh` (needs `uv` and Node 22 with `npm`), then serves it at `http://127.0.0.1:8000`: the docs at `/`, the demo at `/demo/`. `make site-build` only builds. This is what the `docs.yml` workflow runs; `site/` is git-ignored.
 
-Link to the demo with its full address, `https://ioc-project.github.io/radar/demo/`, as in [Interactive demo](../interactive-demo.md). The strict build rejects the other forms: a path such as `/radar/demo/` is an absolute link and `demo/` an unrecognized relative link. The build script fails when a link to the demo on the site's host does not start with `site_url` and `demo/`. In a local preview these links open the published demo; open `http://127.0.0.1:8000/demo/` to see your local build.
+Link to the demo with a relative link to its placeholder page, as in [Interactive demo](../interactive-demo.md): `[demo](demo/index.md)` from the docs root, `[demo](../demo/index.md)` from a folder. `docs/demo/index.md` is a placeholder (it is in `not_in_nav` in `mkdocs.yml`) that makes the link a valid page link for the strict build; `scripts/docs/build-site.sh` replaces `demo/` in the output with the demo's build. The links therefore work on the published site and in `make site-serve`. With `make docs-serve` (docs only) they open the placeholder, which says so.
 
 ## Add or change a page
 

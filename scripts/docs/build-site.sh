@@ -6,10 +6,10 @@
 # Usage: scripts/docs/build-site.sh <out-dir>
 #   1. mkdocs build --strict into <out-dir> (needs uv)
 #   2. npm ci and npm run build -- --base ./ in interactive-demo/frontend (needs Node 22 and npm)
-#   3. copy the demo's dist/ to <out-dir>/demo/, without its CNAME and 404.html
+#   3. replace <out-dir>/demo/ (the docs' placeholder page, docs/demo/index.md, which lets relative links to
+#      the demo pass the strict build) with the demo's dist/, without its CNAME and 404.html
 #   4. check: <out-dir>/demo/index.html exists; the built demo's html and css reference no external script,
-#      stylesheet or import; every link in docs/ and mkdocs.yml to a /demo URL on the site's own host starts
-#      with site_url followed by demo/.
+#      stylesheet or import.
 #   Exit 0 on success, 1 when a step fails (one line names it), 2 on a usage error. Bash 3.2 compatible.
 # For tests only: BUILD_SITE_ROOT (repository root), BUILD_SITE_DOCS_CMD (gets the out folder as $1) and
 # BUILD_SITE_DEMO_CMD (runs in interactive-demo/frontend and leaves dist/) replace the defaults.
@@ -48,6 +48,7 @@ rm -rf "$DEMO_DIR/dist"
 
 # 3. merge
 [ -f "$DEMO_DIR/dist/index.html" ] || die "the demo build left no dist/index.html, so demo/index.html would be missing (step 3)"
+rm -rf "$OUT/demo"
 mkdir -p "$OUT/demo"
 cp -R "$DEMO_DIR/dist/." "$OUT/demo/"
 rm -f "$OUT/demo/CNAME" "$OUT/demo/404.html"
@@ -61,21 +62,5 @@ rm -f "$OUT/demo/CNAME" "$OUT/demo/404.html"
 ext="$(grep -rEho --include='*.html' '(src|href)="https?://[^"]*"' "$OUT/demo" 2>/dev/null || true)"
 ext="$ext$(grep -rEho --include='*.css' "(@import|url\()[[:space:]]*['\"]?https?://[^)'\" ;]*" "$OUT/demo" 2>/dev/null || true)"
 [ -z "$ext" ] || die "the built demo references an external resource: $(echo "$ext" | head -1) (step 4)"
-
-# Links to the demo on the site's own host must start with site_url + demo/.
-site_url="$(sed -n 's/^site_url:[[:space:]]*//p' "$ROOT/mkdocs.yml" | head -1 | tr -d "\"'" | tr -d '[:space:]')"
-[ -n "$site_url" ] || die "site_url is not set in mkdocs.yml (step 4)"
-case "$site_url" in */) ;; *) site_url="$site_url/" ;; esac
-host="$(echo "$site_url" | sed -n 's|^\(https\{0,1\}://[^/]*/\).*|\1|p')"
-[ -n "$host" ] || die "site_url is not an http(s) URL: $site_url (step 4)"
-links="$(grep -rEho --include='*.md' --include='mkdocs.yml' "${host}[^[:space:])\"'<>]*/demo([/#?][^[:space:])\"'<>]*)?" "$ROOT/docs" "$ROOT/mkdocs.yml" 2>/dev/null || true)"
-bad=""
-while IFS= read -r link; do
-  [ -n "$link" ] || continue
-  case "$link" in "${site_url}demo/"* | "${site_url}demo") ;; *) bad="$link"; break ;; esac
-done <<LINKS
-$links
-LINKS
-[ -z "$bad" ] || die "a docs link to the demo does not start with ${site_url}demo/: $bad (step 4)"
 
 echo "site built in $OUT (docs at /, demo at /demo/)"

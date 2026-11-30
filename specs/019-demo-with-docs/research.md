@@ -15,9 +15,9 @@
 ## R3. Linking from the docs under `mkdocs build --strict`
 
 - **Finding** (tested): `/radar/demo/` → "absolute link" warning; `../demo/index.html` → "target not found"; `demo/` → "unrecognized relative link". All three fail strict.
-- **Decision**: link with the full URL `https://ioc-project.github.io/radar/demo/` (external links are not validated), and have `build-site.sh` fail if any docs link to a `/demo/` URL differs from `site_url` + `demo/`.
-- **Rationale**: keeps all `validation:` settings at `warn` (FR-012). Cost: on a local preview or fork the links go to the published demo; documented in `writing-docs.md`.
-- **Alternatives**: relax `absolute_links`/`unrecognized_links` to `ignore` (weakens broken-link detection for all pages); a stub `docs/demo/index.md` (collides with the demo's `index.html`).
+- **First decision (superseded)**: link with the full URL (external links are not validated) and have the script check it against `site_url`. Rejected later: the links then leave a local preview for the published demo.
+- **Decision**: a placeholder page `docs/demo/index.md`, listed in `not_in_nav` (so the omitted-files check stays quiet), and relative links to it (`demo/index.md`, `../demo/index.md`). The strict build resolves them to the `demo/` URL, which works on Pages (the `/radar/` prefix is kept) and in `make site-serve`. `build-site.sh` removes `<out>/demo/` and copies the demo's `dist/` there, so the placeholder never ships; the self-test shows the demo replaces it and nothing of it is left. The `site_url` link check is dropped.
+- **Alternatives**: raw HTML links (not validated, depend on page depth); relaxing `absolute_links`/`unrecognized_links` to `ignore` (weakens broken-link detection for all pages). With `make docs-serve` (docs only) the links open the placeholder, which says to use `make site-serve`.
 
 ## R4. Navigation entry
 
