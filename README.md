@@ -7,6 +7,7 @@ Workspace for RADAR (Rogue Agents Detection, Attribution, and Response), the Cog
 | Path | What it is |
 |------|------------|
 | [`ioc-radar/`](ioc-radar/README.md) | The application in this repo (its event schema, `schema/`, is copied from the SCOPE repository and checked against it in CI): a FastAPI service (Python 3.13, uv), including the rogue-agent detector (`ioc_radar.belief_rogue_detector`). Dockerfile and docker-compose included. |
+| [`frontend/`](frontend/README.md) | Rogue Agent Detection: web UI for the online detector's responses (agent graph, classification, evidences, detection history). React, Vite. |
 | [`mad_attack_env/`](mad_attack_env/README.md) | Multi-agent debate generator and attack runner (Python 3.12, uv). Produces the benign and attacked traffic the full stack feeds to the CE. A standalone project with its own tests. |
 | `deploy/` (vendored files) | Verbatim copies of the Cognition Fabric platform's compose file and the files it mounts or builds (`docker-compose.yml`, `otel-collector-config.yaml`, `scripts/`, `docker-db/`, ...), listed in [`deploy/cognition-fabric.lock`](deploy/cognition-fabric.lock) with their source commit. See [Vendored platform files](#vendored-platform-files). |
 | `docker-compose.yml`, `deploy/`, `.env.example`, `scripts/bash/stack.sh` | The [full-stack local environment](#full-stack-local-environment): root compose file, collector config and compose overrides, exporter rules, and the script behind `make stack-*`. |
@@ -60,16 +61,20 @@ uv run mypy              # strict
 ./scripts/smoke-container.sh   # builds and exercises the container (needs Docker)
 ```
 
+## The detection UI
+
+`frontend/` shows the detector's verdicts and their history, read only, at `http://localhost:3000`: started by `make stack-up`, or as a dev server with `npm start` (see the [frontend README](frontend/README.md)).
+
 ## Full-stack local environment
 
-One command starts the whole pipeline on your machine: the platform from `deploy/docker-compose.yml`, a vendored copy of the Cognition Fabric compose file (CFN, management plane and UI, SCOPE API and workers, Postgres, RabbitMQ, Neo4j, ClickHouse, OTel collector), the SCOPE event exporter (a published image, part of the platform compose), and the CE service, which registers with CFN. Traffic comes from `mad_attack_env` (`make stack-experiment`), run from the host. Events flow experiment → collector → event exporter → `POST /callback` on the CE. The CF compose's demo CE (profile `demo-ce`, set in `deploy/docker-compose.cf-overrides.yml`) are not started. Service definitions come from their own compose files (see [the architecture notes](docs/plans/ARCHITECTURE.md)); the vendored platform files are changed only by re-copying them from upstream.
+One command starts the whole pipeline on your machine: the platform from `deploy/docker-compose.yml`, a vendored copy of the Cognition Fabric compose file (CFN, management plane and UI, SCOPE API and workers, Postgres, RabbitMQ, Neo4j, ClickHouse, OTel collector), the SCOPE event exporter (a published image, part of the platform compose), the CE service, which registers with CFN, and the detection UI. Traffic comes from `mad_attack_env` (`make stack-experiment`), run from the host. Events flow experiment → collector → event exporter → `POST /callback` on the CE. The CF compose's demo CE (profile `demo-ce`, set in `deploy/docker-compose.cf-overrides.yml`) are not started. Service definitions come from their own compose files (see [the architecture notes](docs/plans/ARCHITECTURE.md)); the vendored platform files are changed only by re-copying them from upstream.
 
 **Prerequisites**
 
 - Docker Desktop (or Colima) on macOS with Docker Compose 2.24 or newer. Linux is not supported: the CF workers reach the SCOPE API through `host.docker.internal`.
 - **About 8 GiB of memory for Docker** (Docker Desktop > Settings > Resources; with Colima, `colima stop && colima start --cpu 4 --memory 8`, because its default VM is 2 GiB). On a 2 GiB VM, ClickHouse and RabbitMQ were OOM-killed shortly after a start that reported success. `make stack-up` prints a warning below 8 GiB; the threshold is a recommendation, not a measured minimum.
 - Signed in to the image registry once: `docker login ghcr.io`.
-- The CF images are prebuilt on GHCR; only the CE is built locally. Tags and platforms (`DOCKER_DEFAULT_PLATFORM`, `SCOPE_INFRA_PLATFORM`, `SCOPE_EVENT_EXPORTER_IMG_TAG`) are set in `.env`.
+- The CF images are prebuilt on GHCR; only the CE and the detection UI are built locally. Tags and platforms (`DOCKER_DEFAULT_PLATFORM`, `SCOPE_INFRA_PLATFORM`, `SCOPE_EVENT_EXPORTER_IMG_TAG`) are set in `.env`.
 - A model gateway key and base URL, and a value for `NEXTAUTH_SECRET`, in `.env`.
 - `uv` and `make` for the experiments.
 
@@ -81,6 +86,7 @@ make stack-setup                                                                
 $EDITOR .env                                                                     # 3 gateway keys and URL, NEXTAUTH_SECRET
 make stack-up                                                                           # 4 waits until services are ready
 curl -s localhost:9100/health                                                           # 5 CE health; "scope": "reachable" once the SCOPE API is up
+open http://localhost:3000                                                              # 6 detection UI
 ```
 
 `make stack-up` checks the vendored compose file, settings, Compose version and free ports first and names whatever is missing. A first start downloads images and builds the CE and exporter images; later starts take under a minute.
@@ -97,7 +103,7 @@ curl -s localhost:9100/health                                                   
 | `make stack-mas-onboard` | Registers a MAS declaration from `mad_attack_env/deploy/mas-onboarding/` with the management API (`ioc-scale-cf-mgmt-svc`, port 9000, no credentials needed locally). `MAS_FILE` picks the file (default: HiddenBench colluding), `MGMT_URL` and `WORKSPACE_ID` override the API and the workspace (default: the first one). A MAS with the same name already exists: the target fails unless `MAS_UPDATE=1`, which updates it. |
 | `make test-stack` | Runs the smoke tests for the scripts and the compose wiring (no Docker containers needed). |
 
-**Endpoints**: CE health `http://localhost:9100/health` and metrics `/metrics`; SCOPE API `http://localhost:8081`; CF management UI `http://localhost:9001`; CFN API `http://localhost:9002`; RabbitMQ console `http://localhost:15672`; Neo4j browser `http://localhost:7474`; ClickHouse HTTP `http://localhost:8123`.
+**Endpoints**: detection UI `http://localhost:3000`; CE health `http://localhost:9100/health` and metrics `/metrics`; SCOPE API `http://localhost:8081`; CF management UI `http://localhost:9001`; CFN API `http://localhost:9002`; RabbitMQ console `http://localhost:15672`; Neo4j browser `http://localhost:7474`; ClickHouse HTTP `http://localhost:8123`.
 
 **Check that events reach the CE**
 

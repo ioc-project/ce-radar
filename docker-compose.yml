@@ -20,3 +20,6 @@ include:
       - .env
   # CE service. Port and SCOPE API address come from .env (IOCCE_PORT, IOCCE_SCOPE_API_BASE_URL).
   - ioc-radar/docker-compose.yml
+  # Detection UI, read only (http://localhost:3000; port IOCCE_UI_PORT). It reads the CE's results from the
+  # SCOPE API and the application from the management API, at their host-published addresses (IOCCE_UI_*).
+  - frontend/docker-compose.yml
