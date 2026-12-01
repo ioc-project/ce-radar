@@ -6,9 +6,11 @@
 #   docker buildx bake ioc-radar-ui     # the UI only
 #   docker buildx bake --print          # show the resolved build without running it
 # Release: multi-platform (amd64, arm64), cannot be loaded, use with --push. The service is tagged with
-# the version of ioc-radar/pyproject.toml, the UI with $TAG. Bake cannot read files, so pass the version:
+# the version of ioc-radar/pyproject.toml, the UI with that of frontend/package.json. Bake cannot read
+# files, so pass the versions:
 #   RADAR_VERSION=$(sed -n 's/^version *= *"\(.*\)"/\1/p' ioc-radar/pyproject.toml | head -1) \
-#     IMAGE_REPO=ghcr.io/ioc-project/ TAG=1.2.3 docker buildx bake release --push
+#   UI_VERSION=$(jq -r .version frontend/package.json) \
+#     IMAGE_REPO=ghcr.io/ioc-project/ docker buildx bake release --push
 # Every dependency comes from a public index; the builds need no credentials or secrets.
 
 variable "IMAGE_REPO" {
@@ -18,6 +20,11 @@ variable "IMAGE_REPO" {
 
 variable "TAG" {
   default = "latest"
+}
+
+variable "UI_VERSION" {
+  # Required by the ioc-radar-ui-release target only, like RADAR_VERSION.
+  default = ""
 }
 
 variable "RADAR_VERSION" {
@@ -64,7 +71,9 @@ target "ioc-radar-release" {
   platforms = ["linux/amd64", "linux/arm64"]
 }
 
+# Tagged with the version of frontend/package.json; TAG does not apply to this image.
 target "ioc-radar-ui-release" {
   inherits  = ["ioc-radar-ui"]
+  tags      = ["${IMAGE_REPO}ioc-radar-ui:${UI_VERSION}"]
   platforms = ["linux/amd64", "linux/arm64"]
 }
