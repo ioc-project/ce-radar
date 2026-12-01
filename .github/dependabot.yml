@@ -1,0 +1,45 @@
+---
+# Copyright 2026 Cisco Systems, Inc. and its affiliates
+#
+# SPDX-License-Identifier: Apache-2.0
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    groups:
+      github:
+        patterns:
+          - "actions/*"
+          - "github/*"
+    schedule:
+      interval: "weekly"
+  - package-ecosystem: "npm"
+    directories:
+      - frontend
+      - interactive-demo
+    schedule:
+      interval: "daily"
+    groups:
+      # Put all criticals into one PR
+      critical-security-updates:
+        applies-to: security-updates
+        patterns:
+          - "*"
+  - package-ecosystem: "uv"
+    directoryies:
+      - mad_attack_env
+      - ioc-radar
+    schedule:
+      interval: "daily"
+    groups:
+      # Put all criticals into one PR
+      critical-security-updates:
+        applies-to: security-updates
+        patterns:
+          - "*"
+  - package-ecosystem: "docker"
+    directoryies:
+      - frontend
+      - ioc-radar
+    schedule:
+      interval: "weekly"
