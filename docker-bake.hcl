@@ -22,6 +22,12 @@ variable "TAG" {
   default = "latest"
 }
 
+variable "GIT_COMMIT" {
+  # The commit the UI image is built from (shown by the app, and the image's revision label).
+  # Local: GIT_COMMIT=$(git rev-parse HEAD). The CI workflow passes github.sha.
+  default = ""
+}
+
 variable "UI_VERSION" {
   # Required by the ioc-radar-ui-release target only, like RADAR_VERSION.
   default = ""
@@ -62,6 +68,14 @@ target "ioc-radar-ui" {
   context    = "frontend"
   dockerfile = "Dockerfile"
   tags       = ["${IMAGE_REPO}ioc-radar-ui:${TAG}"]
+  args = {
+    GIT_COMMIT = GIT_COMMIT
+  }
+  labels = {
+    "org.opencontainers.image.licenses" = "Apache-2.0"
+    "org.opencontainers.image.source"   = "https://github.com/ioc-project/ce-radar"
+    "org.opencontainers.image.revision" = GIT_COMMIT
+  }
 }
 
 # Tagged with the pyproject version (0.1.0 -> ioc-radar:0.1.0); TAG does not apply to this image.
