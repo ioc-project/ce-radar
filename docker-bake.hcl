@@ -23,7 +23,7 @@ variable "TAG" {
 }
 
 variable "GIT_COMMIT" {
-  # The commit the UI image is built from (shown by the app, and the image's revision label).
+  # The commit the images are built from (logged by the service, shown by the UI, and the revision label).
   # Local: GIT_COMMIT=$(git rev-parse HEAD). The CI workflow passes github.sha.
   default = ""
 }
@@ -60,6 +60,10 @@ target "ioc-radar" {
   context    = "."
   dockerfile = "ioc-radar/Dockerfile"
   tags       = ["${IMAGE_REPO}ioc-radar:${TAG}"]
+  args = {
+    APP_VERSION = RADAR_VERSION
+    GIT_COMMIT  = GIT_COMMIT
+  }
 }
 
 # The detection UI: the context is its own folder (frontend/Dockerfile.dockerignore applies).

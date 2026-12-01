@@ -7,6 +7,9 @@ services:
     build:
       context: ..
       dockerfile: ioc-radar/Dockerfile
+      args:
+        APP_VERSION: ${APP_VERSION:-}
+        GIT_COMMIT: ${GIT_COMMIT:-}
     environment:
       IOCCE_SCOPE_API_BASE_URL: ${IOCCE_SCOPE_API_BASE_URL:?set IOCCE_SCOPE_API_BASE_URL to the SCOPE API base URL}
       IOCCE_SCOPE_VERIFY_TLS: ${IOCCE_SCOPE_VERIFY_TLS:-true}
