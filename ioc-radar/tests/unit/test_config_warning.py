@@ -35,3 +35,19 @@ def test_startup_logs_effective_settings(caplog):
         log_startup(settings(interval=30, timeout=10))
     text = caplog.text
     assert "http://scope.test:8000" in text and "30" in text
+
+
+def test_startup_logs_build_version_and_commit(caplog, monkeypatch):
+    monkeypatch.setenv("APP_VERSION", "1.2.3")
+    monkeypatch.setenv("GIT_COMMIT", "abc123")
+    with caplog.at_level(logging.INFO, logger="ioc_radar"):
+        log_startup(settings(interval=30, timeout=10))
+    assert "Build: version=1.2.3 commit=abc123" in caplog.text
+
+
+def test_startup_build_is_unknown_outside_an_image(caplog, monkeypatch):
+    monkeypatch.delenv("APP_VERSION", raising=False)
+    monkeypatch.delenv("GIT_COMMIT", raising=False)
+    with caplog.at_level(logging.INFO, logger="ioc_radar"):
+        log_startup(settings(interval=30, timeout=10))
+    assert "Build: version=unknown commit=unknown" in caplog.text

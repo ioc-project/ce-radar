@@ -48,6 +48,16 @@ COPY --chown=user:user ioc-radar/schema/realtime-client-event.schema.json /app/s
 
 ENV IOCCE_EVENT_SCHEMA_PATH=/app/schema/realtime-client-event.schema.json
 
+# The build's identity, logged at start: the release version (ioc-radar/pyproject.toml) and the git
+# commit. The build context has no .git, so the caller passes both (bake, compose and CI do). Declared
+# last so a different value does not invalidate the layers above.
+ARG APP_VERSION=""
+ARG GIT_COMMIT=""
+ENV APP_VERSION=${APP_VERSION} \
+    GIT_COMMIT=${GIT_COMMIT}
+LABEL org.opencontainers.image.version=${APP_VERSION} \
+      org.opencontainers.image.revision=${GIT_COMMIT}
+
 USER user
 
 # 8080: HTTP (/health, /metrics, callback, notification); 50051: gRPC CognitionEngine.

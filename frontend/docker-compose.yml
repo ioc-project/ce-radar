@@ -9,6 +9,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        GIT_COMMIT: ${GIT_COMMIT:-}
     environment:
       IOCCE_UI_SCOPE_API_URL: ${IOCCE_UI_SCOPE_API_URL:-http://localhost:8081}
       IOCCE_UI_MGMT_API_URL: ${IOCCE_UI_MGMT_API_URL:-http://localhost:9000/api}

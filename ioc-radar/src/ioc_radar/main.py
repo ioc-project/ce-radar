@@ -226,6 +226,12 @@ async def _cancel_all(tasks: set[asyncio.Task[None]]) -> None:
 
 
 def log_startup(settings: Settings) -> None:
+    # Set by the image build (APP_VERSION, GIT_COMMIT); "unknown" outside an image.
+    logger.info(
+        "Build: version=%s commit=%s",
+        os.environ.get("APP_VERSION") or "unknown",
+        os.environ.get("GIT_COMMIT") or "unknown",
+    )
     logger.info(
         "Starting: listen=%s:%d scope_api=%s verify_tls=%s interval=%gs timeout=%gs "
         "callback=%s schema=%s max_body=%d max_events_per_session=%d max_ended_sessions=%d "

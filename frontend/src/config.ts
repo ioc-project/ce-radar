@@ -59,3 +59,9 @@ export const POLL_INTERVAL_MS =
     pick(runtime.pollIntervalSeconds, import.meta.env.VITE_POLL_INTERVAL_SECONDS),
     10,
   ) * 1000;
+
+/** The version in package.json this build is from (the image's release tag). */
+export const APP_VERSION: string = __APP_VERSION__;
+
+/** The git commit this build is from (the full SHA), or "unknown" when the build had none. */
+export const GIT_COMMIT: string = __GIT_COMMIT__;

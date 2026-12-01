@@ -17,6 +17,9 @@ RUN --mount=type=cache,target=/root/.npm \
 COPY index.html vite.config.ts tsconfig.json tsconfig.app.json tsconfig.node.json ./
 COPY public ./public
 COPY src ./src
+# The build context has no .git: the caller passes the commit (bake and compose do).
+ARG GIT_COMMIT=""
+ENV GIT_COMMIT=${GIT_COMMIT}
 RUN npm run build
 
 FROM nginxinc/nginx-unprivileged:1.31-alpine

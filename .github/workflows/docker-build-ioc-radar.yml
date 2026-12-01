@@ -1,0 +1,142 @@
+# Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+# SPDX-License-Identifier: Apache-2.0
+
+---
+# Builds the ioc-radar service image from docker-bake.hcl and pushes it, tagged with the version of
+# ioc-radar/pyproject.toml. Runs when that file changes in a merge to main; run it by hand to override
+# any setting.
+name: Build and Push ioc-radar
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ioc-radar/pyproject.toml
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Image tag. Empty: the version in ioc-radar/pyproject.toml."
+        required: false
+        type: string
+        default: ""
+      platforms:
+        description: "Comma-separated platforms. Empty: the target's own."
+        required: false
+        type: string
+        default: ""
+      push:
+        description: "Push the image (otherwise build only)."
+        required: false
+        type: boolean
+        default: false
+      latest:
+        description: "Also tag and push :latest."
+        required: false
+        type: boolean
+        default: false
+      force:
+        description: "Build and push even when the tag already exists in the registry."
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: docker-build-ioc-radar-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # A merge to main always pushes; a manual run pushes only when asked to.
+  PUSH: ${{ github.event_name == 'push' || inputs.push }}
+  IMAGE_REPO: 'ghcr.io/ioc-project/container-images/ce-radar'
+  BAKE_FILE: 'docker-bake.hcl'
+  BAKE_TARGET: 'ioc-radar-release'
+
+jobs:
+  build-and-push:
+    name: Build and Push
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+
+      - name: Read the version
+        id: version
+        env:
+          OVERRIDE: ${{ inputs.version }}
+        run: |
+          if [ -n "$OVERRIDE" ]; then
+            version="$OVERRIDE"
+          else
+            version="$(sed -n 's/^version *= *"\(.*\)"/\1/p' ioc-radar/pyproject.toml | head -1)"
+          fi
+          if ! printf '%s' "$version" | grep -Eq '^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$'; then
+            echo "::error::'$version' is not a valid image tag (version missing from ioc-radar/pyproject.toml?)"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Image tag: $version"
+
+      - name: Login to GitHub Container Registry
+        if: ${{ env.PUSH == 'true' }}
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Skip a version that is already published
+        id: exists
+        if: ${{ env.PUSH == 'true' && !inputs.force }}
+        env:
+          IMAGE: ${{ env.IMAGE_REPO }}:${{ steps.version.outputs.version }}
+        run: |
+          if docker buildx imagetools inspect "$IMAGE" > /dev/null 2>&1; then
+            echo "::notice::$IMAGE already exists; bump the version in ioc-radar/pyproject.toml or run with force."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup QEMU
+        if: ${{ steps.exists.outputs.skip != 'true' }}
+        uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3.7.0
+
+      - name: Setup Docker Buildx
+        if: ${{ steps.exists.outputs.skip != 'true' }}
+        uses: docker/setup-buildx-action@c47758b77c9736f4b2ef4073d4d51994fabfe349 # v3.7.1
+
+      - name: Compute overrides
+        id: overrides
+        if: ${{ steps.exists.outputs.skip != 'true' }}
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          PLATFORMS: ${{ inputs.platforms }}
+          LATEST: ${{ inputs.latest }}
+        run: |
+          {
+            echo "set<<EOF"
+            echo "*.tags=${IMAGE_REPO}:${VERSION}"
+            if [ "$LATEST" = "true" ]; then
+              echo "*.tags+=${IMAGE_REPO}:latest"
+            fi
+            if [ -n "$PLATFORMS" ]; then
+              echo "*.platform=${PLATFORMS}"
+            fi
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Build and push
+        if: ${{ steps.exists.outputs.skip != 'true' }}
+        uses: docker/bake-action@5be5f02ff8819ecd3092ea6b2e6261c31774f2b4 # v6.10.0
+        with:
+          files: ${{ env.BAKE_FILE }}
+          targets: ${{ env.BAKE_TARGET }}
+          set: ${{ steps.overrides.outputs.set }}
+          push: ${{ env.PUSH == 'true' }}
+          provenance: false
+        env:
+          RADAR_VERSION: ${{ steps.version.outputs.version }}
+          GIT_COMMIT: ${{ github.sha }}
