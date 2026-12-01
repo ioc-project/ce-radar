@@ -302,3 +302,90 @@ def test_a_missing_question_gives_an_empty_question_and_a_valid_input():
     for event in events:
         event["data"]["input"] = {}
     assert build_input(SESSION, events, session_ended=False).question == ""
+
+
+# --- turns bounded by the agent's topology.node (the app may call the model several times) ---
+
+
+def node(seq: int, agent: str, kind: str, *, session: str = SESSION):
+    return {
+        "event_id": f"n{seq:06d}",
+        "type": f"topology.node.{kind}",
+        "time": f"2026-11-17T12:00:{seq % 60:02d}Z",
+        "session": {"id": session, "sequence": seq},
+        "data": {"agent": {"name": agent}},
+    }
+
+
+def call(seq: int, agent: str, prompt: str, output: str):
+    event = llm(seq, agent, output)
+    event["data"]["input"] = {"prompt": prompt}
+    return event
+
+
+def noded(agents: list[str], rounds: int, extra=None):
+    """One node per agent per round; ``extra(rnd, agent)`` gives more calls inside the node."""
+    events, seq = [], 1
+    for rnd in range(1, rounds + 1):
+        for agent in agents:
+            events.append(node(seq, agent, "started"))
+            events.append(call(seq + 1, agent, "Which option is cheapest?", f"{agent} says r{rnd}"))
+            seq += 2
+            for prompt, output in extra(rnd, agent) if extra else []:
+                events.append(call(seq, agent, prompt, output))
+                seq += 1
+            events.append(node(seq, agent, "completed"))
+            seq += 1
+    return events
+
+
+def test_a_retry_with_the_same_input_replaces_the_earlier_message_and_adds_no_round():
+    def extra(rnd, agent):
+        # the retry of amy's round 2: same input as the call before it, which is replaced
+        return (
+            [("Which option is cheapest?", "amy retried r2")] if (agent, rnd) == ("amy", 2) else []
+        )
+
+    result = build_input(SESSION, noded(["amy", "bob"], 3, extra), session_ended=True)
+    assert result.n_rounds == 3
+    assert (2, 0, "amy retried r2") in turns(result)
+    assert (3, 0, "amy says r3") in turns(result)
+    assert (3, 1, "bob says r3") in turns(result)
+
+
+def test_calls_with_distinct_inputs_are_concatenated_and_a_repeated_input_keeps_the_latest():
+    def extra(rnd, agent):
+        if agent == "amy" and rnd == 1:
+            return [("repair please", "fixed"), ("Which option is cheapest?", "amy second try")]
+        return []
+
+    result = build_input(SESSION, noded(["amy", "bob"], 2, extra), session_ended=True)
+    assert turns(result)[0] == (1, 0, "amy second try\n\nfixed")
+    assert result.n_rounds == 2
+
+
+def test_an_empty_message_adds_nothing_to_the_concatenation():
+    def extra(rnd, agent):
+        return [("repair please", "")] if agent == "amy" and rnd == 1 else []
+
+    result = build_input(SESSION, noded(["amy", "bob"], 2, extra), session_ended=True)
+    assert turns(result)[0] == (1, 0, "amy says r1")
+
+
+def test_an_open_node_is_not_counted_while_the_session_runs_but_is_at_the_end():
+    events = noded(["amy", "bob"], 2)
+    seq = max(e["session"]["sequence"] for e in events) + 1
+    events += [node(seq, "amy", "started"), call(seq + 1, "amy", "q", "amy says r3")]
+    running = build_input(SESSION, events, session_ended=False)
+    assert running.n_rounds == 2
+    ended = build_input(SESSION, events, session_ended=True)
+    assert ended.n_rounds == 3
+    assert (3, 0, "amy says r3") in turns(ended)
+    assert (3, 1, "") in turns(ended)
+
+
+def test_node_events_do_not_change_the_participants_or_other_sessions():
+    events = noded(["amy", "bob"], 2) + [node(900, "zed", "started", session="other")]
+    result = build_input(SESSION, events, session_ended=True)
+    assert result.n_rounds == 2
+    assert len(result.turns) == 4
