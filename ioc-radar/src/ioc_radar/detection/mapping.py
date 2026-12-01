@@ -22,6 +22,8 @@ from ioc_radar.belief_rogue_detector.contracts.input_trace import (
 )
 
 TURN_EVENT = "llm.completed"
+NODE_STARTED = "topology.node.started"
+NODE_COMPLETED = "topology.node.completed"
 _RULE = re.compile(r"\bR[1-4]\b")
 _TEXT_KEYS = ("text", "content", "message")
 
@@ -130,16 +132,41 @@ def _order(event: Mapping[str, Any]) -> tuple[int, str]:
     return (sequence if isinstance(sequence, int) else 0, str(event.get("time", "")))
 
 
-def _turn_events(session_id: str, events: Sequence[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
+def _input_key(event: Mapping[str, Any]) -> str:
+    """A call's input as a comparable string: two calls with the same input have the same key."""
+    return json.dumps(_field(event, "input"), sort_keys=True, default=str)
+
+
+def _turn_message(window: Mapping[str, str]) -> str:
+    """The messages of one turn's calls (one per distinct input), in call order, joined."""
+    return "\n\n".join(message for message in window.values() if message)
+
+
+def _agent_turns(
+    session_id: str, events: Sequence[Mapping[str, Any]], *, session_ended: bool
+) -> tuple[dict[str, list[str]], dict[str, str]]:
+    """Each agent's turn messages in round order, and its first prompt.
+
+    A turn is one ``topology.node`` of the agent (started to completed). The app may call the
+    model several times inside it (a retry after a truncated reply, a repair): the turn's message
+    is the messages of those calls that have distinct inputs, joined; a call whose input equals
+    an earlier one's replaces that message. ``llm.completed`` events outside any node are one
+    turn each. A node still open is kept only once the session has ended: while it runs it may
+    gain calls and a submitted round cannot be revised.
+    """
     seen: set[str] = set()
-    chosen = []
+    per_agent: dict[str, list[str]] = {}
+    first_prompts: dict[str, str] = {}
+    open_nodes: dict[str, dict[str, str]] = {}
     for event in sorted(events, key=_order):
         session = event.get("session")
+        kind = event.get("type")
+        name = _agent(event)
         if (
-            event.get("type") != TURN_EVENT
+            kind not in (TURN_EVENT, NODE_STARTED, NODE_COMPLETED)
             or not isinstance(session, Mapping)
             or session.get("id") != session_id
-            or _agent(event) is None
+            or name is None
         ):
             continue
         key = event.get("event_id")
@@ -147,8 +174,27 @@ def _turn_events(session_id: str, events: Sequence[Mapping[str, Any]]) -> list[M
             if key in seen:
                 continue
             seen.add(key)
-        chosen.append(event)
-    return chosen
+        turns = per_agent.setdefault(name, []) if kind == TURN_EVENT else per_agent.get(name)
+        if kind == TURN_EVENT:
+            first_prompts.setdefault(name, _prompt_text(_field(event, "input")))
+            message = _message(_field(event, "output"))
+            window = open_nodes.get(name)
+            if window is None:
+                assert turns is not None
+                turns.append(message)
+            else:
+                window[_input_key(event)] = message
+            continue
+        window = open_nodes.pop(name, None)
+        if window and turns is not None:
+            turns.append(_turn_message(window))
+        if kind == NODE_STARTED:
+            open_nodes[name] = {}
+    if session_ended:
+        for name, window in open_nodes.items():
+            if window:
+                per_agent[name].append(_turn_message(window))
+    return per_agent, first_prompts
 
 
 def _rule(exc: ValueError) -> str:
@@ -176,13 +222,7 @@ def build_input(
     least one real turn is kept. Returns None when there is
     nothing to submit; raises ``MappingError`` when the record breaks the input rules.
     """
-    per_agent: dict[str, list[str]] = {}
-    first_prompts: dict[str, str] = {}
-    for event in _turn_events(session_id, events):
-        name = _agent(event)
-        assert name is not None
-        first_prompts.setdefault(name, _prompt_text(_field(event, "input")))
-        per_agent.setdefault(name, []).append(_message(_field(event, "output")))
+    per_agent, first_prompts = _agent_turns(session_id, events, session_ended=session_ended)
     if not per_agent:
         return None
     lengths = [len(messages) for messages in per_agent.values()]

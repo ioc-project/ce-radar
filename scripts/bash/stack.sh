@@ -484,7 +484,8 @@ elif full:
         if isinstance(v, str):
             return "%d chars" % len(v)
         return type(v).__name__
-    rows = [("SESSION", "TIMESTAMP", "VALUE")] + [
+    item = namespace.rsplit(".", 1)[-1]
+    rows = [("SESSION", "TIMESTAMP", "VALUE (%s)" % item)] + [
         (str(i.get("key", "")), str(i.get("timestamp", "")), size(i["value"])) for i in full
     ]
     widths = [max(len(r[c]) for r in rows) for c in range(3)]
