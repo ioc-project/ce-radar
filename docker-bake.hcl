@@ -1,0 +1,70 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
+# Builds the two images of this repository: the RADAR service and the detection UI.
+#   docker buildx bake                  # both, for the local platform, loaded into the Docker engine
+#   docker buildx bake ioc-radar        # the service only
+#   docker buildx bake ioc-radar-ui     # the UI only
+#   docker buildx bake --print          # show the resolved build without running it
+# Release: multi-platform (amd64, arm64), cannot be loaded, use with --push. The service is tagged with
+# the version of ioc-radar/pyproject.toml, the UI with $TAG. Bake cannot read files, so pass the version:
+#   RADAR_VERSION=$(sed -n 's/^version *= *"\(.*\)"/\1/p' ioc-radar/pyproject.toml | head -1) \
+#     IMAGE_REPO=ghcr.io/ioc-project/ TAG=1.2.3 docker buildx bake release --push
+# Every dependency comes from a public index; the builds need no credentials or secrets.
+
+variable "IMAGE_REPO" {
+  # Image name prefix, with the trailing slash: "ghcr.io/ioc-project/". Empty builds local names.
+  default = ""
+}
+
+variable "TAG" {
+  default = "latest"
+}
+
+variable "RADAR_VERSION" {
+  # Required by the release target only (an empty value makes an invalid image name and the build fails).
+  default = ""
+}
+
+group "default" {
+  targets = ["ioc-radar", "ioc-radar-ui"]
+}
+
+group "release" {
+  targets = ["ioc-radar-release", "ioc-radar-ui-release"]
+}
+
+target "_common" {
+  labels = {
+    "org.opencontainers.image.licenses" = "Apache-2.0"
+    "org.opencontainers.image.source"   = "https://github.com/ioc-project/ce-radar"
+  }
+}
+
+# The service. The context is the repository root so the vendored event schema (ioc-radar/schema/)
+# is reachable; the Dockerfile's ignore file is ioc-radar/Dockerfile.dockerignore.
+target "ioc-radar" {
+  inherits   = ["_common"]
+  context    = "."
+  dockerfile = "ioc-radar/Dockerfile"
+  tags       = ["${IMAGE_REPO}ioc-radar:${TAG}"]
+}
+
+# The detection UI: the context is its own folder (frontend/Dockerfile.dockerignore applies).
+target "ioc-radar-ui" {
+  inherits   = ["_common"]
+  context    = "frontend"
+  dockerfile = "Dockerfile"
+  tags       = ["${IMAGE_REPO}ioc-radar-ui:${TAG}"]
+}
+
+# Tagged with the pyproject version (0.1.0 -> ioc-radar:0.1.0); TAG does not apply to this image.
+target "ioc-radar-release" {
+  inherits  = ["ioc-radar"]
+  tags      = ["${IMAGE_REPO}ioc-radar:${RADAR_VERSION}"]
+  platforms = ["linux/amd64", "linux/arm64"]
+}
+
+target "ioc-radar-ui-release" {
+  inherits  = ["ioc-radar-ui"]
+  platforms = ["linux/amd64", "linux/arm64"]
+}
