@@ -869,6 +869,7 @@ test_60b_store_list() {
   assert_contains "lists a non-empty output" "$OUT" "s-one"
   assert_contains "lists the other non-empty output" "$OUT" "s-two"
   assert_contains "shows the timestamp" "$OUT" "2026-01-02T00:00:00Z"
+  assert_contains "the header names the store item" "$(printf '%s\n' "$OUT" | head -n 1)" "VALUE (output)"
   for empty in s-null s-str s-obj s-list; do
     assert_not_contains "skips the empty output $empty" "$OUT" "$empty"
   done
@@ -895,6 +896,7 @@ test_60b_store_list() {
 
   run_stack store-list "FIXTURE_LOG=$FIXTURE/tool.log" "IOCCE_CE_ID=$ce" STORE_ITEM=history "STUB_BODY=$body"
   assert_contains "STORE_ITEM picks the namespace" "$(grep namespace "$FIXTURE/tool.log" | tail -n 1)" "namespace=ioc.ce.radar.history"
+  assert_contains "the header follows STORE_ITEM" "$(printf '%s\n' "$OUT" | head -n 1)" "VALUE (history)"
   run_stack store-list "FIXTURE_LOG=$FIXTURE/tool.log" "IOCCE_CE_ID=$ce" STORE_ITEM=outputs
   assert_nonzero "an unknown STORE_ITEM fails" "$RC"
   assert_contains "names the valid kinds" "$OUT" "input, state, output or history"
