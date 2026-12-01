@@ -6,40 +6,89 @@ version: 2
 updates:
   - package-ecosystem: "github-actions"
     directory: "/"
-    groups:
-      github:
-        patterns:
-          - "actions/*"
-          - "github/*"
     schedule:
       interval: "weekly"
+    groups:
+      actions-minor-and-patch:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+      actions-major:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        update-types:
+          - "major"
   - package-ecosystem: "npm"
     directories:
       - /frontend
       - /interactive-demo
     schedule:
-      interval: "daily"
+      interval: "weekly"
     groups:
       # Put all criticals into one PR
       critical-security-updates:
         applies-to: security-updates
         patterns:
           - "*"
+      npm-minor-and-patch:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+      npm-major:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        update-types:
+          - "major"
   - package-ecosystem: "uv"
     directories:
       - /mad_attack_env
       - /ioc-radar
     schedule:
-      interval: "daily"
+      interval: "weekly"
     groups:
       # Put all criticals into one PR
       critical-security-updates:
         applies-to: security-updates
         patterns:
           - "*"
+      uv-minor-and-patch:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+      uv-major:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        update-types:
+          - "major"
   - package-ecosystem: "docker"
     directories:
       - /frontend
       - /ioc-radar
     schedule:
       interval: "weekly"
+    groups:
+      docker-minor-and-patch:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+      docker-major:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        update-types:
+          - "major"
