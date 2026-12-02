@@ -30,8 +30,8 @@ jobs:
       run:
         working-directory: ioc-radar
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
       - run: uv sync --frozen
       - run: uv run ruff check .
       - run: uv run ruff format --check .
@@ -42,7 +42,7 @@ jobs:
     name: no reference to the previous name or the removed techniques repository
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: scripts/bash/test-check-no-old-name.sh
       - run: scripts/bash/check-no-old-name.sh
 
@@ -50,7 +50,7 @@ jobs:
     name: Copyright and SPDX header on every source file
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: scripts/bash/test-check-license-headers.sh
       - run: scripts/bash/check-license-headers.sh
 
@@ -61,8 +61,8 @@ jobs:
       run:
         working-directory: mad_attack_env
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
       - run: uv sync --frozen
       - run: uv run ruff check .
       - run: uv run pytest
@@ -71,10 +71,10 @@ jobs:
     name: dependency audit and secret scan
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@v7
       # Every locked dependency is public, so pip-audit covers the whole tree.
       - name: pip-audit
         working-directory: ioc-radar
