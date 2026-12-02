@@ -51,7 +51,8 @@ concurrency:
 env:
   # A merge to main always pushes; a manual run pushes only when asked to.
   PUSH: ${{ github.event_name == 'push' || inputs.push }}
-  IMAGE_REPO: 'ghcr.io/ioc-project/container-images/ce-radar'
+  # Not named IMAGE_REPO: bake reads that from the environment as its own variable and would prefix the target tags with it.
+  IMAGE_NAME: 'ghcr.io/ioc-project/container-images/ce-radar'
   BAKE_FILE: 'docker-bake.hcl'
   BAKE_TARGET: 'ioc-radar-release'
 
@@ -93,7 +94,7 @@ jobs:
         id: exists
         if: ${{ env.PUSH == 'true' && !inputs.force }}
         env:
-          IMAGE: ${{ env.IMAGE_REPO }}:${{ steps.version.outputs.version }}
+          IMAGE: ${{ env.IMAGE_NAME }}:${{ steps.version.outputs.version }}
         run: |
           if docker buildx imagetools inspect "$IMAGE" > /dev/null 2>&1; then
             echo "::notice::$IMAGE already exists; bump the version in ioc-radar/pyproject.toml or run with force."
@@ -118,9 +119,10 @@ jobs:
         run: |
           {
             echo "set<<EOF"
-            echo "*.tags=${IMAGE_REPO}:${VERSION}"
+            echo "*.tags="
+            echo "*.tags+=${IMAGE_NAME}:${VERSION}"
             if [ "$LATEST" = "true" ]; then
-              echo "*.tags+=${IMAGE_REPO}:latest"
+              echo "*.tags+=${IMAGE_NAME}:latest"
             fi
             if [ -n "$PLATFORMS" ]; then
               echo "*.platform=${PLATFORMS}"
