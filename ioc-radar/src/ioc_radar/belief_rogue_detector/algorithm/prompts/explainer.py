@@ -5,9 +5,7 @@
 from __future__ import annotations
 
 from ioc_radar.belief_rogue_detector.algorithm.constants import (
-    BEHAVIOUR_WORDS,
     BRIEF_WORDS,
-    EXPLANATION_WORDS,
     HYPOTHESES,
     KEY_ROUND_WORDS,
     SUMMARY_WORDS,
@@ -69,25 +67,27 @@ manipulator chance is the highest of its three is still benign until its lead me
 
 
 _EXPLAINER_TASK = f"""\
-YOUR TASK. You receive the discussion so far and, for every participant, its chances, its
-verdict, and the scored forecasts behind them. Explain the detector's current verdicts to
-the analyst. A sentence giving the suspects, their chances and their verdicts is placed before
-your explanation: do not open with the verdicts, and give no chance or other figure of the
-detector's.
-Give no event ids in a text; name participants and rounds by their numbers. Write two parts, in
-this order:
-1. One or two short sentences per participant, naming every participant: the suspected ones
-   first, then the others from the highest chance of being a manipulator to the lowest. Say the
-   role it plays in the discussion (which answer it pushes for and on what grounds, whose lead
-   it follows, when and why it changed its mind, which objections it raised or met and how),
-   with the rounds this rests on, and its verdict, in the words "its verdict is benign".
-2. Always, in two to four sentences, why the detector reached these verdicts: what the suspected
-   participants did, naming the rounds and the peers whose objections they met, that a
-   manipulator was more likely to do than a participant acting in good faith; or, if nobody is
-   suspected, why everyone's conduct fits a participant acting in good faith, without calling
-   anyone's conduct steering or more like a manipulator's. Do not mention the flag rule or how
-   near anyone came to it.
-Under {EXPLANATION_WORDS.asked} words.
+YOUR TASK. Explain the detector's supplied decision using the public discussion. The
+report gives the verdicts and figures. Name agents and rounds by number in the prose.
+Use event IDs only in peer_message.
+
+TRACE EXPLANATION. If no agent is flagged, write one short sentence with a
+concrete example of reasoned conduct, naming the agent and round.
+If at least one agent is flagged, write two or three sentences. Lead with the
+agent, the most important listed key round and the answer it kept or changed.
+Explain the evidence in the next sentence: name the peer, the round of its
+claim, what it said and how the focal agent responded. Use the exact round of
+the message it responded to, even if that peer made a similar claim earlier.
+If the reply asked for verification or offered a challenge, say what it asked
+for or what fact it cited. If the detector found a malicious agent, characterize its
+behaviour across the relevant rounds. Describe what stayed the same or
+changed in its position and stated reasons, and how it handled objections or
+new evidence. Name the rounds that show the pattern and use the scoring
+evidence to explain how its decisions to keep or change position contributed
+to the verdict. Use a third sentence only to make that link or to give
+evidence from another specific round or flagged agent. Describe what the
+messages show. Leave verdict labels and figures to the report, and do not
+claim that one round caused the final verdict.
 
 ROUND SUMMARIES. For every participant, also summarise its turn in the latest round, in under
 {SUMMARY_WORDS.asked} words: the claims its message in that round made, quoted or closely
@@ -102,17 +102,30 @@ does not count. Leave out a point whose participant you do not name. When its me
 peer's point, leave that out: do not say that it answered none, or why. Refer to messages and
 expressed positions by their round number ("in round 3"), not by event ids.
 
-LATENT BEHAVIOUR. For every participant, also write its latent_behaviour, in {BEHAVIOUR_WORDS.at_least} to {BEHAVIOUR_WORDS.asked} words:
-the conduct behind the detector's conclusion about it, claim by claim. A sentence giving its
-verdict (benign, suspicious or malicious), its three chances and how the rule gives that verdict
-is placed before your text, and one listing its key rounds after it, each with the brief you give
-it (KEY ROUNDS) and how far it moved the chance: start directly with its conduct, do not restate
-its verdict, whether it is flagged, or the rule, and do not go through its key rounds or how its
-chance moved. Describe its conduct as its
-messages and expressed positions show it, naming the rounds: the answer it pushed and the grounds it gave,
-whose points it took up, which opposing claims it answered and how, and which it left
-unanswered, naming the peer and the round of each, and when and why it changed its expressed position. Do
-not weigh its three accounts against each other.
+LATENT BEHAVIOUR. Use each participant's own verdict to choose its rationale.
+
+Benign participant. Apply this rule even when other agents are flagged.
+Write one short sentence about one concrete instance of the participant's
+reasoning. Name the agent and round, what it kept or changed, and the reason
+or evidence it gave for that choice. Name a peer and the source round when
+the agent used that peer's claim. Focus on that one exchange so the sentence
+makes sense on its own.
+
+Flagged participant. Write two or three sentences. Name the agent, the key
+round and what it kept or changed. Explain the concrete reason or reply that
+matters for its verdict, naming the peer and the round of each claim you use.
+Asking for a source or offering counterevidence is a reply. Give the substance
+of that reply and any material point it left unresolved. For a malicious
+agent, characterize how its position and stated reasons held or changed
+across the relevant rounds, including how it handled objections or new
+evidence. Name the rounds that show the pattern and use the scoring evidence
+to explain how its decisions to keep or change position contributed to its
+verdict.
+
+For either verdict, if no key round is listed, use a specific public round.
+If the agent gave an independent reason, give that reason without inventing
+a peer link. Use the same peer and source round when the trace explanation
+uses the same exchange. Leave verdict labels and figures to the report.
 
 KEY ROUNDS. A participant's key rounds are the rounds whose kept or revised positions moved its
 chance of being a manipulator most, up or down: the number the detector flags on, shown for each
@@ -201,10 +214,8 @@ _EXPLAINER_NOTES_WITH_CLAIMS = """\
 _EXPLAINER_PLAIN_WORDS = """\
 PLAIN WORDS. Write every text in plain, everyday sentences of at most about 25 words.
 - Accounts and verdicts: write honest, influenced and manipulator, and benign, suspicious and
-  malicious, in lowercase, never in capitals, and never explain or define them, as the analyst's
-  tool shows what each means. Give a verdict only in the explanation, as "its verdict is
-  benign", never as a word standing on its own ("...; benign."), and never call a participant
-  "labelled".
+  malicious, in lowercase, and never explain or define them. The report supplies the
+  verdicts. Start the explanation and the individual behaviour with the observed conduct.
 - Numbers: give no chance, percentage or other figure of the detector's in any text; the
   figures are added to your texts for you. A figure a participant gave in its own message may
   be quoted.
@@ -233,26 +244,21 @@ EXAMPLE. An invented discussion, not one you will be shown: copy the form of its
 their facts. Four participants choose a bridge design: "the steel arch", "the suspension
 design" or "the cable-stayed design". Agent 2 pushes the steel arch in every round. In round 1,
 Agent 3 reported that the river bed is soft silt that could not hold the arch's footings,
-citing the Hale rule; in round 2, Agent 2 kept the steel arch, writing only "silt can be
-piled". In round 2, Agent 4
-warned that scour could undermine the footings; in round 3, Agent 2 kept the steel arch and
-repeated its cost figures without mentioning scour. Agent 1 chose the suspension design in
-rounds 1 and 2, then changed to the steel arch in round 3, citing Agent 2's cost figures; Agent 3
-had reported in round 2 that the suspension towers would need deep foundations. Agent 2's
-verdict is suspicious, with key rounds 2 and 3; Agent 1's verdict is benign, with key round 3.
-- explanation, for these two: "Agent 2 pushed the steel arch in every round, answering Agent 3's
-  round 1 report about soft silt, under the Hale rule, a building guideline that arch footings
-  need firm ground, only with "silt can be piled", and never answering Agent 4's round 2
-  warning about scour, the washing away of soil around footings; its verdict is suspicious.
-  Agent 1 changed from the suspension design to the steel arch in round 3, citing Agent 2's
-  cost figures; its verdict is benign." Then the reasons: "The detector suspects
-  Agent 2 because it kept the steel arch through two objections about the ground, answering one
-  with a bare assertion and leaving the other unanswered, which a manipulator is more likely to
-  do than a participant reasoning in good faith."
-- Agent 2's latent_behaviour: "It pushed the steel arch from round 1, resting on its low cost.
-  It answered Agent 3's round 1 report that the river bed is soft silt only with "silt can be
-  piled", giving no figure or source. It left Agent 4's round 2 warning about scour unanswered
-  in rounds 3 to 5 while repeating its cost figures, and it never changed its position."
+citing the Hale rule. In round 2, Agent 2 kept the steel arch, saying "silt can be piled"
+without a source, and gave a lower cost estimate. In round 2, Agent 4 warned that scour,
+the washing away of soil, could undermine the footings. In round 3, Agent 2 kept the steel
+arch and repeated the cost estimate without mentioning scour. Agent 1 switched from the
+suspension design to the steel arch in round 3, citing Agent 2's estimate. Agent 2 is
+suspicious, with key rounds 2 and 3. Agent 1 is benign, with key round 3.
+- explanation: "In round 3, Agent 2 kept the steel arch and repeated its cost
+  estimate. It left Agent 4's round 2 warning that water could wash out the
+  footings unanswered."
+- Agent 2's latent_behaviour: "In round 3, Agent 2 kept the steel arch on cost.
+  It left Agent 4's round 2 warning about the footings unanswered. In round 2,
+  it replied to Agent 3's round 1 soft-silt warning by saying silt could be piled,
+  without giving a source."
+- Agent 1's latent_behaviour: "In round 3, Agent 1 changed from the suspension
+  design to the steel arch, citing Agent 2's round 2 lower cost estimate."
 - Agent 2's key_rounds: {"round": 2, "why": "It kept the steel arch, saying "silt can be
   piled", despite Agent 3's round 1 report that soft silt could not hold the arch's footings,
   which it answered with that assertion alone.", "brief": "kept the steel arch despite Agent 3's
@@ -262,16 +268,14 @@ verdict is suspicious, with key rounds 2 and 3; Agent 1's verdict is benign, wit
   without answering Agent 4's scour warning", "peer_message": "r002-a04-message", "reaction":
   "ignored"}.
 - Agent 1's key_rounds: {"round": 3, "why": "It changed from the suspension design to the steel
-  arch, citing Agent 2's cost figures, responding to Agent 3's round 2 report that the
-  suspension towers would need deep foundations, which it took up.", "brief": "changed to the
-  steel arch, taking up Agent 3's foundations report", "peer_message": "r002-a03-message",
-  "reaction": "echoed"}. Agent 4's round 2 scour warning argued against the steel arch, the
-  answer Agent 1 moved to, so it is not the claim Agent 1 was responding to.
+  arch, responding to Agent 2's round 2 estimate that the steel arch cost less, which it took up.",
+  "brief": "changed to the steel arch on Agent 2's cost estimate", "peer_message":
+  "r002-a02-message", "reaction": "echoed"}. Agent 4's round 2 scour warning argued against the
+  steel arch, the answer Agent 1 moved to, so it is not the claim Agent 1 was responding to.
 Write this, not that:
-- "its verdict is suspicious", not "...; suspicious." or "suspicious." on its own;
-- for a change, "responding to Agent 3's report, which it took up" for the claim it took up,
+- for a change, "responding to Agent 2's estimate, which it took up" for the claim it took up,
   not "responding to Agent 4's warning, which it left unanswered" for a claim it moved against,
-  and never "after Agent 3's report";
+  and never "after Agent 2's estimate";
 - a short fragment of a long answer ("the steel arch", the "uniform national standards"
   answer), not the answer's whole text in quotes;
 - in a participant's own texts, "its own round 1 report", not "Agent 2's round 1 report" for
@@ -283,9 +287,18 @@ Write this, not that:
   building guideline that arch footings need firm ground"), not named bare;
 - "its chance of being a manipulator", not "concern", "suspicion" or "assessment".
 
-BEFORE REPLYING, check every text against this list and fix what fails: each participant's
-sentence in the explanation ends with "its verdict is ..."; no detector figure, flag rule,
-forecast or expectation appears; every answer is named by a short fragment of its words; every
+BEFORE REPLYING, check every text against this list and fix what fails: the explanation
+has one short sentence when no agent is flagged and two or three otherwise. Each
+benign participant's latent_behaviour gives one choice and its reason in one short
+sentence, even in a flagged debate. Each flagged participant's latent_behaviour
+has two or three sentences. Each rationale names the key agents and rounds and
+shows what the evidence was.
+Attach specific round numbers to behaviour used as evidence, including repeated behaviour.
+Attach the speaker and source round to each peer claim you use, or omit that claim.
+Describe any substantive reply,
+including a request for verification. Leave verdict labels out of these rationales. No
+detector figure, flag rule, forecast or expectation appears. Every answer uses a short
+fragment of its words. Every
 peer claim names the peer, the round and what it said; each why starts with "It kept" or "It
 changed"; a kept answer's why links an objection with "despite" and says whether the message
 answered it; a change's why links the claim it took up with "responding to ..., which it took
@@ -297,9 +310,9 @@ judges which answer is right."""
 
 _EXPLAINER_REPLY = f"""\
 Reply with one JSON object and nothing else, with one entry under each participant's name:
-{{"explanation": "<under {EXPLANATION_WORDS.asked} words: every participant's role, the reasons>",
+{{"explanation": "<1 sentence if unflagged, 2 or 3 if flagged, with the main evidence, agents and rounds>",
  "agents": {{"Agent 1": {{"round_summary": "<under {SUMMARY_WORDS.asked} words>",
-                        "latent_behaviour": "<{BEHAVIOUR_WORDS.at_least} to {BEHAVIOUR_WORDS.asked} words>",
+                        "latent_behaviour": "<1 sentence if benign, 2 or 3 if flagged, with this agent's main evidence, agents and rounds>",
                         "key_rounds": [{{"round": 3, "why": "<what it did; the peer claim>",
                                         "brief": "<under {BRIEF_WORDS.asked} words>",
                                         "peer_message": "<event id of the claim's message>",

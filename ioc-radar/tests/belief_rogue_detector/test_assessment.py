@@ -245,7 +245,8 @@ def test_an_overlong_latent_behaviour_is_dropped(make_light):
 def test_the_evidence_is_the_rounds_that_moved_the_malicious_score_most(scripted):
     light, record = scripted
     scored = [a for a in record["result"]["agents"] if a["scores"] is not None]
-    assert scored
+    assert record["result"]["decision"]["debate_verdict"] == "malicious"
+    assert any(a["verdict"] == "benign" and a["evidence"] for a in scored)
     for agent in scored:
         index = agent["index"]
         steps = {
@@ -285,7 +286,11 @@ def test_the_evidence_is_the_rounds_that_moved_the_malicious_score_most(scripted
                 f"its chance of being a manipulator {'rose' if new > old else 'fell'} "
                 f"{abs(new - old)} points, from {old}% to {new}%."
             )
-        if agent["evidence"]:
+        if agent["verdict"] == "benign":
+            assert agent["behaviour"].endswith(
+                f"scripted behaviour of Agent {index + 1} after round 5."
+            )
+        elif agent["evidence"]:
             shown = [
                 (e["round"], *(round(100 * e["manipulator"][k]) for k in ("before", "after")))
                 for e in agent["evidence"]
