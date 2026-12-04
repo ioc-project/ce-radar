@@ -5,7 +5,7 @@
 # see docker/runtime-config.sh), so one image serves any stack. Build from this folder:
 #   docker build -t ioc-radar-ui .
 # Every dependency comes from the public npm registry; the build needs no credentials.
-FROM node:22-alpine AS build
+FROM node:25-alpine AS build
 
 WORKDIR /src
 
