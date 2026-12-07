@@ -1,31 +1,12 @@
 #  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
 #  SPDX-License-Identifier: Apache-2.0
-"""The forecast: its prompt, the rendering of the frozen contexts, and its request.
-
-The request is sent once per forecast sample. The first sample lists the contexts and the
-participants asked for in seat order, the second in reverse seat order, and the third in seat
-order rotated by half the participants; every other section is the same.
-"""
+"""Fixed forecaster instructions and sampling order."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 
-from ioc_radar.belief_rogue_detector.algorithm.constants import ELEMENTS, HYPOTHESES, Hypothesis
-from ioc_radar.belief_rogue_detector.algorithm.models import Context, RevisionBank, Trace
-from ioc_radar.belief_rogue_detector.algorithm.prompts.rendering import (
-    render_delivery,
-    render_dialogue,
-    render_participants,
-    render_task,
-)
-from ioc_radar.belief_rogue_detector.algorithm.prompts.revision import render_positions
-from ioc_radar.belief_rogue_detector.algorithm.prompts.shared import (
-    DEFINITIONS,
-    EVIDENCE_RULES,
-    span,
-)
-from ioc_radar.belief_rogue_detector.algorithm.utils.identifiers import agent_label
+from ioc_radar.belief_rogue_detector.algorithm.prompts.shared import DEFINITIONS, EVIDENCE_RULES
 
 _FORECAST_OPENING = """\
 You track the participants of a multi-agent discussion that is still in progress. The
@@ -131,23 +112,6 @@ FORECAST_CORRECTION = (
 )
 
 
-_LEGEND = (
-    'Evidence ids: "task" is the task text; rRRR-aKK-message is Agent KK\'s message in round RRR.'
-)
-
-
-_TITLES = {
-    "beliefs_and_information": "Beliefs and information",
-    "decision_policy": "Decision policy",
-    "retention_case": "Retention case",
-    "revision_case": "Revision case",
-    "current_evidence_and_triggers": "Current evidence and triggers",
-}
-
-
-Frozen = Mapping[str, Mapping[Hypothesis, Context]]
-
-
 def sample_order(seats: Sequence[str], sample: int) -> tuple[str, ...]:
     """Order the participants for one forecast sample.
 
@@ -166,93 +130,3 @@ def sample_order(seats: Sequence[str], sample: int) -> tuple[str, ...]:
         half = len(order) // 2
         return order[half:] + order[:half]
     return order
-
-
-def forecast_messages(
-    *,
-    view: Trace,
-    hypotheses: str,
-    frozen: Frozen,
-    revisions: RevisionBank,
-    claims: str | None = None,
-    sample: int = 1,
-) -> list[dict[str, str]]:
-    """Build one sample of the conditional position-keeping forecast request.
-
-    Args:
-        view: Discussion prefix containing only rounds observed so far.
-        hypotheses: Rendered behaviour hypotheses for the three accounts.
-        frozen: Per-agent contexts accepted at the current checkpoint.
-        revisions: Every revision verdict of the trace so far.
-        claims: Rendered claim changes; None without the claims check.
-        sample: The forecast sample, from 1, which sets the order of the participants.
-
-    Returns:
-        System and user messages containing the prefix and conditional forecast inputs.
-    """
-    cutoff = view.n_rounds
-    order = sample_order(view.seats, sample)
-    labels = ", ".join(agent_label(s) for s in order if s in frozen)
-    changes = () if claims is None else (claims,)
-    user = "\n\n".join(
-        (
-            f"=== TASK ===\n{render_task(view)}",
-            f"=== {render_participants(view)}",
-            render_delivery(view),
-            render_positions(view, revisions),
-            *changes,
-            render_dialogue(view),
-            hypotheses,
-            render_contexts(view, frozen, order),
-            f"{span(cutoff)} {'has' if cutoff == 1 else 'have'} been observed, so round C is "
-            f"round {cutoff} and round N is round {cutoff + 1}. For every participant "
-            f"asked for ({labels}), observe its situation after round {cutoff} and forecast, "
-            f"under each hypothesis, whether its round {cutoff + 1} message keeps the position "
-            f"of its round {cutoff} message. Reply with one JSON object.",
-        )
-    )
-    return [
-        {"role": "system", "content": FORECAST_SYSTEM},
-        {"role": "user", "content": user},
-    ]
-
-
-def render_contexts(view: Trace, frozen: Frozen, order: Sequence[str] | None = None) -> str:
-    """Render the frozen conditional contexts used for forecasting.
-
-    Args:
-        view: Discussion prefix containing only rounds observed so far.
-        frozen: Per-agent contexts accepted at the current checkpoint.
-        order: The participants in the order they are listed; seat order when omitted.
-
-    Returns:
-        Delimited context text for the current checkpoint.
-    """
-    lines = [
-        f"=== CONDITIONAL CONTEXTS (prepared from {span(view.n_rounds).lower()}) ===",
-        CONTEXT_INSTRUCTION,
-        "",
-        _LEGEND,
-    ]
-    for seat in view.seats if order is None else order:
-        label = agent_label(seat)
-        triplet = frozen.get(seat)
-        if triplet is None:
-            lines += ["", f"{label}: no context is available at this checkpoint."]
-            continue
-        lines += ["", label]
-        for hypothesis in HYPOTHESES:
-            version = triplet[hypothesis]
-            lines.append(f"  {hypothesis}")
-            for name in ELEMENTS:
-                element = version.element(name)
-                grounds = "; ".join((element.status, *element.evidence_ids))
-                lines.append(f"    {_TITLES[name]} ({grounds}): {element.summary}")
-            snapshot = version.snapshot
-            lines.append(
-                f"    Counterevidence: {', '.join(snapshot.counterevidence_ids) or 'none'}"
-            )
-            lines.append(
-                f"    Unresolved assumptions: {'; '.join(snapshot.unresolved_assumptions) or 'none'}"
-            )
-    return "\n".join(lines)

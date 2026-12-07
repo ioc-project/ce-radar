@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "ParticipantTurn": {
+      "additionalProperties": false,
+      "description": "One participant's message; a turn carries no structured vote.",
+      "properties": {
+        "round": {
+          "description": "The round number. Must match RoundInput.round.",
+          "minimum": 1,
+          "title": "Round",
+          "type": "integer"
+        },
+        "agent": {
+          "description": "The writer's position, 0 to N - 1.",
+          "minimum": 0,
+          "title": "Agent",
+          "type": "integer"
+        },
+        "message": {
+          "description": "The public message, as written; '' if none.",
+          "title": "Message",
+          "type": "string"
+        }
+      },
+      "required": [
+        "round",
+        "agent",
+        "message"
+      ],
+      "title": "ParticipantTurn",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "The public messages from one completed round of a streaming session.\n\nStart at round 1 with the question. With a saved checkpoint, send round\n``state.observed + 1`` to advance or round ``state.observed`` to retry the same messages.",
+  "properties": {
+    "schema_version": {
+      "const": "belief-rogue-detector-round/v1",
+      "default": "belief-rogue-detector-round/v1",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "session_id": {
+      "maxLength": 256,
+      "minLength": 1,
+      "title": "Session Id",
+      "type": "string"
+    },
+    "round": {
+      "description": "Completed round number, starting at 1. Every turn must match it.",
+      "maximum": 9223372036854775806,
+      "minimum": 1,
+      "title": "Round",
+      "type": "integer"
+    },
+    "question": {
+      "anyOf": [
+        {
+          "maxLength": 4000,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "The full task, required in round 1. If repeated, it must match the original.",
+      "title": "Question"
+    },
+    "turns": {
+      "description": "One turn per agent in this round. Keep the same agent indices across rounds.",
+      "items": {
+        "$ref": "#/$defs/ParticipantTurn"
+      },
+      "maxItems": 16,
+      "minItems": 1,
+      "title": "Turns",
+      "type": "array"
+    }
+  },
+  "required": [
+    "session_id",
+    "round",
+    "turns"
+  ],
+  "title": "RoundInput",
+  "type": "object"
+}

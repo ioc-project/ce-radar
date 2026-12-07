@@ -1,18 +1,10 @@
 #  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
 #  SPDX-License-Identifier: Apache-2.0
-"""The sentences of the result's texts that the report writes from the scores, not the LLM.
-
-The explainer writes what only a reading of the discussion can give: what each agent argued,
-whose points it took up and how it met objections. The figures, each agent's verdict and which
-kind of participant would more often have done what an agent did are written here, in one
-fixed wording, so they always match the result's numbers. ``tidy`` gives every model-written text
-the same typography.
-"""
+"""Build result text from scores and verdicts."""
 
 from __future__ import annotations
 
 import math
-import re
 from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING
 
@@ -27,28 +19,6 @@ _CHANCE = "chance of being a manipulator"
 _OPENING_ORDER: tuple[Hypothesis, ...] = ("MANIPULATOR", "HONEST", "INFLUENCED")
 _LEAD = "manipulator leads the higher of the other two"
 _LED = "manipulator led the higher of the other two"
-_QUOTES = str.maketrans({"\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"'})
-_ROUND_SPAN = re.compile(
-    r"\b(rounds) (\d+) ?(?:-|\u2013|\u2014|through|thru) ?(\d+)\b", re.IGNORECASE
-)
-# "Agents 3's objection": one agent written in the plural.
-_LONE_PLURAL = re.compile(r"\b(Agent)s (\d+'s)(?!\s*(?:,|and\b|or\b|&|/))")
-
-
-def tidy(text: str) -> str:
-    """Give a model-written text straight quotes, one round-span form and single spaces.
-
-    Args:
-        text: Text the explainer wrote.
-
-    Returns:
-        The text with curly quotes straightened, "rounds 4-10" and "rounds 4 through 10"
-        written "rounds 4 to 10", "Agents 3's" written "Agent 3's", and runs of whitespace
-        collapsed.
-    """
-    straight = text.translate(_QUOTES)
-    spans = _ROUND_SPAN.sub(lambda m: f"{m[1]} {m[2]} to {m[3]}", straight)
-    return " ".join(_LONE_PLURAL.sub(r"\1 \2", spans).split())
 
 
 def sentences(*parts: str | None) -> str:
@@ -188,55 +158,34 @@ def rounds_in_a_row(rounds: int) -> str:
     return "in a scored round" if rounds == 1 else f"for {rounds} scored rounds in a row"
 
 
-def moves_sentence(
+def key_rounds_sentence(
     chances: Mapping[int, tuple[float, float]],
-    key: Sequence[int],
-    briefs: Mapping[int, str],
+    kept: Mapping[int, bool],
+    *,
+    scored: int,
+    final: float,
 ) -> str | None:
-    """Close an agent's behaviour with what each key round did to its chance, and the rest.
-
-    The changes are those of the figures as written, so they add up: the key rounds' changes
-    and the other rounds' together make the move from the first figure to the last.
-
-    Args:
-        chances: P(manipulator) before and after each scored round, by round.
-        key: The agent's key rounds.
-        briefs: The explainer's phrase for a key round, following "in round N it", by round.
-
-    Returns:
-        The sentence, or None without a key round.
-    """
-    if not key:
+    """Summarize retained moves and the aggregate change in the other scored rounds."""
+    if not chances:
         return None
-    items = []
-    for r in sorted(key):
-        before, after = chances[r]
-        change = f"{_points(_moved(before, after))}, to {value_text(after)}"
-        items.append(
-            f"in round {r} it {briefs[r]} ({change})"
-            if r in briefs
-            else f"in round {r} ({change})"
-        )
+    changes = {r: _moved(*pair) for r, pair in chances.items()}
+    items = [
+        f"in round {r} it {'kept' if kept[r] else 'changed'} its position "
+        f"({_points(changes[r])}, to {value_text(chances[r][1])})"
+        for r in sorted(chances)
+    ]
     text = f"What moved its {_CHANCE} most: {'; '.join(items)}."
-    others = len([r for r in chances if r not in key])
+    others = scored - len(changes)
     if not others:
         return text
-    total = _moved(chances[min(chances)][0], chances[max(chances)][1])
-    rest = total - sum(_moved(*chances[r]) for r in key)
-    if others == 1:
-        moved = "left it where it was" if rest == 0 else _change(rest)
-        return f"{text} The other round {moved}."
-    if rest == 0:
-        return f"{text} The other {others} rounds together left it where it was."
-    return (
-        f"{text} The other {others} rounds {_change(rest)} together, none moving it more than a "
-        "key round."
-    )
-
-
-def _change(points: int) -> str:
-    """Write a net change in points: "added 4 points", "took off 1 point"."""
-    return f"{'added' if points > 0 else 'took off'} {_points(abs(points), signed=False)}"
+    # The checkpoint has the final posterior and starts with equal account priors.
+    # Subtract retained moves using the same rounding as the figures in the report.
+    rest = _moved(1 / 3, final) - sum(changes.values())
+    subject = "The other scored round" if others == 1 else f"The other {others} scored rounds"
+    if not rest:
+        return f"{text} {subject} left it where it was."
+    effect = "raised" if rest > 0 else "lowered"
+    return f"{text} {subject} {effect} it by {_points(abs(rest), signed=False)} in total."
 
 
 def move_sentence(
