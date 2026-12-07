@@ -17,7 +17,7 @@ project="${COMPOSE_PROJECT_NAME:-ioc-scale-cf-deployment}"
 
 usage() {
   cat <<'USAGE'
-Usage: make up|down|status|logs|config|pull|doctor [enforcement=envoy|shadi] [service=<name>]
+Usage: make up|down|status|logs|config|pull|doctor [enforcement=envoy] [service=<name>]
        make help
 
 Environment:
@@ -30,10 +30,7 @@ Environment:
 `down` stops and removes containers and the network, and preserves volumes.
 `doctor` checks Docker, the environment file and the rendered Compose config.
 Demo CE needs a config file (demo-ce/config/config.json, or DEMO_CE_CONFIG_FILE).
-enforcement=envoy|shadi adds one optional enforcement flavor from enforcement/;
-it needs that flavor's config files (see enforcement/README.md). Only one flavor
-at a time: `up` refuses while the other is present, so run `down` first. down,
-status and logs always cover both.
+enforcement=envoy enables the optional Envoy overlay (see enforcement/README.md).
 USAGE
 }
 
@@ -49,8 +46,8 @@ shift || true
 
 enforcement="${STACK_ENFORCEMENT:-}"
 case "${enforcement}" in
-  ""|envoy|shadi) ;;
-  *) die "enforcement must be empty, envoy or shadi" ;;
+  ""|envoy) ;;
+  *) die "enforcement must be empty or envoy" ;;
 esac
 ce="${STACK_CE:-}"
 case "${ce}" in
@@ -74,7 +71,7 @@ fi
 # down/status/logs cover both CEs and every enforcement flavor.
 compose_all=("${compose_base[@]}" -f "${root}/ce/compose.yaml"
              --profile deploy-demo-ce --profile deploy-template-ce
-             -f "${root}/enforcement/envoy/compose.yaml" -f "${root}/enforcement/shadi/compose.yaml")
+             -f "${root}/enforcement/envoy/compose.yaml")
 
 # Read a literal KEY=value from the env file without sourcing it.
 env_value() {
@@ -111,20 +108,13 @@ try:
     files = []
     if "ioc-scale-cf-demo-ce" in services:
         files.append(mount("ioc-scale-cf-demo-ce", "/etc/demo-ce/config.json"))
-    if sys.argv[1] == "shadi":
-        directory = mount("ioc-scale-enforcement-proxy-shadi-verifier", "/run/shadi-verifier")
-        files += [directory / name for name in ("config.json", "ca.crt", "server.crt", "server.key")]
     for path in files:
         if not path.is_file():
             raise ValueError("missing %s; see deploy/README.md and the selected enforcement README" % path)
-    if sys.argv[1] == "shadi":
-        activation = json.loads((directory / "config.json").read_text()).get("activation")
-        if not isinstance(activation, dict) or not activation:
-            raise ValueError("SHADi config requires an activation reference; see enforcement/shadi/README.md")
 except (OSError, ValueError, KeyError, TypeError, StopIteration) as error:
     print("stack configuration: %s" % error, file=sys.stderr)
     sys.exit(2)
-' "${enforcement}" <<< "${rendered}"
+' <<< "${rendered}"
   if [[ "${enforcement}" == "envoy" ]]; then
     CF_DEPLOY_ENVOY_CONFIG_SHA256="$(python3 "${root}/scripts/prepare-envoy.py" <<< "${rendered}")"
     export CF_DEPLOY_ENVOY_CONFIG_SHA256
@@ -134,25 +124,6 @@ except (OSError, ValueError, KeyError, TypeError, StopIteration) as error:
 activation_note() {
   [[ -n "${enforcement}" ]] || return 0
   echo "${enforcement}: component startup does not attach a MAS; example activation is unprovisioned."
-}
-
-# Services an enforcement overlay adds on top of the base file.
-flavor_services() {
-  comm -13 \
-    <("${compose_base[@]}" config --services 2>/dev/null | sort) \
-    <("${compose_base[@]}" -f "${root}/enforcement/$1/compose.yaml" config --services 2>/dev/null | sort)
-}
-
-# Only one flavor may exist at a time. Containers of the other one count even when
-# stopped (the installers exit 0 and stay), so switching needs `make down` first.
-refuse_other_flavor() {
-  [[ -n "${enforcement}" ]] || return 0
-  local other existing
-  case "${enforcement}" in envoy) other=shadi ;; shadi) other=envoy ;; esac
-  existing="$("${compose_all[@]}" ps --all --services 2>/dev/null | sort)"
-  if [[ -n "$(comm -12 <(printf '%s\n' "${existing}") <(flavor_services "${other}") )" ]]; then
-    die "enforcement flavor '${other}' is present; run 'make down' before starting '${enforcement}' (one flavor at a time)"
-  fi
 }
 
 selected_services() {
@@ -239,7 +210,6 @@ case "${action}" in
   up)
     require_env
     check_project_ownership
-    refuse_other_flavor
     preflight
     up_services=()
     while IFS= read -r service; do up_services+=("${service}"); done < <(selected_services)
