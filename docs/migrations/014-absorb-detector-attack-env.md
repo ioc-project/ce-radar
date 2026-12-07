@@ -40,6 +40,8 @@ Every assertion of the moved suites is kept. Only packaging shape, paths and imp
 
 New tests: `tests/integration/test_golden_equivalence.py` (byte-equal results and saved state for four scripted sessions, captured from the code before the move), `tests/integration/test_state_compat.py` (a state saved before the move is resumed; a v12 state is discarded) and `scripts/bash/test-check-no-old-name.sh`.
 
+Golden fixtures re-captured (2026-12-07): the fixtures in `ioc-radar/tests/belief_rogue_detector/golden/` were first captured from the code before the move (protocol v13). Commit `e2ec0f9` (explainer instruction, protocol v17) changed the state fingerprint, the `protocol` string and the behaviour text of benign agents, so the `state.json` and `result.json` of `assessment`, `benign`, `leading` and `manipulator` were re-captured from the current code; their `input.json` and `config.json` are unchanged. From here on the fixtures pin protocol v17, and any later prompt or protocol change must re-capture them the same way.
+
 The tools folder is `ioc-radar/tools/detector_tools/` (the plan said `tools/belief_rogue_detector/`): under that name `import belief_rogue_detector` would have succeeded as a namespace package whenever `tools/` is on the path, which hides the check that the old name is gone.
 
 ## Lint and type settings
