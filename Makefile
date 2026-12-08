@@ -114,8 +114,8 @@ ci-test-license:
 	@scripts/bash/check-license-headers.sh
 
 ci-test-attack-env:
-	@echo "== mad_attack_env: ruff, pytest"
-	@cd mad_attack_env && uv sync --frozen && uv run ruff check . && uv run pytest
+	@echo "== mad_attack_env: pytest (ruff runs in ci-py)"
+	@cd mad_attack_env && uv sync --frozen && uv run pytest
 
 ci-test-security:
 	@echo "== security: pip-audit"
