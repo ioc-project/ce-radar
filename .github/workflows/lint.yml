@@ -58,5 +58,10 @@ jobs:
           VALIDATE_GITHUB_ACTIONS: true
           VALIDATE_JSON: true
           VALIDATE_MARKDOWN: true
-          VALIDATE_PYTHON_RUFF: true
+          # Python is checked by the next step: super-linter bundles its own ruff, which cannot
+          # follow the version the projects lock.
+          VALIDATE_PYTHON_RUFF: false
           VALIDATE_YAML: true
+      - uses: astral-sh/setup-uv@v5
+      - name: 🐍 ruff at the locked version
+        run: make ci-py
