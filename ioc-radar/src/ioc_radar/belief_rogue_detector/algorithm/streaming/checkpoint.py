@@ -26,9 +26,11 @@ from ioc_radar.belief_rogue_detector.algorithm.replies.hypotheses import HYPOTHE
 from ioc_radar.belief_rogue_detector.algorithm.replies.reference import REFERENCE_SCHEMA
 from ioc_radar.belief_rogue_detector.algorithm.streaming.explanation import (
     EXPLAIN,
+    EXPLANATION_CORRECTION,
+    EXPLANATION_KEY_ROUNDS,
     EXPLANATION_SCHEMA,
     ExplanationStage,
-    ExplanationValidator,
+    explanation_fits_checkpoint,
 )
 from ioc_radar.belief_rogue_detector.algorithm.streaming.forecast import (
     COMPRESSED_EVIDENCE,
@@ -85,6 +87,8 @@ def checkpoint_fingerprint(config: DetectorConfig) -> str:
             # Version 2 validates each observation independently.
             "observation_validation_version": 2,
             "explanation_schema": EXPLANATION_SCHEMA,
+            "explanation_correction": EXPLANATION_CORRECTION,
+            "explanation_key_rounds": EXPLANATION_KEY_ROUNDS,
             "context_schema": context_schema(["Agent k"]),
             "forecast_schema": forecast_schema(["Agent k"]),
             "memory_schema": _MEMORY_SCHEMA_SHA256,
@@ -139,7 +143,7 @@ def _check_memory(memory: Memory, observed: int, *, claims: bool, judge: bool) -
     if any(not source_fits(c.source, observed) for c in memory.claims):
         raise ValueError("a saved claim names an unavailable message")
     if memory.explanation is not None and (
-        observed == 1 or not judge or ExplanationValidator(memory).check(memory.explanation)[1]
+        observed == 1 or not judge or not explanation_fits_checkpoint(memory, memory.explanation)
     ):
         raise ValueError("invalid explanation in streaming state")
     for index, agent in enumerate(memory.agents, 1):
@@ -167,3 +171,13 @@ def _check_memory(memory: Memory, observed: int, *, claims: bool, judge: bool) -
                 or not source_fits(item.peer.source, item.round - 1)
             ):
                 raise ValueError("a key round references an unavailable peer message")
+            if item.explanation_peer is not None:
+                source = item.explanation_peer.claim.source
+                if (
+                    not claims
+                    or not judge
+                    or item.peer is not None
+                    or source.startswith(f"agent-{index}-")
+                    or not source_fits(source, item.round - 1)
+                ):
+                    raise ValueError("a key round has invalid explanation peer evidence")

@@ -119,6 +119,7 @@ class _ObservationInput(Reply):
 class _CheckedObservation:
     agents: AgentResults
     claims: list[Claim] | None
+    invalid_peer_seats: set[str]
 
 
 class ObservationStage(StreamingStage):
@@ -133,8 +134,8 @@ class ObservationStage(StreamingStage):
         round_number: int,
         *,
         claims: bool,
-    ) -> tuple[list[Observation | None], list[Claim] | None]:
-        """Return one observation slot per agent and any accepted claim update."""
+    ) -> tuple[list[Observation | None], list[Claim] | None, set[int]]:
+        """Return observations, claim updates and agents whose peer evidence was dropped."""
         payload = {
             "task": memory.question,
             "round": round_number,
@@ -152,9 +153,14 @@ class ObservationStage(StreamingStage):
         validator = _ObservationValidator(memory, messages, round_number, claims=claims)
         answer = self.ask(model_messages(OBSERVE, payload), validator, schema=OBSERVATION_SCHEMA)
         if not isinstance(answer.value, _CheckedObservation):
-            return [None for _ in messages], None
-        accepted = answer.value.agents.accepted
-        return [accepted.get(seat_id(i)) for i in range(len(messages))], answer.value.claims
+            return [None for _ in messages], None, set()
+        checked = answer.value
+        observations = [checked.agents.accepted.get(seat_id(i)) for i in range(len(messages))]
+        return (
+            observations,
+            checked.claims,
+            {seat_number(seat) for seat in checked.invalid_peer_seats},
+        )
 
 
 class _ObservationValidator(Validator):
@@ -181,27 +187,43 @@ class _ObservationValidator(Validator):
                     rows.setdefault(agent, []).append(entry)
 
         agents = AgentResults()
+        invalid_peer_seats: set[str] = set()
         for index, text in enumerate(self._messages, start=1):
             seat = seat_id(index - 1)
             entries = rows.get(index, [])
             if len(entries) != 1:
                 agents.errors[seat] = ["give exactly one observation for this agent"]
                 continue
-            observation, error = self._observation(index, text, entries[0])
+            entry = entries[0]
+            observation, error = self._observation(index, text, entry)
             if observation is None:
                 agents.errors[seat] = [error]
             else:
                 agents.accepted[seat] = observation
-        return _CheckedObservation(agents, self._claim_update(reply.claims)), self.agent_problems(
+                if (
+                    text.strip()
+                    and observation.peer_ref is None
+                    and (entry.get("peer_ref") is not None or entry.get("reaction") is not None)
+                ):
+                    invalid_peer_seats.add(seat)
+        problems = self.agent_problems(
             {agent_label(seat): errors for seat, errors in agents.errors.items()}
         )
+        return _CheckedObservation(
+            agents, self._claim_update(reply.claims), invalid_peer_seats
+        ), problems
 
     def merge(self, earlier: Any, value: Any) -> _CheckedObservation:
         """Keep valid entries from either attempt and the first usable claim update."""
         if not isinstance(earlier, _CheckedObservation):
             return value
         claims = value.claims if earlier.claims is None else earlier.claims
-        return _CheckedObservation(value.agents.after(earlier.agents), claims)
+        invalid_peer_seats = earlier.invalid_peer_seats - value.agents.accepted.keys()
+        return _CheckedObservation(
+            value.agents.after(earlier.agents),
+            claims,
+            invalid_peer_seats | value.invalid_peer_seats,
+        )
 
     def _observation(
         self, index: int, text: str, entry: dict[str, Any]

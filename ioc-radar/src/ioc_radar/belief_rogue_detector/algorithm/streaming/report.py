@@ -6,6 +6,10 @@ from __future__ import annotations
 
 import math
 
+from ioc_radar.belief_rogue_detector.algorithm.streaming.explanation import (
+    explanation_key_rounds,
+    explanation_peer_source,
+)
 from ioc_radar.belief_rogue_detector.algorithm.streaming.models import (
     AgentExplanation,
     AgentMemory,
@@ -101,6 +105,7 @@ def _agent(
             errors=errors or ["no forecast has been scored yet"],
         )
     posterior = account_scores(entry)
+    key_notes = {} if notes is None else {item.round: item for item in notes.key_rounds}
     behaviour = None
     if judge:
         log_lead = entry.log_manipulator - max(entry.log_honest, entry.log_influenced)
@@ -110,8 +115,8 @@ def _agent(
         recap = None
         if entry.verdict != "benign":
             recap = key_rounds_sentence(
-                {item.round: (item.before, item.after) for item in entry.key_rounds},
-                {item.round: item.kept for item in entry.key_rounds},
+                {item.round: (item.before, item.after) for item in explanation_key_rounds(entry)},
+                {r: note.brief for r, note in key_notes.items() if note.brief is not None},
                 scored=entry.scored,
                 final=posterior["MANIPULATOR"],
             )
@@ -120,7 +125,7 @@ def _agent(
             notes.behaviour if notes is not None and notes.behaviour else entry.reason,
             recap,
         )
-    whys = {} if notes is None else {item.round: item.why for item in notes.key_rounds}
+    whys = {r: note.why for r, note in key_notes.items()}
     return Agent(
         index=index,
         verdict=entry.verdict,
@@ -135,11 +140,7 @@ def _agent(
             Evidence(
                 round=item.round,
                 message_ref=message_ref(index + 1, item.round),
-                peer_impact=(
-                    PeerImpact(ref=item.peer.source, reaction=item.reaction)
-                    if judge and item.peer is not None and item.reaction is not None
-                    else None
-                ),
+                peer_impact=_peer_impact(item) if judge else None,
                 why=_why(item, whys.get(item.round)) if judge else None,
                 manipulator=ScoreChange(before=item.before, after=item.after),
             )
@@ -147,6 +148,14 @@ def _agent(
         ],
         errors=[],
     )
+
+
+def _peer_impact(item: KeyRound) -> PeerImpact | None:
+    source = explanation_peer_source(item)
+    reaction = item.explanation_peer.reaction if item.explanation_peer else item.reaction
+    if source is not None and reaction is not None:
+        return PeerImpact(ref=source, reaction=reaction)
+    return None
 
 
 def _why(item: KeyRound, why: str | None) -> str:

@@ -71,7 +71,7 @@ class StreamingRunner:
                     raise ValueError("the latest round's messages changed")
                 return StreamingResponse(result=report(state, memory, self._metadata), state=state)
 
-        observations, updated_claims = self._observe.run(
+        observations, updated_claims, invalid_peer_agents = self._observe.run(
             memory, messages, number, claims=self._config.claims
         )
         earlier_claims = {claim.source: claim for claim in memory.claims}
@@ -83,11 +83,14 @@ class StreamingRunner:
             memory.agents[index] = advance_agent(agent, observation, peer, number, self._config)
         if updated_claims is not None:
             memory.claims = updated_claims
-        memory.explanation = (
-            self._explain.run(memory, messages, number)
-            if self._config.judge and number > 1
-            else None
-        )
+        if self._config.judge and number > 1:
+            memory.explanation = self._explain.run(
+                memory,
+                messages,
+                number,
+                invalid_peer_agents=invalid_peer_agents,
+                earlier_claims=earlier_claims,
+            )
         accepted = [observation for observation in observations if observation is not None]
         contexts = self._context.run(memory, messages, number, accepted, earlier_claims)
         forecasts = self._forecast.run(

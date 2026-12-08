@@ -76,7 +76,8 @@ class RoundExplanation(Reply):
     """A paraphrased explanation of a retained key round."""
 
     round: int = Field(ge=2)
-    why: Text
+    why: Text | None
+    brief: Text | None = None
 
 
 class AgentExplanation(Reply):
@@ -103,6 +104,13 @@ class Keep(Reply):
     manipulator: Probability
 
 
+class ExplanationPeer(Reply):
+    """A retained peer exchange used only to explain a key round."""
+
+    claim: Claim
+    reaction: Reaction
+
+
 class KeyRound(Reply):
     """An influential score change and the attributed paraphrases that explain it."""
 
@@ -115,6 +123,7 @@ class KeyRound(Reply):
     reason: Text
     peer: Claim | None = None
     reaction: Reaction | None = None
+    explanation_peer: ExplanationPeer | None = None
 
 
 class AgentMemory(Reply):

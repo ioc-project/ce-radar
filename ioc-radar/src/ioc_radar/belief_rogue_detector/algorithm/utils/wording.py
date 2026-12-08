@@ -160,32 +160,29 @@ def rounds_in_a_row(rounds: int) -> str:
 
 def key_rounds_sentence(
     chances: Mapping[int, tuple[float, float]],
-    kept: Mapping[int, bool],
+    briefs: Mapping[int, str],
     *,
     scored: int,
     final: float,
 ) -> str | None:
-    """Summarize retained moves and the aggregate change in the other scored rounds."""
+    """Recap the largest score moves and the combined change in other scored rounds."""
     if not chances:
         return None
     changes = {r: _moved(*pair) for r, pair in chances.items()}
-    items = [
-        f"in round {r} it {'kept' if kept[r] else 'changed'} its position "
-        f"({_points(changes[r])}, to {value_text(chances[r][1])})"
-        for r in sorted(chances)
-    ]
+    items = []
+    for r in sorted(chances):
+        lead = f"in round {r} it {briefs[r]}" if r in briefs else f"in round {r}"
+        items.append(f"{lead} ({_points(changes[r])}, to {value_text(chances[r][1])})")
     text = f"What moved its {_CHANCE} most: {'; '.join(items)}."
     others = scored - len(changes)
     if not others:
         return text
-    # The checkpoint has the final posterior and starts with equal account priors.
-    # Subtract retained moves using the same rounding as the figures in the report.
     rest = _moved(1 / 3, final) - sum(changes.values())
-    subject = "The other scored round" if others == 1 else f"The other {others} scored rounds"
+    subject = "The other round" if others == 1 else f"The other {others} rounds together"
     if not rest:
         return f"{text} {subject} left it where it was."
-    effect = "raised" if rest > 0 else "lowered"
-    return f"{text} {subject} {effect} it by {_points(abs(rest), signed=False)} in total."
+    change = "added" if rest > 0 else "took off"
+    return f"{text} {subject} {change} {_points(abs(rest), signed=False)}."
 
 
 def move_sentence(
