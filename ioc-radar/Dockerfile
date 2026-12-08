@@ -3,7 +3,7 @@
 # Build from the repository root so the vendored event schema (ioc-radar/schema/) is reachable:
 #   docker build -f ioc-radar/Dockerfile .
 # Every dependency comes from the public package index; the build needs no credentials.
-FROM python:3.15-slim-trixie AS builder
+FROM python:3.13-slim-trixie AS builder
 
 ENV PYTHONUNBUFFERED=1
 ENV PYTHONDONTWRITEBYTECODE=1
@@ -13,7 +13,6 @@ RUN pip install --no-cache-dir "uv==0.5.26"
 ENV UV_LINK_MODE=copy \
     UV_COMPILE_BYTECODE=1 \
     UV_PYTHON_DOWNLOADS=never \
-    UV_PYTHON=python3.13 \
     UV_PROJECT_ENVIRONMENT=/app
 
 WORKDIR /src
@@ -32,7 +31,7 @@ COPY ioc-radar/src ./src
 RUN --mount=type=cache,target=/root/.cache/uv \
   uv sync --frozen --no-dev --no-editable --reinstall-package ioc-radar
 
-FROM python:3.15-slim-trixie AS runner
+FROM python:3.13-slim-trixie AS runner
 
 RUN useradd -m user
 
