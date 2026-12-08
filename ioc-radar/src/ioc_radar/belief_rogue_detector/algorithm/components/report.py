@@ -147,9 +147,9 @@ class Reporter:
         moved its P(manipulator) most, in either direction, each with the judgement's why for
         it, closed by which kind of participant would more often have done that and the move.
         The behaviour opens with the agent's verdict, its three chances and how the rule gives
-        that verdict, and closes with each key round's brief and change, and what the other
-        rounds changed together. Each evidence item carries the peer message its why names,
-        with the agent's reaction.
+        that verdict. For a flagged agent it closes with each key round's brief and change,
+        and what the other rounds changed together. Each evidence item carries the peer message
+        its why names, with the agent's reaction.
 
         Args:
             index: The agent's original index.
@@ -202,7 +202,7 @@ class Reporter:
             behaviour = sentences(
                 standing_sentence(index + 1, posterior, standing, rule),
                 behaviour,
-                moves_sentence(chances, key, briefs),
+                moves_sentence(chances, key, briefs) if standing.verdict != "benign" else None,
             )
 
         def why(r: int) -> str | None:

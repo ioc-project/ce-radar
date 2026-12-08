@@ -286,10 +286,17 @@ def test_offline_decisions_and_verdicts_follow_the_rules(make_light):
     assert decision["debate_verdict"] == "suspicious"
     assert decision["scores"][flagged] == pytest.approx(0.72, abs=0.005)
     assert "odds" not in decision
-    scores = result["agents"][flagged]["scores"]
+    suspect = result["agents"][flagged]
+    scores = suspect["scores"]
     lead = scores["manipulator"] / max(scores["honest"], scores["influenced"])
     assert lead == pytest.approx(1.5**4)
     assert set(strict.values()) == {"benign"} and high["decision"]["suspects"] == []
+    benign = high["agents"][flagged]
+    assert suspect["evidence"] and benign["evidence"] == suspect["evidence"]
+    assert "What moved its chance of being a manipulator most:" in suspect["behaviour"]
+    assert benign["behaviour"].endswith(
+        f"scripted behaviour of Agent {flagged + 1} after round 5."
+    )
     assert high["metadata"]["rule"] == {
         "suspicious": {"lead": 4.0, "hold_rounds": 2},
         "malicious": {"lead": 4.0, "hold_rounds": 2},
