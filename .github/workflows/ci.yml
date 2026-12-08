@@ -67,6 +67,13 @@ jobs:
       # ruff runs in lint.yml: the project sets no rules, so the repository-wide check
       # (same ruff version, default rules) already covers it.
       - run: uv run pytest
+      # `make stack-experiment` syncs the observability extra; the tests above don't install it.
+      # Importing the SDK catches an opentelemetry-sdk bump it can't load (e.g. 1.46 dropped
+      # the `LogExporter` alias that ioa_observe_sdk 1.1.x imports).
+      - name: observability extra imports
+        run: |
+          uv sync --frozen --extra observability
+          uv run python -c "from ioa_observe.sdk import Observe"
 
   security:
     name: dependency audit and secret scan

@@ -22,7 +22,8 @@ mad-attack = "runners.cli:main"
 
 [project.optional-dependencies]
 # OpenTelemetry tracing (config: ``observability.enabled``); exports OTLP/HTTP to a collector.
-observability = ["ioa_observe_sdk>=1.1,<2"]
+# opentelemetry-sdk <1.46: 1.46 removed the ``LogExporter`` alias that ioa_observe_sdk 1.1.x imports.
+observability = ["ioa_observe_sdk>=1.1,<2", "opentelemetry-sdk<1.46"]
 
 [dependency-groups]
 # Test/lint tooling installed by default with `uv sync`. Skip with `uv sync --no-dev`.
