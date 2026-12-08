@@ -1,5 +1,12 @@
 #  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
 #  SPDX-License-Identifier: Apache-2.0
+# Used by `make ci-py`, which the lint workflow runs at the ruff version the projects lock. The
+# rules are listed (the default set before ruff 0.16) so a ruff release that widens the default
+# set, as 0.16 did with BLE, I and others, cannot fail the lint job
+# on files that already passed.
+# The projects' own rules (including import sorting and bugbear) are in ioc-radar/pyproject.toml and mad_attack_env/pyproject.toml and run in the
+# service jobs of ci.yml.
 [lint]
+select = ["E4", "E7", "E9", "F"]
 fixable = ["ALL"]
 exclude = ["**/generated/**"]

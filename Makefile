@@ -37,14 +37,15 @@ stack-mas-onboard: ## Register a MAS declaration with the management API (MAS_FI
 test-stack: ## Run the full-stack environment smoke tests
 	@scripts/bash/test-stack.sh
 
-# ---- Lint: the same linters, versions and configs as .github/workflows/lint.yml
-# (super-linter v7.1.0, configs in .github/linters). Needs npx and uvx; nothing
+# ---- Lint: the same linters and configs as .github/workflows/lint.yml (configs in .github/linters;
+# ruff runs at the version the projects lock, see scripts/bash/ruff-version.sh). Needs npx and uvx; nothing
 # is installed globally. Files: all tracked files of this repo (submodules are
 # excluded); `make ci CHANGED=1` limits to files changed vs origin/main, which
 # is what the action checks on a pull request.
 LINTER_DIR   := .github/linters
 MARKDOWNLINT := npx --yes markdownlint-cli@0.41.0
-RUFF         := uvx ruff@0.6.2
+RUFF_VERSION := $(shell scripts/bash/ruff-version.sh 2>/dev/null)
+RUFF         := uvx ruff@$(RUFF_VERSION)
 YAMLLINT     := uvx yamllint@1.35.1
 ESLINT_JSON  := npx --yes -p eslint@8.57.0 -p eslint-plugin-jsonc@2.16.0 -p jsonc-eslint-parser
 
@@ -113,19 +114,22 @@ ci-test-license:
 	@scripts/bash/check-license-headers.sh
 
 ci-test-attack-env:
-	@echo "== mad_attack_env: ruff, pytest"
-	@cd mad_attack_env && uv sync --frozen && uv run ruff check . && uv run pytest
+	@echo "== mad_attack_env: pytest (ruff runs in ci-py)"
+	@cd mad_attack_env && uv sync --frozen && uv run pytest
 
 ci-test-security:
 	@echo "== security: pip-audit"
 	@cd ioc-radar && uv export --frozen --no-dev --no-emit-project | uvx pip-audit --disable-pip --no-deps -r /dev/stdin
 
-ci-fix: ## Auto-fix what the linters can fix (markdown, python, json), then re-run ci
+ci-fix: ruff-version ## Auto-fix what the linters can fix (markdown, python, json), then re-run ci
 	@$(if $(MD_FILES),$(MARKDOWNLINT) --config $(LINTER_DIR)/.markdownlint.yml --fix $(MD_FILES) || true)
 	@$(if $(PY_FILES),$(RUFF) check --force-exclude --config $(LINTER_DIR)/.ruff.toml --fix $(PY_FILES) || true)
 	@$(if $(JSON_FILES),$(call eslint_json,--fix) || true)
 	@echo "yaml: yamllint has no autofix; fix reported problems by hand."
 	@$(MAKE) --no-print-directory ci
+
+ruff-version: ## Fail when ioc-radar and mad_attack_env lock different ruff versions
+	@scripts/bash/ruff-version.sh >/dev/null
 
 ci-md:
 	@echo "== markdown (markdownlint-cli)"
@@ -135,7 +139,7 @@ ci-yaml:
 	@echo "== yaml (yamllint)"
 	@$(if $(YAML_FILES),$(YAMLLINT) -c $(LINTER_DIR)/.yamllint.yml $(YAML_FILES),echo "  no files")
 
-ci-py:
+ci-py: ruff-version
 	@echo "== python (ruff check)"
 	@$(if $(PY_FILES),$(RUFF) check --force-exclude --config $(LINTER_DIR)/.ruff.toml $(PY_FILES),echo "  no files")
 

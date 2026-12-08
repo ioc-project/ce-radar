@@ -2,7 +2,7 @@
 
 RADAR calls the SCOPE API over HTTP. `IOCCE_SCOPE_API_BASE_URL` is required and must be an `http` or `https` URL with a host, without credentials, a query string or a fragment.
 
-The request and response types come from the `ioc-scope-api` package (pinned in `ioc-radar/pyproject.toml`), installed from the public package index. Its own client is not used: the HTTP calls are in `ioc-radar/src/ioc_radar/scope_api.py`. No credentials are set in the configuration or the container image, and no registry credentials are needed to build it.
+The SCOPE API client package is `ioc-scope-client` (pinned to 0.2.0 in `ioc-radar/pyproject.toml`), installed from the public package index. RADAR uses its models for every request and response body and its client object to hold the HTTP client; the calls are made in `ioc-radar/src/ioc_radar/scope_api.py`, which checks the status before it reads a body. No credentials are set in the configuration or the container image, and no registry credentials are needed to build it.
 
 ## Calls RADAR makes
 
@@ -18,7 +18,7 @@ These calls are made by the check loop and the detection run only. The HTTP endp
 
 Each request has a total deadline of `IOCCE_CHECK_TIMEOUT_SECONDS` (default `10`). Redirects are not followed. TLS is verified unless `IOCCE_SCOPE_VERIFY_TLS` is `false`.
 
-Only a 200 whose body parses is a success.
+For a read, only a 200 whose body parses is a success. A write is a success on a 200 and its response body is not read.
 
 ## Failure reasons
 

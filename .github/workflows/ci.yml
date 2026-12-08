@@ -31,7 +31,7 @@ jobs:
         working-directory: ioc-radar
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v7
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
       - run: uv sync --frozen
       - run: uv run ruff check .
       - run: uv run ruff format --check .
@@ -55,16 +55,17 @@ jobs:
       - run: scripts/bash/check-license-headers.sh
 
   attack-env:
-    name: mad_attack_env lint and test
+    name: mad_attack_env test
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: mad_attack_env
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v7
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
       - run: uv sync --frozen
-      - run: uv run ruff check .
+      # ruff runs in lint.yml: the project sets no rules, so the repository-wide check
+      # (same ruff version, default rules) already covers it.
       - run: uv run pytest
 
   security:
@@ -74,7 +75,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: astral-sh/setup-uv@v7
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
       # Every locked dependency is public, so pip-audit covers the whole tree.
       - name: pip-audit
         working-directory: ioc-radar

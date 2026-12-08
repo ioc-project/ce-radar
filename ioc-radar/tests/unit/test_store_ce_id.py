@@ -9,7 +9,6 @@ from fastapi import FastAPI
 from ioc_radar.config import Settings
 from ioc_radar.main import create_app
 from ioc_radar.registration import CeIdentity
-from ioc_radar.scope_api import store_item_body
 from ioc_radar.sessions import COMPLETED
 from ioc_radar.store import build_item
 from tests.detection_fakes import debate
@@ -28,7 +27,7 @@ def make_settings(**overrides) -> Settings:
 def test_build_item_writes_the_given_id():
     body = build_item(TEST_CE_ID, "s1", "output", {}, None)
     assert str(body.ce_id) == TEST_CE_ID
-    assert store_item_body(body)["metadata"] == {"session_id": "s1"}  # no trace id on the events
+    assert body.to_dict()["metadata"] == {"session_id": "s1"}  # no trace id on the events
 
 
 def test_build_item_rejects_a_non_uuid_id():
