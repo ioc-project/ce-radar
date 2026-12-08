@@ -31,7 +31,7 @@ jobs:
     name: vendored event schema matches ioc-project/scope main
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: scripts/bash/test-check-schema-drift.sh
       - run: scripts/bash/check-schema-drift.sh
 
@@ -39,6 +39,6 @@ jobs:
     name: vendored platform files match ioc-project/cognition-fabric main
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: scripts/bash/test-check-compose-drift.sh
       - run: scripts/bash/check-compose-drift.sh
