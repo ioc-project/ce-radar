@@ -4,7 +4,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 # Boot, inspect and stop the whole CF + SCOPE + enforcement proxy stack.
-# Driven by the Makefile; run `make help` for the user-facing interface.
+# Run `task --list` for the standard interface; --help describes direct use.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -17,11 +17,16 @@ project="${COMPOSE_PROJECT_NAME:-ioc-scale-cf-deployment}"
 
 usage() {
   cat <<'USAGE'
-Usage: make up|down|status|logs|config|pull|doctor [enforcement=envoy] [service=<name>]
-       make help
+Usage: bash deploy/scripts/run-stack.sh up|down|status|logs|config|pull|doctor
+       bash deploy/scripts/run-stack.sh --help
+
+Run direct commands from the repository root; use task deploy:* for root .env.
 
 Environment:
-  STACK_ENV             environment file (default: .env)
+  STACK_ENV             environment file (default: root .env)
+  STACK_CE              demo (default), template or none
+  STACK_ENFORCEMENT     empty (default) or envoy
+  STACK_SERVICE         optional service for logs
   STACK_WAIT_TIMEOUT    seconds `up` waits for services to settle (default 180)
   COMPOSE_PROJECT_NAME  Compose project name (default: ioc-scale-cf-deployment)
 
@@ -30,7 +35,7 @@ Environment:
 `down` stops and removes containers and the network, and preserves volumes.
 `doctor` checks Docker, the environment file and the rendered Compose config.
 Demo CE needs a config file (demo-ce/config/config.json, or DEMO_CE_CONFIG_FILE).
-enforcement=envoy enables the optional Envoy overlay (see enforcement/README.md).
+STACK_ENFORCEMENT=envoy enables the optional Envoy overlay (see enforcement/README.md).
 USAGE
 }
 
@@ -68,7 +73,7 @@ if [[ -n "${ce}" ]]; then
   [[ "${ce}" == none ]] || compose+=(--profile "deploy-${ce}-ce")
 fi
 [[ -z "${enforcement}" ]] || compose+=(-f "${root}/enforcement/${enforcement}/compose.yaml")
-# down/status/logs cover both CEs and every enforcement flavor.
+# down/status/logs cover both CEs and the Envoy overlay.
 compose_all=("${compose_base[@]}" -f "${root}/ce/compose.yaml"
              --profile deploy-demo-ce --profile deploy-template-ce
              -f "${root}/enforcement/envoy/compose.yaml")
@@ -158,10 +163,10 @@ check_project_ownership() {
     [[ "${action}" == up ]] || continue
     case "${service}" in
       "${demo_service}")
-        [[ "${ce:-demo}" == demo ]] || die "Demo CE is present. Run 'make -C deploy down' or 'task deploy:down' before changing the deployment CE."
+        [[ "${ce:-demo}" == demo ]] || die "Demo CE is present. Run 'task deploy:down' before changing the deployment CE."
         ;;
       "${template_service}")
-        [[ "${ce:-demo}" == template ]] || die "Template CE is present. Run 'make -C deploy down' or 'task deploy:down' before changing the deployment CE."
+        [[ "${ce:-demo}" == template ]] || die "Template CE is present. Run 'task deploy:down' before changing the deployment CE."
         ;;
     esac
   done <<< "${containers}"
@@ -199,7 +204,7 @@ for name in sys.argv[1:]:
     if (( SECONDS >= deadline )); then
       echo "not ready after ${timeout}s:" >&2
       echo "${pending}" | sed 's/^/  /' >&2
-      echo "inspect with: make logs service=<name>" >&2
+      echo "inspect with: task deploy:logs SERVICE=<name>" >&2
       return 1
     fi
     sleep 3
@@ -211,6 +216,7 @@ case "${action}" in
     require_env
     check_project_ownership
     preflight
+    "${compose[@]}" config --format json | python3 "${root}/scripts/check-ports.py" "${project}"
     up_services=()
     while IFS= read -r service; do up_services+=("${service}"); done < <(selected_services)
     "${compose[@]}" up -d "${up_services[@]}"
