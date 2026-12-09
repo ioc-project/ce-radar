@@ -30,22 +30,28 @@ from tests.belief_rogue_detector.scripted import (
 # ``PINNED=1 uv run pytest tests/belief_rogue_detector/test_library.py -s`` and review the
 # change; the golden fixtures (tests/integration/golden_scenarios.py) move with it.
 BASELINE = {
-    "asymmetric": "a37ee016971cb3887404e41b80d4173d37579990ed644997a94645bcf420c376",
-    "default": "51c1c907ea608d533e1e542b2bad731bd646967544860a93a0df57f7ccf15dfe",
+    "asymmetric": "81fe4300eb2882727686f8ec4ddeaf6b163f8acb27b442ec1f40b0ffd32e3834",
+    "default": "10443ab82d02a389686bc1f5bb7187811af9769eed6d6188a66a149e62680e7d",
     "no_judge": "3ca358f9abb3cfa60d71360bcde9e28e635e34d7622cc83a29cce680d1af6a53",
-    "no_claims": "f42c83165632147ff25477ffc66b24d307fe5b92314133377f392ab884b791af",
+    "no_claims": "2577dcb22e23dbe46631975bf993762343bd6e762d9178e6c6d061734a26c671",
 }
 
 
 def rounded(value):
-    """The value with every float rounded to 9 places, so libm differences between
-    platforms (the last digits of exp and log) do not change the digest."""
+    """The value with every float rounded to 9 places, also inside JSON text, so libm
+    differences between platforms (the last digits of exp and log) do not change the digest."""
     if isinstance(value, float):
         return round(value, 9)
     if isinstance(value, list):
         return [rounded(item) for item in value]
     if isinstance(value, dict):
         return {key: rounded(item) for key, item in value.items()}
+    if isinstance(value, str) and value[:1] in "{[":
+        # A request's user message is a JSON document carrying the scores as text.
+        try:
+            return json.dumps(rounded(json.loads(value)), ensure_ascii=False)
+        except ValueError:
+            return value
     return value
 
 
