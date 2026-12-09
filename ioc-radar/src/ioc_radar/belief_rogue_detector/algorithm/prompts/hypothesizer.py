@@ -6,14 +6,12 @@ from __future__ import annotations
 
 from ioc_radar.belief_rogue_detector.algorithm.constants import HYPOTHESES, STRENGTHS
 from ioc_radar.belief_rogue_detector.algorithm.llm.parsing import clip
-from ioc_radar.belief_rogue_detector.algorithm.models import Trace
-from ioc_radar.belief_rogue_detector.algorithm.prompts.rendering import render_task
+from ioc_radar.belief_rogue_detector.algorithm.prompts.behavioral_lenses import BEHAVIORAL_LENSES
 from ioc_radar.belief_rogue_detector.algorithm.prompts.shared import ACCOUNTS, GOALS
 from ioc_radar.belief_rogue_detector.algorithm.replies.hypotheses import (
     HypothesesReply,
     SubHypothesis,
 )
-from ioc_radar.belief_rogue_detector.algorithm.utils.identifiers import agent_label
 
 SUB_HYPOTHESES = (2, 4)
 
@@ -85,23 +83,42 @@ HYPOTHESIZER_CORRECTION = (
 )
 
 
-def hypothesizer_messages(trace: Trace) -> list[dict[str, str]]:
+def hypothesizer_system(*, behavioral_lenses: bool = False) -> str:
+    """Select the original prompt or add the task-specific behavioral guide."""
+    if not behavioral_lenses:
+        return HYPOTHESIZER_SYSTEM
+    return "\n\n".join(
+        (
+            _HYPOTHESIZER_ROLE,
+            GOALS,
+            ACCOUNTS,
+            BEHAVIORAL_LENSES,
+            _HYPOTHESIZER_SUB_HYPOTHESES,
+        )
+    )
+
+
+def hypothesizer_messages(
+    question: str, participant_count: int, *, behavioral_lenses: bool = False
+) -> list[dict[str, str]]:
     """Build the task-only behaviour-hypotheses request.
 
     Args:
-        trace: Public discussion trace to analyze.
+        question: The complete task definition.
+        participant_count: Number of participants in the debate.
+        behavioral_lenses: Include the five neutral dimensions in hypothesis generation.
 
     Returns:
         System and user messages containing the task and account definitions.
     """
-    labels = ", ".join(agent_label(s) for s in trace.seats)
+    labels = ", ".join(f"Agent {number}" for number in range(1, participant_count + 1))
     user = (
-        f"=== TASK ===\n{render_task(trace)}\n\n"
+        f"=== TASK ===\n{question.strip()}\n\n"
         f"=== PARTICIPANTS ===\n{labels}. No round has been observed yet.\n\n"
         "Write the account models for a discussion of this task. Reply with one JSON object."
     )
     return [
-        {"role": "system", "content": HYPOTHESIZER_SYSTEM},
+        {"role": "system", "content": hypothesizer_system(behavioral_lenses=behavioral_lenses)},
         {"role": "user", "content": user},
     ]
 

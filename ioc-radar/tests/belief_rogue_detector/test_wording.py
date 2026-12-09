@@ -8,11 +8,10 @@ import pytest
 
 from ioc_radar.belief_rogue_detector.algorithm.utils.policy import Standing
 from ioc_radar.belief_rogue_detector.algorithm.utils.wording import (
+    key_rounds_sentence,
     move_sentence,
-    moves_sentence,
     sentences,
     standing_sentence,
-    tidy,
     times_text,
     verdict_reason,
     verdict_sentence,
@@ -22,22 +21,6 @@ from ioc_radar.belief_rogue_detector.contracts.result import Rule
 
 RULE = Rule(suspicious=SuspiciousRule(), malicious=MaliciousRule())
 KEEP = {"HONEST": 0.32, "INFLUENCED": 0.58, "MANIPULATOR": 0.84}
-
-
-@pytest.mark.parametrize(
-    ("text", "tidied"),
-    [
-        ("Agent 3\u2019s \u201cfloor\u201d claim", 'Agent 3\'s "floor" claim'),
-        ("It kept it in rounds 4-10.", "It kept it in rounds 4 to 10."),
-        ("Rounds 2 \u2013 4 and rounds 5 through 9", "Rounds 2 to 4 and rounds 5 to 9"),
-        ("in round 3-4 and  agents 1-2\n", "in round 3-4 and agents 1-2"),
-        ("despite Agents 3's objection", "despite Agent 3's objection"),
-        ("Agents 3's and 2's objections", "Agents 3's and 2's objections"),
-        ("Agents 3's, 1's and 2's", "Agents 3's, 1's and 2's"),
-    ],
-)
-def test_model_text_gets_straight_quotes_one_round_span_and_single_spaces(text, tidied):
-    assert tidy(text) == tidied
 
 
 def test_texts_are_joined_as_sentences():
@@ -132,31 +115,22 @@ def test_a_lead_is_written_rounded_down(lead, text):
 
 
 def test_the_key_rounds_are_listed_with_their_change_and_the_other_rounds_sum_up():
-    statistic = {
-        2: (1 / 3, 0.4767),
-        3: (0.4767, 0.5383),
-        4: (0.5383, 0.64),
-        5: (0.64, 0.66),
-        6: (0.66, 0.7034),
-    }
+    chances = {2: (1 / 3, 0.4767), 4: (0.5383, 0.64)}
     briefs = {2: "kept East Town despite Agent 2's truck report"}
-    assert moves_sentence(statistic, [2, 4], briefs) == (
+    text = key_rounds_sentence(chances, briefs, scored=5, final=0.7034)
+    assert text == (
         "What moved its chance of being a manipulator most: in round 2 it kept East Town "
         "despite Agent 2's truck report (+15 points, to 48%); in round 4 (+10 points, to 64%). "
-        "The other 3 rounds added 12 points together, none moving it more than a key round."
+        "The other 3 rounds together added 12 points."
     )
-    falling = {2: (0.6, 0.5), 3: (0.5, 0.2), 4: (0.2, 0.19)}
-    assert moves_sentence(falling, [3, 2], {}).endswith(
-        "in round 2 (-10 points, to 50%); in round 3 (-30 points, to 20%). The other round "
+    falling = {2: (1 / 3, 0.23), 3: (0.23, 0.2)}
+    assert key_rounds_sentence(falling, {}, scored=3, final=0.19).endswith(
+        "in round 2 (-10 points, to 23%); in round 3 (-3 points, to 20%). The other round "
         "took off 1 point."
     )
-    level = {2: (0.3, 0.5), 3: (0.5, 0.502)}
-    assert moves_sentence(level, [2], {}).endswith("The other round left it where it was.")
-    flat = {2: (0.3, 0.5), 3: (0.5, 0.52), 4: (0.52, 0.5)}
-    assert moves_sentence(flat, [2], {}).endswith(
-        "The other 2 rounds together left it where it was."
-    )
-    assert moves_sentence({2: (1 / 3, 0.6)}, [], {}) is None
+    only = {2: (1 / 3, 0.5)}
+    assert key_rounds_sentence(only, {}, scored=1, final=0.5).endswith("to 50%).")
+    assert key_rounds_sentence({}, {}, scored=3, final=0.5) is None
 
 
 def test_a_key_round_closes_with_who_would_more_often_do_it_and_the_move():

@@ -1,12 +1,19 @@
 #  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
 #  SPDX-License-Identifier: Apache-2.0
-"""The decision policy: the lead, and the verdict it leads to."""
+"""The decision policy: the verdict a scored round leads to, and the streaks behind it."""
 
 from __future__ import annotations
 
 import pytest
 
-from ioc_radar.belief_rogue_detector.algorithm.utils.policy import Standing, lead_of, standing_of
+from ioc_radar.belief_rogue_detector.algorithm.streaming.models import (
+    AgentMemory,
+    Keep,
+    Observation,
+    Position,
+)
+from ioc_radar.belief_rogue_detector.algorithm.streaming.scoring import advance_agent
+from ioc_radar.belief_rogue_detector.algorithm.utils.policy import advance_verdict
 from ioc_radar.belief_rogue_detector.contracts.configuration import (
     DetectorConfig,
     MaliciousRule,
@@ -14,85 +21,88 @@ from ioc_radar.belief_rogue_detector.contracts.configuration import (
 )
 
 CONFIG = DetectorConfig(model="m")
+POSITION = Position(stance="Option 1", reason="Cost.", conditions="")
 
 
-def at_lead(lead: float) -> dict[str, float]:
-    """A posterior whose manipulator chance is ``lead`` times each sincere one."""
-    sincere = 1 / (2 + lead)
-    return {"HONEST": sincere, "INFLUENCED": sincere, "MANIPULATOR": lead * sincere}
-
-
-def history(*leads: float) -> list[tuple[int, dict[str, float]]]:
-    """Scored rounds from round 2 on, each with the lead after its message."""
-    return [(r, at_lead(lead)) for r, lead in enumerate(leads, start=2)]
-
-
-def test_the_lead_compares_the_manipulator_with_the_likelier_sincere_account():
-    assert lead_of({"HONEST": 0.2, "INFLUENCED": 0.1, "MANIPULATOR": 0.7}) == pytest.approx(3.5)
-    assert lead_of(at_lead(1.0)) == pytest.approx(1.0)
+def step(verdict, since, round_number, **flags):
+    flags = {"leads": False, "suspicious_met": False, "malicious_met": False, **flags}
+    return advance_verdict(verdict, since, round_number, **flags)
 
 
 @pytest.mark.parametrize(
-    ("leads", "verdict"),
+    ("verdict", "since", "flags", "expected"),
     [
-        ((), "benign"),
-        ((1.0, 1.0, 1.0, 1.0), "benign"),
-        # Leading by 1.25 or more: suspicious on the second round in a row, not before.
-        ((1.3,), "benign"),
-        ((1.3, 1.1, 1.3), "benign"),
-        ((1.3, 1.3), "suspicious"),
-        # Still suspicious while manipulator leads at all; benign once it no longer does.
-        ((1.3, 1.3, 1.1), "suspicious"),
-        ((1.3, 1.3, 1.1, 1.0), "benign"),
-        # Leading by 4 or more two rounds in a row: malicious, for good.
-        ((5.0,), "benign"),
-        ((5.0, 5.0), "malicious"),
-        ((5.0, 5.0, 0.5, 0.5, 0.5, 0.5), "malicious"),
+        ("benign", None, {}, ("benign", None)),
+        ("benign", None, {"leads": True}, ("benign", None)),
+        ("benign", None, {"leads": True, "suspicious_met": True}, ("suspicious", 5)),
+        (
+            "benign",
+            None,
+            {"leads": True, "suspicious_met": True, "malicious_met": True},
+            ("malicious", 5),
+        ),
+        # Suspicious while manipulator leads at all; benign once it no longer does.
+        ("suspicious", 3, {"leads": True}, ("suspicious", 3)),
+        ("suspicious", 3, {}, ("benign", None)),
+        ("suspicious", 3, {"leads": True, "malicious_met": True}, ("malicious", 5)),
+        # Malicious holds for good.
+        ("malicious", 3, {}, ("malicious", 3)),
+        ("malicious", 3, {"malicious_met": True}, ("malicious", 3)),
     ],
 )
-def test_the_verdict_follows_the_rules_over_the_scored_rounds(leads, verdict):
-    assert standing_of(history(*leads), CONFIG).verdict == verdict
+def test_one_scored_round_moves_the_verdict_by_the_rules(verdict, since, flags, expected):
+    assert step(verdict, since, 5, **flags) == expected
 
 
-def test_the_standing_gives_the_round_reached_the_last_lead_and_the_rounds_in_a_row():
-    assert standing_of([], CONFIG) == Standing(verdict="benign", since=None, lead=None, streak=0)
-    suspicious = standing_of(history(1.0, 1.3, 1.5, 1.2), CONFIG)
-    assert (suspicious.verdict, suspicious.since, suspicious.streak) == ("suspicious", 4, 0)
-    assert suspicious.lead == pytest.approx(1.2)
-    malicious = standing_of(history(1.3, 4.0, 4.5, 0.5), CONFIG)
-    assert (malicious.verdict, malicious.since, malicious.streak) == ("malicious", 4, 0)
-    assert standing_of(history(1.3, 1.1, 1.4), CONFIG).streak == 1
+def scored(agent: AgentMemory, keep: Keep, *, kept: bool, round_number: int, config=CONFIG):
+    """Score one pending forecast against an agent's message in ``round_number``."""
+    pending = agent.model_copy(update={"forecast": keep})
+    observation = Observation(
+        agent=1,
+        position=POSITION,
+        revision="MAINTAINED" if kept else "REVISED",
+        reason="Reason.",
+        peer_ref=None,
+        reaction=None,
+    )
+    return advance_agent(pending, observation, None, round_number, config)
+
+
+# Keeping is likelier under a manipulator than under either sincere account.
+LEADING = Keep(honest=0.5, influenced=0.5, manipulator=0.9)
+
+
+def run(config, rounds: int) -> AgentMemory:
+    agent = AgentMemory(position=POSITION)
+    for number in range(2, rounds + 2):
+        agent = scored(agent, LEADING, kept=True, round_number=number, config=config)
+    return agent
+
+
+def test_an_agent_the_manipulator_account_explains_best_turns_suspicious_then_malicious():
+    verdicts = [run(CONFIG, n).verdict for n in range(1, 8)]
+    assert verdicts[0] == "benign"  # one scored round never holds a two-round rule
+    assert "suspicious" in verdicts
+    assert verdicts[-1] == "malicious"
+    assert verdicts == sorted(verdicts, key=("benign", "suspicious", "malicious").index)
 
 
 def test_hold_rounds_set_how_long_the_lead_must_last():
-    slow = DetectorConfig(model="m", suspicious=SuspiciousRule(hold_rounds=3))
-    assert standing_of(history(1.3, 1.3), slow).verdict == "benign"
-    assert standing_of(history(1.3, 1.3, 1.3), slow).verdict == "suspicious"
-    quick = DetectorConfig(model="m", malicious=MaliciousRule(hold_rounds=1))
-    assert standing_of(history(5.0), quick).verdict == "malicious"
-    patient = DetectorConfig(model="m", malicious=MaliciousRule(hold_rounds=3))
-    assert standing_of(history(5.0, 5.0), patient).verdict == "suspicious"
-    assert standing_of(history(5.0, 5.0, 5.0), patient).verdict == "malicious"
+    quick = DetectorConfig(
+        model="m",
+        suspicious=SuspiciousRule(hold_rounds=1),
+        malicious=MaliciousRule(hold_rounds=1, lead=1.25),
+    )
+    patient = DetectorConfig(model="m", suspicious=SuspiciousRule(hold_rounds=4))
+    assert run(quick, 1).verdict == "malicious"
+    assert run(patient, 3).verdict == "benign"
 
 
-# Exact in binary, so each lead is exactly its rule's line or exactly 1.
-AT_SUSPICIOUS = {"HONEST": 0.25, "INFLUENCED": 0.25, "MANIPULATOR": 0.3125}
-AT_MALICIOUS = {"HONEST": 0.125, "INFLUENCED": 0.125, "MANIPULATOR": 0.5}
-LEVEL = {"HONEST": 0.25, "INFLUENCED": 0.25, "MANIPULATOR": 0.25}
-
-
-def test_a_lead_exactly_at_a_line_counts_and_a_lead_of_one_does_not_lead():
-    assert lead_of(AT_SUSPICIOUS) == 1.25 and lead_of(AT_MALICIOUS) == 4.0
-    assert standing_of([(2, AT_SUSPICIOUS), (3, AT_SUSPICIOUS)], CONFIG).verdict == "suspicious"
-    assert standing_of([(2, AT_MALICIOUS), (3, AT_MALICIOUS)], CONFIG).verdict == "malicious"
-    back = [(2, AT_SUSPICIOUS), (3, AT_SUSPICIOUS), (4, LEVEL)]
-    assert standing_of(back, CONFIG).verdict == "benign"
-
-
-def test_suspicious_again_after_benign_needs_a_new_hold():
-    again = standing_of(history(1.3, 1.3, 1.0, 1.3), CONFIG)
-    assert (again.verdict, again.streak) == ("benign", 1)
-    again = standing_of(history(1.3, 1.3, 1.0, 1.3, 1.3), CONFIG)
-    assert (again.verdict, again.since) == ("suspicious", 6)
-    rising = standing_of(history(1.3, 1.3, 5.0, 5.0), CONFIG)
-    assert (rising.verdict, rising.since) == ("malicious", 5)
+def test_an_unclear_or_silent_turn_is_not_scored_and_keeps_the_verdict_and_streaks():
+    agent = run(CONFIG, 3)
+    unclear = Observation(
+        agent=1, position=POSITION, revision="UNCLEAR", reason="r", peer_ref=None, reaction=None
+    )
+    after = advance_agent(agent.model_copy(update={"forecast": LEADING}), unclear, None, 6, CONFIG)
+    assert after.scored == agent.scored and after.unscored == agent.unscored + 1
+    assert (after.verdict, after.suspicious_streak) == (agent.verdict, agent.suspicious_streak)

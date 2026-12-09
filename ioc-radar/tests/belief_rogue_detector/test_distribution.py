@@ -9,43 +9,72 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 from zipfile import ZipFile
 
 import pytest
 from detector_tools.scripts.schemas import GENERATORS
 
-from ioc_radar.belief_rogue_detector import DetectorConfig
-from tests.belief_rogue_detector.scripted import (
-    ScriptedModel,
-    light,
-    public_input,
-    scripted_detector,
-)
+from ioc_radar.belief_rogue_detector import Detector, DetectorConfig, LLMSettings
+from ioc_radar.belief_rogue_detector.algorithm.llm.client import LLMClient
+from ioc_radar.belief_rogue_detector.algorithm.utils.hashing import content_sha256
+from ioc_radar.belief_rogue_detector.contracts.client import REASONING_EFFORT
+from tests.belief_rogue_detector.scripted import ScriptedModel, discussion
 
 PROJECT = Path(__file__).resolve().parents[2]  # the ioc-radar project folder
+
+
+class Recorder(LLMClient):
+    """The detector's client with its network step answered by a scripted model, recorded."""
+
+    def __init__(self, model: ScriptedModel) -> None:
+        super().__init__(LLMSettings(max_attempts=1))
+        self.model = model
+        self.responses: list[str] = []
+        self.sent: list[str] = []
+
+    def _complete(self, body: dict[str, Any]) -> str:
+        schema = body["response_format"]["json_schema"] if "response_format" in body else None
+        payload = {
+            "model": body["model"],
+            "max_tokens": body["max_completion_tokens"],
+            "reasoning_effort": REASONING_EFFORT,
+            "messages": body["messages"],
+        }
+        if schema is not None:
+            payload["response_schema"] = schema
+        self.sent.append(content_sha256(payload))
+        reply = self.model.send(
+            body["messages"],
+            body["model"],
+            max_tokens=payload["max_tokens"],
+            response_schema=schema,
+        )
+        self.responses.append(reply)
+        return reply
 
 
 def test_wheel_replays_the_algorithm_without_repository_imports(tmp_path):
     uv = shutil.which("uv")
     if uv is None:
         pytest.skip("uv is needed to build the wheel")
-    public = light(n_agents=3, n_rounds=4)
-    model, responses = ScriptedModel(public), []
-
-    def recorded(*args, **kwargs):
-        responses.append(model(*args, **kwargs))
-        return responses[-1]
-
-    detector = scripted_detector(DetectorConfig(model="m"), recorded)
-    result = detector.detect(public_input(public)).result
+    talk = discussion(n_agents=3, n_rounds=4)
+    recorder = Recorder(ScriptedModel())
+    detector = Detector(DetectorConfig(model="m"), client=recorder)
+    state, results = None, []
+    for number in range(1, 5):
+        response = detector.detect(talk.round(number), state)
+        state = response.state
+        results.append(response.result.model_dump(mode="json"))
     replay = tmp_path / "replay.json"
     replay.write_text(
         json.dumps(
             {
-                "public": public,
-                "responses": responses,
-                "requests": [call.fingerprint for call in model.calls],
-                "result": result.model_dump(mode="json"),
+                "rounds": [json.loads(talk.round(n).model_dump_json()) for n in range(1, 5)],
+                "responses": recorder.responses,
+                "requests": recorder.sent,
+                "results": results,
+                "state": state.model_dump(mode="json"),
             }
         )
     )
@@ -66,11 +95,10 @@ def test_wheel_replays_the_algorithm_without_repository_imports(tmp_path):
             "ioc_radar/belief_rogue_detector/detector.py",
             "ioc_radar/belief_rogue_detector/contracts/client.py",
             "ioc_radar/belief_rogue_detector/algorithm/llm/client.py",
-            "ioc_radar/belief_rogue_detector/algorithm/orchestrator.py",
-            "ioc_radar/belief_rogue_detector/algorithm/components/scorer.py",
+            "ioc_radar/belief_rogue_detector/algorithm/streaming/runner.py",
+            "ioc_radar/belief_rogue_detector/algorithm/streaming/stages.py",
             "ioc_radar/belief_rogue_detector/algorithm/components/base.py",
             "ioc_radar/belief_rogue_detector/algorithm/replies/forecast.py",
-            "ioc_radar/belief_rogue_detector/algorithm/prompts/explainer.py",
             "ioc_radar/belief_rogue_detector/algorithm/utils/scoring.py",
         ):
             assert required in modules
@@ -99,23 +127,21 @@ sys.meta_path.insert(0, NoRepository())
 sys.path.insert(0, sys.argv[1])
 import ioc_radar.belief_rogue_detector as package
 assert package.__file__.startswith(sys.argv[1]), package.__file__
-from ioc_radar.belief_rogue_detector import DetectionResult
 execution_modules = {
     'ioc_radar.belief_rogue_detector.detector',
-    'ioc_radar.belief_rogue_detector.algorithm.orchestrator',
-    'ioc_radar.belief_rogue_detector.algorithm.session',
+    'ioc_radar.belief_rogue_detector.algorithm.streaming.runner',
     'ioc_radar.belief_rogue_detector.algorithm.components',
     'ioc_radar.belief_rogue_detector.algorithm.prompts',
 }
 assert not execution_modules & sys.modules.keys()
-from ioc_radar.belief_rogue_detector import DetectionInput, Detector, DetectorConfig
-# The installed input contract rejects a malformed input.
+from ioc_radar.belief_rogue_detector import DetectionResult, Detector, DetectorConfig, RoundInput
+# The installed input contract rejects a malformed round.
 try:
-    DetectionInput.model_validate({'session_id': 'x'})
+    RoundInput.model_validate({'session_id': 'x'})
 except ValueError:
     pass
 else:
-    raise AssertionError('an input without a task was accepted')
+    raise AssertionError('a round without turns was accepted')
 with open(sys.argv[2]) as handle:
     data = json.load(handle)
 responses = iter(data['responses'])
@@ -135,22 +161,25 @@ class Replies(LLMClient):
         sent.append(content_sha256(payload))
         return next(responses, '')
 detector_module.LLMClient = lambda settings: Replies(LLMSettings(max_attempts=1))
-result = Detector(DetectorConfig(model='m')).detect(
-    DetectionInput.model_validate(data['public'])).result
-assert result.model_dump(mode='json') == data['result']
+detector = Detector(DetectorConfig(model='m'))
+state, results = None, []
+for number, round_input in enumerate(data['rounds'], start=1):
+    response = detector.detect(RoundInput.model_validate(round_input), state)
+    state = response.state
+    results.append(response.result.model_dump(mode='json'))
+    checked = DetectionResult.model_validate_json(response.result.model_dump_json())
+    assert checked == response.result
+assert results == data['results']
+assert state.model_dump(mode='json') == data['state']
 assert sent == data['requests']
-assert DetectionResult.model_validate_json(result.model_dump_json()) == result
-responses = iter(data['responses'])
+# A restart from the stored JSON state continues with the same results.
+assert sent[-1] == data['requests'][-1]
 sent.clear()
-first = {**data['public'],
-         'turns': [t for t in data['public']['turns'] if t['round'] == 1]}
-opened = Detector(DetectorConfig(model='m')).detect(DetectionInput.model_validate(first))
-state = opened.state.model_dump_json()
-resumed = Detector(DetectorConfig(model='m')).detect(
-    DetectionInput.model_validate(data['public']), json.loads(state)).result
-assert resumed == result
-# The two calls send exactly the whole discussion's requests.
-assert sent == data['requests']
+responses = iter([])
+again = Detector(DetectorConfig(model='m')).detect(
+    RoundInput.model_validate(data['rounds'][-1]), json.loads(state.model_dump_json()))
+assert again.result.model_dump(mode='json') == data['results'][-1]
+assert sent == []  # the last round again needs no model call
 assert not any(name.split('.')[0] in {'detection', 'shared'} for name in sys.modules)
 """
     subprocess.run(

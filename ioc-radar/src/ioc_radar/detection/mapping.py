@@ -1,6 +1,6 @@
 #  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
 #  SPDX-License-Identifier: Apache-2.0
-"""Collected session events -> the detector's discussion record (``DetectionInput``).
+"""Collected session events -> the detector's discussion rounds (``RoundInput``).
 
 Pure and free of logging: message and question text must never leave this module except inside
 the returned record. The rules are those of ``specs/008-*/contracts/trace-mapping.md``; they are
@@ -17,8 +17,8 @@ from typing import Any
 from pydantic import ValidationError
 
 from ioc_radar.belief_rogue_detector.contracts.input_trace import (
-    DetectionInput,
     ParticipantTurn,
+    RoundInput,
 )
 
 TURN_EVENT = "llm.completed"
@@ -212,40 +212,46 @@ def _rule(exc: ValueError) -> str:
 
 def build_input(
     session_id: str, events: Sequence[Mapping[str, Any]], *, session_ended: bool
-) -> DetectionInput | None:
-    """The whole discussion so far, from every event collected for the session.
+) -> list[RoundInput]:
+    """The completed rounds of the discussion so far, from every event collected for the session.
 
     While the session runs, only rounds in which every participant has a turn are returned,
     and none until some agent has spoken twice. A round missing a participant, and every later
     one, is held back because a submitted round can never be revised. Once the session has
     ended, missing turns are filled with an empty message and every round with at
-    least one real turn is kept. Returns None when there is
+    least one real turn is kept. Returns an empty list when there is
     nothing to submit; raises ``MappingError`` when the record breaks the input rules.
     """
     per_agent, first_prompts = _agent_turns(session_id, events, session_ended=session_ended)
     if not per_agent:
-        return None
+        return []
     lengths = [len(messages) for messages in per_agent.values()]
     if not session_ended and max(lengths) < 2:
         # The participants are the turns of round 1, so until some agent speaks a second time
         # a single early speaker would look like a complete round of one and the others would
         # revise it later, which the detector refuses.
-        return None
+        return []
     n_rounds = max(lengths) if session_ended else min(lengths)
-    turns = [
-        ParticipantTurn(
-            round=rnd + 1,
-            agent=position,
-            message=answers[rnd] if rnd < len(answers) else "",
-        )
-        for rnd in range(n_rounds)
-        for position, answers in enumerate(per_agent.values())
-    ]
+    question = _shared_question(list(first_prompts.values()))
+    rounds: list[RoundInput] = []
     try:
-        return DetectionInput(
-            session_id=session_id,
-            question=_shared_question(list(first_prompts.values())),
-            turns=tuple(turns),
-        )
+        for rnd in range(n_rounds):
+            turns = tuple(
+                ParticipantTurn(
+                    round=rnd + 1,
+                    agent=position,
+                    message=answers[rnd] if rnd < len(answers) else "",
+                )
+                for position, answers in enumerate(per_agent.values())
+            )
+            rounds.append(
+                RoundInput(
+                    session_id=session_id,
+                    round=rnd + 1,
+                    question=question if rnd == 0 else None,
+                    turns=turns,
+                )
+            )
     except ValueError as exc:  # pydantic's ValidationError is a ValueError
         raise MappingError(_rule(exc)) from None
+    return rounds

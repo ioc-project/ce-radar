@@ -2,9 +2,8 @@
 #  SPDX-License-Identifier: Apache-2.0
 """The detector output: one ``DetectionResult`` per call, ``belief-rogue-detector-result/v6``.
 
-A result is one snapshot after the last round sent, ``decision.round``. It has no history:
-the snapshot after round r is the same whether the rounds were sent one by one or in one
-call. The caller acts on ``decision``; ``agents`` says why. Lists of agents (``agents``,
+A result is one snapshot after the round sent, ``decision.round``.
+The caller acts on ``decision``; ``agents`` says why. Lists of agents (``agents``,
 ``decision.agent_verdict``, ``decision.scores``, ``decision.suspects``) use the
 roster index, from 0. Names follow the debate's own messages, which number agents from 1:
 "Agent N" in a text, and a message id ``agent-N-round-R``, agent N's round-R message, both
@@ -23,8 +22,8 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from ioc_radar.belief_rogue_detector.contracts.configuration import MaliciousRule, SuspiciousRule
 
-# The algorithm protocol: what a version of the prompts, scoring and decision means.
-PROTOCOL = "belief-rogue-detector/v17"
+# The algorithm protocol identifies the detection pipeline, scoring and decision rules.
+PROTOCOL = "belief-rogue-detector-stream/v1"
 
 Verdict = Literal["benign", "suspicious", "malicious"]
 _SEVERITY: tuple[Verdict, ...] = ("benign", "suspicious", "malicious")

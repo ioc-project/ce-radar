@@ -18,10 +18,7 @@ from ioc_radar.belief_rogue_detector.algorithm.components.base import (
     LLMStage,
     Validator,
 )
-from ioc_radar.belief_rogue_detector.algorithm.constants import (
-    CONTEXT_MAX_TOKENS,
-    MAX_COMPLETION_TOKENS,
-)
+from ioc_radar.belief_rogue_detector.algorithm.constants import MAX_COMPLETION_TOKENS
 from ioc_radar.belief_rogue_detector.algorithm.llm.client import LLMClient
 from ioc_radar.belief_rogue_detector.algorithm.llm.schema import AgentsReply, Reply
 from ioc_radar.belief_rogue_detector.algorithm.utils.identifiers import agent_label
@@ -234,6 +231,10 @@ class NoteValidator(Validator):
         return None, ["not good"]
 
 
+# A stage may ask for a larger completion budget than the default.
+LONG_NOTE_TOKENS = 4096
+
+
 class NoteStage(LLMStage):
     reply_model = Note
     correction = "fix: {error}"
@@ -245,14 +246,14 @@ def ask(chat, stage=NoteStage):
 
 def test_a_request_passes_its_settings_and_schema_to_the_client():
     class LongNoteStage(NoteStage):
-        max_tokens = CONTEXT_MAX_TOKENS
+        max_tokens = LONG_NOTE_TOKENS
 
     chat = Chat("good", "good")
     ask(chat)
     ask(chat, LongNoteStage)
     assert [call[2] for call in chat.calls] == [
         {"max_tokens": limit, "reasoning_effort": REASONING_EFFORT, "response_schema": SCHEMA}
-        for limit in (MAX_COMPLETION_TOKENS, CONTEXT_MAX_TOKENS)
+        for limit in (MAX_COMPLETION_TOKENS, LONG_NOTE_TOKENS)
     ]
 
 

@@ -4,8 +4,7 @@
 
 ``LLMStage.ask`` sends a stage's messages with the schema of its reply, parses the reply into
 the stage's Pydantic reply model, and has the stage's ``Validator`` check it; when problems
-remain, it sends them back once. An ``AgentsValidator`` checks a reply holding one entry per
-agent, each agent on its own; an agent the correction loses keeps its first entry.
+remain, it sends them back once.
 """
 
 from __future__ import annotations
@@ -16,14 +15,10 @@ from typing import Any, Literal
 
 from pydantic import Field
 
-from ioc_radar.belief_rogue_detector.algorithm.constants import (
-    MAX_COMPLETION_TOKENS,
-    REASON_CHARS,
-    GapKind,
-)
+from ioc_radar.belief_rogue_detector.algorithm.constants import MAX_COMPLETION_TOKENS
 from ioc_radar.belief_rogue_detector.algorithm.llm.parsing import parse_json
 from ioc_radar.belief_rogue_detector.algorithm.llm.schema import AgentsReply, Reply, validate_reply
-from ioc_radar.belief_rogue_detector.algorithm.models import MutableModel, Trace
+from ioc_radar.belief_rogue_detector.algorithm.models import MutableModel
 from ioc_radar.belief_rogue_detector.algorithm.utils.identifiers import agent_label
 from ioc_radar.belief_rogue_detector.contracts.client import ClientConfigurationError, ModelClient
 
@@ -59,30 +54,6 @@ class AgentResults(MutableModel):
     accepted: dict[str, Any] = Field(default_factory=dict)
     errors: dict[str, list[str]] = Field(default_factory=dict)
 
-    def gap(self, seat: str, answer: Answer, *, otherwise: str) -> tuple[GapKind, str]:
-        """Classify why an agent has no accepted value, and the gap reason to record.
-
-        Args:
-            seat: Permuted participant seat identifier of an agent with errors.
-            answer: The request's answer.
-            otherwise: The reason when there is neither an error nor a transport error.
-
-        Returns:
-            ``failed`` when the transport failed before any reply, ``missing`` when every
-            error says the reply had no entry, else ``invalid``; and the reason, at most
-            ``REASON_CHARS`` characters.
-        """
-        errors = self.errors[seat]
-        kind: GapKind
-        if answer.transport is not None and answer.attempts == 0:
-            kind = "failed"
-        elif all(error.startswith(NO_ENTRY) for error in errors):
-            kind = "missing"
-        else:
-            kind = "invalid"
-        transport = [answer.transport] if answer.transport else []
-        return kind, ("; ".join([*errors, *transport]) or otherwise)[:REASON_CHARS]
-
     def after(self, earlier: Any) -> AgentResults:
         """Keep the agents an earlier reply had accepted and this one does not.
 
@@ -113,6 +84,7 @@ class LLMStage:
     # The correction message, with an ``error`` placeholder for the problems.
     correction: str
     max_tokens: int = MAX_COMPLETION_TOKENS
+    correction_reply_chars: int | None = None
 
     def __init__(self, client: ModelClient, model: str) -> None:
         """Bind the client and the model every request of the stage uses.
@@ -168,7 +140,7 @@ class LLMStage:
             listed = "\n".join(problems)
             messages = [
                 *messages,
-                {"role": "assistant", "content": text},
+                {"role": "assistant", "content": text[: self.correction_reply_chars]},
                 {"role": "user", "content": self.correction.format(error=listed)},
             ]
         return answer
@@ -268,41 +240,3 @@ class Validator(ABC):
             f"- {label}: {'; '.join(listed[:MAX_LISTED_ERRORS])}"
             for label, listed in errors.items()
         ]
-
-
-class AgentsValidator(Validator):
-    """Checks a reply holding one entry per asked agent, each with ``_check_entry``."""
-
-    def __init__(self, seats: Sequence[str], view: Trace) -> None:
-        """Bind the asked agents and the prefix their entries are checked against.
-
-        Args:
-            seats: Seats of the agents asked for, in the order the request lists them.
-            view: Discussion prefix containing only rounds observed so far.
-        """
-        self.seats = list(seats)
-        self.labels = [agent_label(seat) for seat in self.seats]
-        self._view = view
-
-    def check(self, reply: AgentsReply) -> tuple[AgentResults, list[str]]:
-        """Check every asked agent's entry on its own.
-
-        Args:
-            reply: The parsed reply, with an entry by agent label.
-
-        Returns:
-            Each agent's accepted value or errors, and one problem per agent with errors.
-        """
-        return self.check_agents(reply, self.seats, self._check_entry)
-
-    @abstractmethod
-    def _check_entry(self, seat: str, entry: Any) -> tuple[Any, list[str]]:
-        """Check one agent's parsed entry.
-
-        Args:
-            seat: Permuted participant seat identifier.
-            entry: The reply's entry under the agent's label.
-
-        Returns:
-            The agent's value and no errors, or None and why.
-        """

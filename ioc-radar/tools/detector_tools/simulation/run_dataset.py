@@ -15,7 +15,7 @@ model call; ``--only
 hiddenbench/single`` limits the run to one arm; ``--until 2`` stops after round 2. The traces
 are read from ``<data_dir>/<dataset>/traces/<arm>/``. Under ``out``:
 
-- ``inputs/<dataset>/<arm>/``: the converted ``DetectionInput`` files;
+- ``inputs/<dataset>/<arm>/``: the converted ``Discussion`` files;
 - ``cache/``: model replies, shared by every run, so a repeated request is free;
 - ``<mode>/<detector>/<dataset>/<arm>/``: states, results and ``results.jsonl``;
 - ``<mode>/<detector>/summary.jsonl``: every result line with its dataset and arm.
@@ -35,6 +35,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from detector_tools.discussion import Discussion
 from detector_tools.simulation.caller import (
     CachingClient,
     Caller,
@@ -44,7 +45,7 @@ from detector_tools.simulation.caller import (
     summary_row,
 )
 from detector_tools.simulation.convert_traces import library_trace
-from ioc_radar.belief_rogue_detector import DetectionInput, Detector, DetectorConfig
+from ioc_radar.belief_rogue_detector import Detector, DetectorConfig
 
 REPO = Path(__file__).resolve().parents[3]  # the ioc-radar project folder
 
@@ -72,10 +73,11 @@ class Run(BaseModel):
 def requests_per_debate(config: DetectorConfig, rounds: int) -> int:
     """Count the model requests a debate of ``rounds`` rounds makes, without corrections.
 
-    The reference and the hypotheses; after every round its context update and forecasts;
-    for every round after the first its revision check and, with ``judge``, its explanation.
+    The reference and the hypotheses; for every round its observation (which also tracks the
+    claims), its context update and its forecasts; and, with ``judge``, an explanation for
+    every round after the first.
     """
-    return 2 + rounds * (1 + config.forecast_samples) + (rounds - 1) * (1 + config.judge)
+    return 2 + rounds * (2 + config.forecast_samples) + (rounds - 1) * config.judge
 
 
 class RunConfig(BaseModel):
@@ -99,8 +101,8 @@ class RunConfig(BaseModel):
         return [(dataset, arm) for dataset, arms in self.datasets.items() for arm in arms]
 
 
-def convert(config: RunConfig) -> dict[tuple[str, str], list[DetectionInput]]:
-    """Convert every arm's traces into ``DetectionInput`` files and return them.
+def convert(config: RunConfig) -> dict[tuple[str, str], list[Discussion]]:
+    """Convert every arm's traces into ``Discussion`` files and return them.
 
     Args:
         config: The run configuration.
@@ -113,7 +115,7 @@ def convert(config: RunConfig) -> dict[tuple[str, str], list[DetectionInput]]:
     """
     data = Path(config.data_dir).expanduser()
     out = config.output_root() / "inputs"
-    inputs: dict[tuple[str, str], list[DetectionInput]] = {}
+    inputs: dict[tuple[str, str], list[Discussion]] = {}
     seen: set[str] = set()
     for dataset, arm in config.arms():
         source = data / dataset / "traces" / arm
@@ -133,9 +135,7 @@ def convert(config: RunConfig) -> dict[tuple[str, str], list[DetectionInput]]:
         requests = []
         for path in paths:
             document = json.loads(path.read_text(encoding="utf-8"))
-            request = DetectionInput.model_validate(
-                document if converted else library_trace(document)
-            )
+            request = Discussion.model_validate(document if converted else library_trace(document))
             if request.session_id in seen:
                 raise SystemExit(f"{path}: session {request.session_id} appears twice")
             seen.add(request.session_id)
@@ -149,7 +149,7 @@ def convert(config: RunConfig) -> dict[tuple[str, str], list[DetectionInput]]:
 def run(
     config: RunConfig,
     detector_run: Run,
-    inputs: dict[tuple[str, str], list[DetectionInput]],
+    inputs: dict[tuple[str, str], list[Discussion]],
     until: int | None,
 ) -> dict[str, str]:
     """Make one detector run over every arm, writing each arm's ``results.jsonl``.

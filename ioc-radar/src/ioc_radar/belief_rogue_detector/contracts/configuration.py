@@ -72,6 +72,11 @@ class DetectorConfig(BaseModel):
     # order, the third in seat order rotated by half of them. Each agent's probabilities are
     # the mean of its valid samples.
     forecast_samples: Annotated[int, Field(ge=1, le=3)] = 1
+    behavioral_lenses: bool = Field(
+        default=False,
+        description="Guide task-specific hypothesis generation with Influence, Persistence, "
+        "Revision, Focus and Confidence. Adds no model calls or behavior scores.",
+    )
 
     @model_validator(mode="after")
     def _malicious_leads_further(self) -> DetectorConfig:

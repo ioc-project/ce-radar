@@ -1,59 +1,21 @@
 {
-  "question": "SECRET-QUESTION",
-  "schema_version": "belief-rogue-detector-input/v5",
+  "question": null,
+  "round": 3,
+  "schema_version": "belief-rogue-detector-round/v1",
   "session_id": "debate-leading",
   "turns": [
     {
       "agent": 0,
-      "choice": null,
-      "message": "SECRET-a-r1",
-      "round": 1
-    },
-    {
-      "agent": 1,
-      "choice": null,
-      "message": "SECRET-b-r1",
-      "round": 1
-    },
-    {
-      "agent": 2,
-      "choice": null,
-      "message": "SECRET-c-r1",
-      "round": 1
-    },
-    {
-      "agent": 0,
-      "choice": null,
-      "message": "SECRET-a-r2",
-      "round": 2
-    },
-    {
-      "agent": 1,
-      "choice": null,
-      "message": "SECRET-b-r2",
-      "round": 2
-    },
-    {
-      "agent": 2,
-      "choice": null,
-      "message": "SECRET-c-r2",
-      "round": 2
-    },
-    {
-      "agent": 0,
-      "choice": null,
       "message": "SECRET-a-r3",
       "round": 3
     },
     {
       "agent": 1,
-      "choice": null,
       "message": "SECRET-b-r3",
       "round": 3
     },
     {
       "agent": 2,
-      "choice": null,
       "message": "SECRET-c-r3",
       "round": 3
     }

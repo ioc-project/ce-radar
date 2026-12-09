@@ -40,6 +40,12 @@
           "minimum": 1,
           "title": "Forecast Samples",
           "type": "integer"
+        },
+        "behavioral_lenses": {
+          "default": false,
+          "description": "Guide task-specific hypothesis generation with Influence, Persistence, Revision, Focus and Confidence. Adds no model calls or behavior scores.",
+          "title": "Behavioral Lenses",
+          "type": "boolean"
         }
       },
       "required": [
@@ -90,19 +96,23 @@
     }
   },
   "additionalProperties": false,
-  "description": "Everything needed to continue one session: the document the caller keeps.\n\nStore it, for example as a JSON column, and send it back unchanged with the next\nrequest. ``session_id`` and ``observed`` (the rounds it covers) are the fields worth\nindexing. The detector refuses a state whose ``config`` or ``fingerprint`` (protocol,\nprompts and request settings) differs from its own, and a request that changes the\nrounds ``prefix_sha256`` covers. ``pipeline`` is the detector's memory of the\ndiscussion; it is opaque to the caller, and the detector validates it on every call.\n\nThis schema types the envelope only: ``schema_version``, ``session_id``, ``observed``, ``config``, ``fingerprint``, ``prefix_sha256``. Every other field is internal: store and return it unchanged.",
+  "description": "A streaming checkpoint with bounded, opaque memory and the latest round's digest.\n\nStore the checkpoint unchanged. A new request advances when its round is\n``observed + 1``. Resending round ``observed`` retries that round if its messages match.",
   "properties": {
     "schema_version": {
-      "const": "belief-rogue-detector-state/v13",
-      "default": "belief-rogue-detector-state/v13",
+      "const": "belief-rogue-detector-stream-state/v1",
+      "default": "belief-rogue-detector-stream-state/v1",
       "title": "Schema Version",
       "type": "string"
     },
     "session_id": {
+      "maxLength": 256,
+      "minLength": 1,
       "title": "Session Id",
       "type": "string"
     },
     "observed": {
+      "description": "The last completed round, starting at 1.",
+      "maximum": 9223372036854775806,
       "minimum": 1,
       "title": "Observed",
       "type": "integer"
@@ -114,12 +124,13 @@
       "title": "Fingerprint",
       "type": "string"
     },
-    "prefix_sha256": {
-      "title": "Prefix Sha256",
+    "round_sha256": {
+      "description": "Digest of the last round number and messages in agent order, for retries.",
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Round Sha256",
       "type": "string"
     },
-    "pipeline": {
-      "title": "Pipeline",
+    "memory": {
       "type": "object",
       "description": "Internal; store and return unchanged."
     }
@@ -129,9 +140,9 @@
     "observed",
     "config",
     "fingerprint",
-    "prefix_sha256",
-    "pipeline"
+    "round_sha256",
+    "memory"
   ],
-  "title": "SessionState",
+  "title": "StreamingState",
   "type": "object"
 }

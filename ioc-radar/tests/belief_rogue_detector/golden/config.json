@@ -4,8 +4,9 @@
     "b",
     "c"
   ],
-  "assessment_trace_id": "unit:q0007",
+  "assessment_session": "unit:q0007",
   "detector_config": {
+    "behavioral_lenses": false,
     "claims": true,
     "forecast_samples": 1,
     "judge": false,

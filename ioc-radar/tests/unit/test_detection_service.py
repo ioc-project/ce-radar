@@ -34,17 +34,30 @@ async def run(service, client, events, *, ended=False, session=SESSION):
 async def test_the_detector_gets_every_completed_round_and_the_result_goes_to_output():
     service, detector, store, client, *_ = make()
     assert await run(service, client, debate(["a", "b"], 3)) == "ok"
-    request, state = detector.calls[0]
-    assert request.n_rounds == 3 and request.session_id == SESSION and state is None
+    # One call per round; each carries the state the previous call returned.
+    assert [call[0].round for call in detector.calls] == [1, 2, 3]
+    assert all(call[0].session_id == SESSION for call in detector.calls)
+    assert detector.calls[0][1] is None
+    assert [call[1].payload["observed"] for call in detector.calls[1:]] == [1, 2]
+    assert detector.calls[0][0].question is not None and detector.calls[1][0].question is None
     assert store.by_kind("output")[0]["value"] == {"verdict": "ok", "round": 3}
 
 
-async def test_a_later_run_gets_all_rounds_again_not_only_the_new_ones():
+async def test_a_later_run_sends_the_last_observed_round_again_then_only_the_new_ones():
     service, detector, _, client, *_ = make()
     await run(service, client, debate(["a", "b"], 2))
     await run(service, client, debate(["a", "b"], 4))
-    assert [c[0].n_rounds for c in detector.calls] == [2, 4]
-    assert len(detector.calls[1][0].turns) == 8
+    # Round 2 is resent (the detector answers it without model calls), rounds 3-4 are new.
+    assert [c[0].round for c in detector.calls] == [1, 2, 2, 3, 4]
+    assert all(len(c[0].turns) == 2 for c in detector.calls)
+
+
+async def test_a_state_ahead_of_the_available_rounds_runs_nothing():
+    service, detector, store, client, *_ = make()
+    await run(service, client, debate(["a", "b"], 3))
+    calls = len(detector.calls)
+    assert await run(service, client, debate(["a", "b"], 2)) == "skipped"
+    assert len(detector.calls) == calls
 
 
 async def test_no_complete_round_means_no_run_and_nothing_written():
@@ -67,7 +80,8 @@ async def test_the_input_is_written_before_the_detector_runs():
     await run(service, client, debate(["a", "b"], 2))
     assert detector.seen_before == ["read:state", "input"]
     written = store.by_kind("input")[0]["value"]
-    assert written["session_id"] == SESSION and len(written["turns"]) == 4
+    assert written["session_id"] == SESSION and written["round"] == 2
+    assert len(written["turns"]) == 2
 
 
 async def test_the_items_carry_session_and_trace_ids():
@@ -92,7 +106,7 @@ async def test_a_cache_hit_passes_the_cached_state_and_does_not_read_the_store()
     reads_before = [o for o in store.order if o == "read:state"]
     await run(service, client, debate(["a", "b"], 3))
     assert [o for o in store.order if o == "read:state"] == reads_before
-    assert detector.calls[1][1].payload == state_doc(2, SESSION)
+    assert detector.calls[2][1].payload == state_doc(2, SESSION)
 
 
 async def test_a_cache_miss_reads_the_state_from_the_store_by_session_id():
@@ -102,6 +116,7 @@ async def test_a_cache_miss_reads_the_state_from_the_store_by_session_id():
     second, detector, _, client2, *_ = make(store=store)
     await run(second, client2, debate(["a", "b"], 3))
     assert detector.calls[0][1] == state_doc(2, SESSION)
+    assert [call[0].round for call in detector.calls] == [2, 3]
     assert store.order.count("read:state") == 2
 
 
@@ -115,7 +130,7 @@ async def test_the_state_of_one_session_is_not_used_for_another():
     service, detector, _, client, *_ = make()
     await run(service, client, debate(["a", "b"], 2, session="s1"), session="s1")
     await run(service, client, debate(["a", "b"], 2, session="s2"), session="s2")
-    assert detector.calls[1][1] is None
+    assert [call[1] for call in detector.calls if call[0].session_id == "s2"][0] is None
 
 
 async def test_detect_runs_in_a_worker_thread_and_does_not_block_the_event_loop():
@@ -174,13 +189,13 @@ def discards(metrics, reason):
 
 async def test_a_stored_state_of_an_earlier_protocol_is_discarded_and_the_session_restarts(caplog):
     store = FakeStore()
-    old = {**state_doc(2, SESSION), "schema_version": "belief-rogue-detector-state/v12"}
+    old = {**state_doc(2, SESSION), "schema_version": "belief-rogue-detector-state/v13"}
     seed_state(store, old)
     service, detector, _, client, cache, metrics = make(store=store)
     with caplog.at_level("INFO"):
         assert await run(service, client, debate(["a", "b"], 3)) == "ok"
     assert detector.calls[0][1] is None
-    assert store.by_kind("state")[-1]["value"]["schema_version"].endswith("/v13")
+    assert store.by_kind("state")[-1]["value"]["schema_version"].endswith("-state/v1")
     assert store.by_kind("output")
     assert discards(metrics, "protocol")
     assert f"State discarded: session='{SESSION}' reason=protocol" in caplog.text
@@ -193,7 +208,8 @@ async def test_a_cached_state_saved_under_another_configuration_is_discarded():
     await run(service, client, debate(["a", "b"], 2))
     detector.config = DetectorConfig(model="test-model", claims=False)  # a setting changed
     await run(service, client, debate(["a", "b"], 3))
-    assert detector.calls[1][1] is None
+    assert detector.calls[2][1] is None  # round 1 again, from the whole trace
+    assert [call[0].round for call in detector.calls[2:]] == [1, 2, 3]
     assert discards(metrics, "config")
 
 
@@ -211,7 +227,7 @@ async def test_a_cached_state_object_and_a_stored_mapping_with_an_equal_config_a
     service, detector, store, client, *_ = make()
     await run(service, client, debate(["a", "b"], 2))
     await run(service, client, debate(["a", "b"], 3))  # cache hit: a state object
-    assert detector.calls[1][1] is not None
+    assert detector.calls[2][1] is not None
     second, detector2, _, client2, _, metrics = make(store=store)  # miss: a stored mapping
     await run(second, client2, debate(["a", "b"], 3))
     assert detector2.calls[0][1] is not None

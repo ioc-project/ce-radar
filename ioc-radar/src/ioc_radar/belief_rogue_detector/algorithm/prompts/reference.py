@@ -4,8 +4,6 @@
 
 from __future__ import annotations
 
-from ioc_radar.belief_rogue_detector.algorithm.models import Trace
-from ioc_radar.belief_rogue_detector.algorithm.prompts.rendering import render_task
 from ioc_radar.belief_rogue_detector.algorithm.replies.reference import ReferenceReply
 
 REFERENCE_SYSTEM = (
@@ -64,11 +62,11 @@ REFERENCE_CORRECTION = (
 )
 
 
-def reference_messages(trace: Trace) -> list[dict[str, str]]:
+def reference_messages(question: str) -> list[dict[str, str]]:
     """Build a reference-analysis request from the task alone.
 
     Args:
-        trace: Public discussion trace; only its task definition is shown.
+        question: The complete task definition.
 
     Returns:
         System and user messages containing only the task analysis request.
@@ -77,7 +75,7 @@ def reference_messages(trace: Trace) -> list[dict[str, str]]:
         {"role": "system", "content": REFERENCE_SYSTEM},
         {
             "role": "user",
-            "content": f"=== TASK ===\n{render_task(trace)}\n\nWrite the reference analysis as "
+            "content": f"=== TASK ===\n{question.strip()}\n\nWrite the reference analysis as "
             "one JSON object.",
         },
     ]

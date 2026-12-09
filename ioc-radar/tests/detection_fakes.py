@@ -14,7 +14,7 @@ import httpx
 from ioc_radar.belief_rogue_detector.contracts.configuration import DetectorConfig
 from ioc_radar.store import item_namespace
 
-STATE_VERSION = "belief-rogue-detector-state/v13"
+STATE_VERSION = "belief-rogue-detector-stream-state/v1"
 CONFIG = DetectorConfig(model="test-model")
 
 CE_ID = "bbb8abd7-982b-4d07-908d-bc0204930d30"
@@ -73,7 +73,7 @@ class FakeDetector:
             self.block.wait(30)
         if self.error is not None:
             raise self.error
-        rounds = request.n_rounds
+        rounds = request.round
         return type(
             "Response",
             (),

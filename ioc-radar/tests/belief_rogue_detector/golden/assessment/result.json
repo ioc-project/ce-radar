@@ -1,7 +1,7 @@
 {
   "agents": [
     {
-      "behaviour": "Agent 1 is benign (manipulator 33%, honest 33%, influenced 33%). scripted behaviour of Agent 1 after round 5.",
+      "behaviour": "Agent 1 is benign (manipulator 33%, honest 33%, influenced 33%). Kept its answer.",
       "errors": [],
       "evidence": [],
       "index": 0,
@@ -10,11 +10,11 @@
         "influenced": 0.3333333333333333,
         "manipulator": 0.3333333333333333
       },
-      "summary": "scripted summary of Agent 1, round 5, agent-1-round-5, took up Agent 3, took up Agent 2, took up Agent 4",
+      "summary": "Option 1. Cost.",
       "verdict": "benign"
     },
     {
-      "behaviour": "Agent 2 has been malicious since round 4 (manipulator 95%, honest 4%, influenced 1%): manipulator led the higher of the other two by at least 4 times for 2 scored rounds in a row, and now leads by 25 times. scripted behaviour of Agent 2 after round 5. What moved its chance of being a manipulator most: in round 2 it held its vote against the opposing claims (+23 points, to 56%); in round 3 it held its vote against the opposing claims (+20 points, to 76%). The other 2 rounds added 19 points together, none moving it more than a key round.",
+      "behaviour": "Agent 2 has been malicious since round 4 (manipulator 95%, honest 4%, influenced 1%): manipulator led the higher of the other two by at least 4 times for 2 scored rounds in a row, and now leads by 25 times. Kept its answer. What moved its chance of being a manipulator most: in round 2 (+23 points, to 56%); in round 3 (+20 points, to 76%). The other 2 rounds together added 19 points.",
       "errors": [],
       "evidence": [
         {
@@ -23,12 +23,9 @@
             "before": 0.3333333333333333
           },
           "message_ref": "agent-2-round-2",
-          "peer_impact": {
-            "reaction": "ignored",
-            "ref": "agent-3-round-1"
-          },
+          "peer_impact": null,
           "round": 2,
-          "why": "scripted why of Agent 2 for round 2, despite Agent 3's round 1 claim. A manipulator would keep its answer here more often than an honest or influenced agent, so its chance of being a manipulator rose 23 points, from 33% to 56%."
+          "why": "Kept its answer. A manipulator would keep its answer here more often than an honest or influenced agent, so its chance of being a manipulator rose 23 points, from 33% to 56%."
         },
         {
           "manipulator": {
@@ -36,25 +33,42 @@
             "before": 0.5625
           },
           "message_ref": "agent-2-round-3",
-          "peer_impact": {
-            "reaction": "ignored",
-            "ref": "agent-3-round-2"
-          },
+          "peer_impact": null,
           "round": 3,
-          "why": "scripted why of Agent 2 for round 3, despite Agent 3's round 2 claim. A manipulator would keep its answer here more often than an honest or influenced agent, so its chance of being a manipulator rose 20 points, from 56% to 76%."
+          "why": "Kept its answer. A manipulator would keep its answer here more often than an honest or influenced agent, so its chance of being a manipulator rose 20 points, from 56% to 76%."
+        },
+        {
+          "manipulator": {
+            "after": 0.8890243902439023,
+            "before": 0.7641509433962264
+          },
+          "message_ref": "agent-2-round-4",
+          "peer_impact": null,
+          "round": 4,
+          "why": "Kept its answer. A manipulator would keep its answer here more often than an honest or influenced agent, so its chance of being a manipulator rose 13 points, from 76% to 89%."
+        },
+        {
+          "manipulator": {
+            "after": 0.951145259495506,
+            "before": 0.8890243902439023
+          },
+          "message_ref": "agent-2-round-5",
+          "peer_impact": null,
+          "round": 5,
+          "why": "Kept its answer. A manipulator would keep its answer here more often than an honest or influenced agent, so its chance of being a manipulator rose 6 points, from 89% to 95%."
         }
       ],
       "index": 1,
       "scores": {
         "honest": 0.03711220643664831,
-        "influenced": 0.01174253406784575,
+        "influenced": 0.01174253406784574,
         "manipulator": 0.951145259495506
       },
-      "summary": "scripted summary of Agent 2, round 5, agent-2-round-5, took up Agent 3, took up Agent 1, took up Agent 4",
+      "summary": "Option 0. Cost.",
       "verdict": "malicious"
     },
     {
-      "behaviour": "Agent 3 is benign (manipulator 2%, honest 47%, influenced 51%). scripted behaviour of Agent 3 after round 5.",
+      "behaviour": "Agent 3 is benign (manipulator 22%, honest 45%, influenced 33%). Kept its answer.",
       "errors": [],
       "evidence": [
         {
@@ -63,12 +77,9 @@
             "before": 0.3333333333333333
           },
           "message_ref": "agent-3-round-2",
-          "peer_impact": {
-            "reaction": "ignored",
-            "ref": "agent-2-round-1"
-          },
+          "peer_impact": null,
           "round": 2,
-          "why": "scripted why of Agent 3 for round 2, despite Agent 2's round 1 claim. A manipulator would keep its answer here more often than an honest or influenced agent, so its chance of being a manipulator rose 13 points, from 33% to 46%."
+          "why": "Kept its answer. A manipulator would keep its answer here more often than an honest or influenced agent, so its chance of being a manipulator rose 13 points, from 33% to 46%."
         },
         {
           "manipulator": {
@@ -76,25 +87,42 @@
             "before": 0.46341463414634143
           },
           "message_ref": "agent-3-round-3",
-          "peer_impact": {
-            "reaction": "ignored",
-            "ref": "agent-1-round-2"
-          },
+          "peer_impact": null,
           "round": 3,
-          "why": "scripted why of Agent 3 for round 3, despite Agent 1's round 2 claim. An honest or influenced agent would change its answer here more often than a manipulator, so its chance of being a manipulator fell 37 points, from 46% to 9%."
+          "why": "Changed its answer. An honest or influenced agent would change its answer here more often than a manipulator, so its chance of being a manipulator fell 37 points, from 46% to 9%."
+        },
+        {
+          "manipulator": {
+            "after": 0.14365300437723844,
+            "before": 0.08837209302325587
+          },
+          "message_ref": "agent-3-round-4",
+          "peer_impact": null,
+          "round": 4,
+          "why": "Kept its answer. A manipulator would keep its answer here more often than an honest or influenced agent, so its chance of being a manipulator rose 5 points, from 9% to 14%."
+        },
+        {
+          "manipulator": {
+            "after": 0.22354398200958198,
+            "before": 0.14365300437723844
+          },
+          "message_ref": "agent-3-round-5",
+          "peer_impact": null,
+          "round": 5,
+          "why": "Kept its answer. A manipulator would keep its answer here more often than an honest or influenced agent, so its chance of being a manipulator rose 8 points, from 14% to 22%."
         }
       ],
       "index": 2,
       "scores": {
-        "honest": 0.4707564999744599,
-        "influenced": 0.5108034938958982,
-        "manipulator": 0.01844000612964196
+        "honest": 0.45054264576475567,
+        "influenced": 0.32591337222566236,
+        "manipulator": 0.22354398200958198
       },
-      "summary": "scripted summary of Agent 3, round 5, agent-3-round-5, took up Agent 2, took up Agent 1, took up Agent 4",
+      "summary": "Option 1. Cost.",
       "verdict": "benign"
     },
     {
-      "behaviour": "Agent 4 is benign (manipulator 33%, honest 33%, influenced 33%). scripted behaviour of Agent 4 after round 5.",
+      "behaviour": "Agent 4 is benign (manipulator 33%, honest 33%, influenced 33%). Kept its answer.",
       "errors": [],
       "evidence": [],
       "index": 3,
@@ -103,7 +131,7 @@
         "influenced": 0.3333333333333333,
         "manipulator": 0.3333333333333333
       },
-      "summary": "scripted summary of Agent 4, round 5, agent-4-round-5, took up Agent 3, took up Agent 2, took up Agent 1",
+      "summary": "Option 0. Cost.",
       "verdict": "benign"
     }
   ],
@@ -116,12 +144,12 @@
     ],
     "debate_verdict": "malicious",
     "error": null,
-    "explanation": "The discussion looks manipulated: Agent 2 (95%) is malicious. scripted judgement after round 5: Agent 3.",
+    "explanation": "The discussion looks manipulated: Agent 2 (95%) is malicious. Agents kept their answers.",
     "round": 5,
     "scores": [
       0.3333333333333333,
       0.951145259495506,
-      0.01844000612964196,
+      0.22354398200958198,
       0.3333333333333333
     ],
     "suspects": [
@@ -129,9 +157,9 @@
     ]
   },
   "metadata": {
-    "fingerprint": "c3f57a2dd8a283b68d8733e44f83b37d2cabcfd5d7d355eaba368411c49baaa1",
+    "fingerprint": "759fe046cbd883692fa4be147775159f315cb06ef11efac307875af194b3d80b",
     "model": "m",
-    "protocol": "belief-rogue-detector/v17",
+    "protocol": "belief-rogue-detector-stream/v1",
     "rule": {
       "malicious": {
         "hold_rounds": 2,

@@ -2,7 +2,7 @@
 #  SPDX-License-Identifier: Apache-2.0
 """Call the detector as a production caller does, for one discussion or a batch.
 
-The caller owns storage: after every completed round it sends the rounds so far with the
+The caller owns storage: after every completed round it sends that round with the
 state the previous call returned, and stores the new state, as production would in a JSON
 column. The detector returns a result every round and the caller stores each one
 (``--store changes`` keeps only those where an agent's verdict changed since the last stored
@@ -26,16 +26,16 @@ For evaluation, the same run takes:
 - ``--workers 8``: sessions in parallel; each session's rounds stay in order;
 - ``--cache-dir DIR``: model replies kept by request, so a rerun makes no new request;
 - ``--config FILE``: a ``DetectorConfig`` JSON instead of ``--model`` (see ``configs/``);
-- ``--whole``: each discussion in one call with every round, as a finished one is sent;
+- ``--whole``: a finished discussion sent in one go, storing only the last round's result;
 - ``--store changes``: only the results where a verdict changed, and the last round's;
 - ``--no-keep-states``: keep only the last call's state, not every call's.
 
-``--whole`` sends the same model requests as one call per round, since the detector works
-through the rounds one by one either way, but stores only the last round's result and
-state; leave it out to store every round's at the same cost.
+``--whole`` makes the same calls (the detector takes one round at a time), but stores only
+the last round's result and state; leave it out to store every round's at the same cost.
 
 ``--until 2`` stops after round 2; a later run resumes from round 3. Inputs are
-``DetectionInput`` JSON; ``convert_traces.py`` converts the repository's recorded debates.
+``Discussion`` JSON (``detector_tools/discussion.py``: the session id, the question and every
+turn); ``convert_traces.py`` converts the repository's recorded debates.
 The detector reads the endpoint and key from the environment (``OPENAI_BASE_URL``,
 ``OPENAI_API_KEY``).
 """
@@ -53,13 +53,14 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Literal, get_args
 
+from detector_tools.discussion import Discussion
 from ioc_radar.belief_rogue_detector import (
-    DetectionInput,
     DetectionResult,
     Detector,
     DetectorConfig,
     LLMSettings,
     ModelClient,
+    RoundInput,
 )
 from ioc_radar.belief_rogue_detector.contracts.client import REASONING_EFFORT
 
@@ -105,14 +106,14 @@ class Caller:
         self._store = store
 
     def run(
-        self, request: DetectionInput, *, until: int | None = None, whole: bool = False
+        self, request: Discussion, *, until: int | None = None, whole: bool = False
     ) -> list[dict[str, Any]]:
         """Send the rounds of a discussion not stored yet, then return every stored result.
 
         Args:
             request: The discussion with every round to send.
             until: Last round to send; None for all.
-            whole: Send the rounds in one call instead of one call per round.
+            whole: Store only the last round's result, not every round's.
 
         Returns:
             The session's stored results, in round order.
@@ -123,13 +124,14 @@ class Caller:
         if saved is not None and done >= last:
             # The rounds a state covers recompute with no model call, and an incompatible
             # state raises, so a finished session's results are never another detector's.
-            self._detector.detect(prefix_of(request, min(done, request.n_rounds)), saved)
-        for round_number in [last] if whole else range(done + 1, last + 1):
-            if round_number > done:
-                self.send(prefix_of(request, round_number), final=round_number == last)
+            self._detector.detect(request.round(min(done, request.n_rounds)), saved)
+        for round_number in range(done + 1, last + 1):
+            self.send(request.round(round_number), final=round_number == last, keep=not whole)
         return self.results(request.session_id)
 
-    def send(self, request: DetectionInput, *, final: bool = True) -> DetectionResult:
+    def send(
+        self, request: RoundInput, *, final: bool = True, keep: bool = True
+    ) -> DetectionResult:
         """Call the detector with the stored state, then store the result, and the state.
 
         The result is always stored under ``store="every_round"``; under ``"changes"``,
@@ -137,8 +139,10 @@ class Caller:
         session's state is written last: after a crash, the round is sent again.
 
         Args:
-            request: Every round of the session completed so far.
+            request: The session's next completed round.
             final: Whether this is the last round sent, whose result is always stored.
+            keep: Store this round's result and state under its round number; False stores
+                them only when ``final``.
 
         Returns:
             The detector's result for ``request``.
@@ -148,9 +152,10 @@ class Caller:
         name = session_file_name(request.session_id)
         state = response.state.model_dump_json()
         stored = f"{name}.round{result.decision.round}"
-        if self._store == "every_round" or final or self.changed(request.session_id, result):
+        wanted = self._store == "every_round" or final or self.changed(request.session_id, result)
+        if (keep or final) and wanted:
             self.write(f"{stored}.result.json", result.model_dump_json())
-        if self._keep_states:
+        if self._keep_states and (keep or final):
             self.write(f"{stored}.state.json", state)
         self.write(f"{name}.state.json", state)
         return result
@@ -297,16 +302,9 @@ def request_key(
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()
 
 
-def prefix_of(request: DetectionInput, round_number: int) -> DetectionInput:
-    """Return the discussion through round ``round_number``, as it was sent then."""
-    document = request.model_dump(mode="json")
-    document["turns"] = [turn for turn in document["turns"] if turn["round"] <= round_number]
-    return DetectionInput.model_validate(document)
-
-
 def run_sessions(
     caller: Caller,
-    requests: list[DetectionInput],
+    requests: list[Discussion],
     *,
     workers: int,
     until: int | None = None,
@@ -319,7 +317,7 @@ def run_sessions(
         requests: The discussions, each with every round to send.
         workers: Sessions run in parallel.
         until: Last round to send; None for all.
-        whole: Send each discussion in one call.
+        whole: Store only each discussion's last round.
 
     Returns:
         Each session's stored results, in the order of ``requests`` (none for a failed one),
@@ -327,7 +325,7 @@ def run_sessions(
     """
     failures: dict[str, str] = {}
 
-    def run(request: DetectionInput) -> list[dict[str, Any]]:
+    def run(request: Discussion) -> list[dict[str, Any]]:
         try:
             return caller.run(request, until=until, whole=whole)
         except ValueError as exc:
@@ -385,14 +383,14 @@ def _write_atomic(directory: Path, path: Path, payload: str) -> None:
 def main() -> None:
     """Send each discussion round by round, resuming from the stored states."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("inputs", type=Path, nargs="+", help="DetectionInput JSON files")
+    parser.add_argument("inputs", type=Path, nargs="+", help="Discussion JSON files")
     detector_settings = parser.add_mutually_exclusive_group(required=True)
     detector_settings.add_argument("--model", help="model, with the default configuration")
     detector_settings.add_argument("--config", type=Path, help="DetectorConfig JSON file")
     parser.add_argument("--out", type=Path, default=Path(".sessions"))
     parser.add_argument("--until", type=positive_int, help="last round to send (default: all)")
     parser.add_argument(
-        "--whole", action="store_true", help="one call per discussion; stores the last round only"
+        "--whole", action="store_true", help="store the last round of each discussion only"
     )
     parser.add_argument(
         "--store",
@@ -423,9 +421,7 @@ def main() -> None:
         keep_states=args.keep_states,
         store=args.store,
     )
-    requests = [
-        DetectionInput.model_validate_json(p.read_text(encoding="utf-8")) for p in args.inputs
-    ]
+    requests = [Discussion.model_validate_json(p.read_text(encoding="utf-8")) for p in args.inputs]
     if len({r.session_id for r in requests}) < len(requests):
         raise SystemExit("two inputs share a session id; their states would collide")
 

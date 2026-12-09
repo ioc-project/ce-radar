@@ -4,11 +4,11 @@
 
 - ``configuration``: ``DetectorConfig``, whose fields are the configuration file's keys,
   and ``LLMSettings``, how the detector reaches its model.
-- ``input_trace``: ``DetectionInput``, the completed rounds of one discussion.
+- ``input_trace``: ``RoundInput``, the messages from one completed round.
 - ``result``: ``DetectionResult``, the snapshot after the last round sent: the decision
   and every agent's attribution.
-- ``state``: ``SessionState``, what the caller stores between calls and sends back, and
-  ``DetectionResponse``, one call's result and state.
+- ``state``: ``StreamingState``, the checkpoint the caller stores and sends back, and
+  ``StreamingResponse``, one call's result and checkpoint.
 - ``client``: ``ModelClient``, what the detector needs from a model client.
 
 ``schemas`` holds the JSON Schemas of the input, the state's envelope and the result.

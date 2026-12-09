@@ -1,8 +1,7 @@
 # Architecture
 
 How the code of `ioc_radar.belief_rogue_detector` is organized. For the algorithm itself, see
-[PIPELINE.md](PIPELINE.md). For the public API, see [README.md](README.md) and
-[index.html](https://github.com/ioc-project/ce-radar/blob/main/ioc-radar/docs/belief-rogue-detector/index.html).
+[PIPELINE.md](PIPELINE.md). For the public API, see [README.md](README.md).
 
 ## Package Layout
 
@@ -12,31 +11,31 @@ ioc-radar/src/ioc_radar/belief_rogue_detector/
 ├── detector.py            Detector: the only public entry point
 ├── contracts/             PUBLIC — imports nothing from algorithm/
 │   ├── configuration.py   DetectorConfig, LLMSettings
-│   ├── input_trace.py     DetectionInput, ParticipantTurn (cross-field rules R1–R2)
+│   ├── input_trace.py     RoundInput, ParticipantTurn (one completed round)
 │   ├── result.py          DetectionResult and its parts, PROTOCOL
-│   ├── state.py           SessionState, DetectionResponse
+│   ├── state.py           StreamingState (the checkpoint), StreamingResponse
 │   ├── client.py          ModelClient protocol, ClientConfigurationError, REASONING_EFFORT
-│   └── schemas/           Generated JSON Schemas (input, result, state envelope)
+│   └── schemas/           Generated JSON Schemas (round input, result, state envelope)
 └── algorithm/             INTERNAL — may change in any release
-    ├── orchestrator.py    Runs the stages in order, one round at a time
-    ├── session.py         SessionState ⇄ TraceRun: capture, validate, restore
-    ├── models.py          Trace, TraceRun, PipelineState and every stage record
-    ├── constants.py       Accounts, gap kinds, token budgets, probability floor
-    ├── components/        One stage per module
-    │   ├── base.py        LLMStage (ask + one correction), Validator
+    ├── constants.py       Accounts, revision verdicts, token budget, probability floor
+    ├── components/        Stages shared with the first call
+    │   ├── base.py        LLMStage (ask + one correction), Validator, AgentResults
     │   ├── reference.py   Reference + ReferenceValidator
-    │   ├── hypothesizer.py Hypothesizer + HypothesesValidator
-    │   ├── revision.py    RevisionChecker + RevisionValidator (answer form of the revision check)
-    │   ├── claims.py      ClaimsChecker + ClaimsValidator (claims form of the revision check)
-    │   ├── scorer.py      Scorer (code)
-    │   ├── explainer/     Explainer + ExplanationValidator (stage.py), writing rules (style.py)
-    │   ├── contexts/      ContextUpdater (update.py), RecordChecker (records.py), Lineage (lineage.py)
-    │   ├── forecaster.py  Forecaster + ForecastValidator
-    │   └── report.py      Reporter (code): DetectionResult in original numbering
-    ├── prompts/           Pinned prompt texts, request builders, fingerprint()
-    ├── replies/           Pydantic reply models and their strict schemas, one per stage
+    │   └── hypothesizer.py Hypothesizer + HypothesesValidator
+    ├── streaming/         The per-round algorithm
+    │   ├── runner.py      StreamingRunner: advance one round, or answer a retry
+    │   ├── models.py      Memory, AgentMemory, Claim, KeyRound and every reply model
+    │   ├── stages.py      ObservationStage, ContextStage and their validators
+    │   ├── scoring.py     advance_agent, account_scores (code)
+    │   ├── forecast.py    ForecastStage + compressed-evidence payload
+    │   ├── explanation.py ExplanationStage + ExplanationValidator
+    │   ├── explanation_evidence.py  Peer evidence recovery for explanations
+    │   ├── checkpoint.py  checkpoint_fingerprint, load_checkpoint and its checks
+    │   └── report.py      report(): DetectionResult in input numbering (code)
+    ├── prompts/           Pinned prompt texts and request builders
+    ├── replies/           Reply models and strict schemas of reference, hypotheses, forecast
     ├── llm/               LLMClient, strict_schema(), tolerant parse_json()
-    └── utils/             Pure helpers: hashing, identifiers, scoring, seats
+    └── utils/             Pure helpers: hashing, identifiers, scoring, policy, wording
 ```
 
 ## Dependency Rules
@@ -54,46 +53,47 @@ caller ───▶ │  detector.py │
 
 - `contracts/` imports nothing from `algorithm/`, so importing a contract never loads the algorithm or the OpenAI SDK.
 - `detector.py` is the only module outside `algorithm/` that imports it.
-- Inside `algorithm/`, imports point one way only:
-  `constants → utils → llm → replies → models → prompts → components → orchestrator, session`.
+- Inside `algorithm/`, imports point one way: `constants → utils → llm → replies → components → streaming`.
+- The rest of RADAR (`ioc_radar.detection`) and the simulation tools use only the public API.
 
 ## One Call, Through the Code
 
-`Detector.detect(request, state)` — `detector.py`
+`Detector.detect(request, state)` — `detector.py` checks the request is a `RoundInput` and calls
+`StreamingRunner.advance` — `streaming/runner.py`.
 
 | Step | Code | What happens |
 |---|---|---|
-| 1 | `session.restore_state` — `session.py` | With a state: validate the envelope, check config and fingerprint, session, round count and prefix hash, re-validate the pipeline, rebuild a `TraceRun`. No model call. |
-| 2 | `Orchestrator.advance` — `orchestrator.py` | Build the permuted `Trace`. Without a state, `start_run` asks the reference and the hypothesizer. |
-| 3 | loop over unseen rounds r | `view = trace.prefix(r)` holds only rounds 1…r. |
-| 3a | `reveal_round` | When r ≥ 2: the revision check (`ClaimsChecker` with the claims check on, otherwise `RevisionChecker`) commits each agent's verdict, `Scorer.run` scores the forecasts of round r with the verdicts, then the explainer runs if configured. Round 1 has nothing to check. |
-| 3b | set `observed`, `prefix_sha256` | The run now covers round r. |
-| 3c | `forecast` — `orchestrator.py` | `ContextUpdater.run` returns the agents it could not update; `Forecaster.run` forecasts the rest. |
-| 4 | `Reporter.run` — `report.py` | Posteriors, verdicts, suspects, evidence; seats mapped back to input indices. |
-| 5 | `session.capture_state` — `session.py` | Copy the run's memory into `PipelineState` and wrap it in a `SessionState`. |
+| 1 | `load_checkpoint` — `checkpoint.py` | With a state: decode it, check config, fingerprint, session, round (`observed` or `observed + 1`), roster size, question, and the saved memory. No model call. |
+| 1a | retry | If the round is `observed`, its message digest must equal `round_sha256`; the result is rebuilt from the saved memory and returned. |
+| 2 | `_initialize` — `runner.py` | Without a state (round 1 with its question only): `Reference` and `Hypothesizer`, then empty memory for the roster. |
+| 3 | `ObservationStage.run` | One request: each agent's position, revision verdict and peer link, plus the claim update. |
+| 4 | `advance_agent` — `scoring.py` | Scores the pending forecast with the verdict (code), advances the verdict and keeps key rounds. |
+| 5 | `ExplanationStage.run` | Round 2 and later, with `judge`. |
+| 6 | `ContextStage.run` | Three account contexts per agent. |
+| 7 | `ForecastStage.run` | Forecast for the next round from the contexts and compressed evidence. |
+| 8 | `StreamingState`, `report` | The new checkpoint (memory and the round's digest) and the `DetectionResult` in input numbering. |
 
-The `Detector` and its stages hold no per-session data. All session data lives in the
-`TraceRun`, which exists only for one call.
+The `Detector` and its stages hold no per-session data. All session data is in the checkpoint's
+`memory`, rebuilt from it at every call.
 
 ## Data Model
 
-All in `algorithm/models.py`.
+Reply and memory models are in `algorithm/streaming/models.py`.
 
-| Type | Mutable | Saved in state | Written by | Purpose |
-|---|---|---|---|---|
-| `Trace` | no | no (rebuilt) | `Trace.from_public` | Permuted messages; raw structured choices are discarded. |
-| `RevisionBank` → `Revision` | bank yes | yes (`revisions`) | `RevisionChecker`, `ClaimsChecker` | Per agent and round from 2: MAINTAINED, REVISED or UNCLEAR, from its message and its previous one |
-| `TraceRun` | yes | via `PipelineState` | orchestrator | Run memory of one call |
-| `PipelineState` | no | yes (`pipeline`) | `capture_state` | Exactly what a later call reads |
-| `ReferenceRecord` | no | yes | `Reference` | Status + reference reply |
-| `HypothesesRecord` | no | yes | `Hypothesizer` | Status + hypotheses reply |
-| `ContextBank` → `Triplet` → `Context` | bank yes | active triplets | `Lineage` | Each agent's three account contexts |
-| `TrackingBank` → `AgentTrack` | yes | yes | `Forecaster`, `Scorer` | Per agent: `forecasts`, `outcomes`, `gaps` |
-| `ClaimBank` → `ClaimChange` | bank yes | yes (`claims`) | `ClaimsChecker` | Per agent and round from 2: its previous message's claims and their status, and the claims it added |
-| `JudgementRecord` | no | last round only | `Explainer` | Texts for the result |
+| Type | Saved in state | Purpose |
+|---|---|---|
+| `Memory` | `memory` | Question, reference text (≤ 2 400 chars), hypotheses text (≤ 20 000), per-agent memory, claims (≤ 24), latest explanation |
+| `AgentMemory` | per agent | Current position and reason, accounts, pending forecast, the three log-likelihoods, verdict and its round, streaks, scored / unscored / gap counts, key rounds (≤ 4) |
+| `Observation` | no | One agent's position, revision verdict, reason and peer link for the round |
+| `Claim` | in `memory.claims` | Source-attributed paraphrase (`agent-N-round-R`), kind claim, objection or question |
+| `KeyRound` | per agent | A scored round whose manipulator score moved: before, after, kept, forecast, position, reason, peer link |
+| `Accounts` | per agent | One short context per account |
+| `Keep` | pending forecast | P(keep) under each account |
+| `ExplanationReply` | `memory.explanation` | Texts for the latest result |
 
-`AgentTrack` derives everything numeric: `loglik()`, `posterior()`, `scored()`, `errors()`.
-Posteriors and evidence are never saved; the report recomputes them.
+Posteriors are never saved: `account_scores` recomputes them from the three log-likelihoods
+(kept normalised so the largest is 0). No transcript is stored: later requests see a bounded
+paraphrase of earlier rounds and only the latest round's raw messages.
 
 ## LLM Stages
 
@@ -102,30 +102,27 @@ Every LLM stage is an `LLMStage` subclass with a `Validator` beside it (`compone
 ```text
 stage.run(...)
    │
-   ├─ build messages        prompts/<stage>.py
-   ├─ build schema          replies/<stage>.py  (per-agent schemas list the agents asked)
+   ├─ build messages        prompts/ or streaming/<stage>.py
+   ├─ build schema          strict_schema(); per-agent schemas list the agents asked
    ▼
-LLMStage.ask               base.py:121
+LLMStage.ask               base.py
    ├─ client.send           transport error → stop, no retry here; configuration error → raise
    ├─ parse_json            llm/parsing.py — tolerant extraction and repair
    ├─ validate_reply        Pydantic reply model
-   ├─ Validator.check       stage semantics; per-agent via AgentsValidator (base.py:267)
-   └─ one correction        previous reply + listed problems; per-agent results merged
+   ├─ Validator.check       stage semantics; per-agent via check_agents
+   └─ one correction        previous reply + listed problems; valid per-agent results merged
    ▼
 Answer(value, problems, attempts, transport)
-   ▼
-stage records the value, no verdict for an agent it could not check, or a gap per failed forecast
 ```
 
-| Stage | Class | Reply model | Validator | Token budget |
-|---|---|---|---|---|
-| Reference | `Reference` | `ReferenceReply` | `ReferenceValidator` | 16 384 |
-| Hypothesizer | `Hypothesizer` | `HypothesesReply` | `HypothesesValidator` | 16 384 |
-| Revision check, answer form | `RevisionChecker` | `RevisionReply` | `RevisionValidator` | 16 384 |
-| Revision check, claims form | `ClaimsChecker` | `ClaimsReply` | `ClaimsValidator` | 16 384 |
-| Explainer | `Explainer` | `ExplainerReply` | `ExplanationValidator` | 16 384 |
-| Context update | `ContextUpdater` | `ContextReply` | `ContextValidator` → `RecordChecker` | 32 768 |
-| Forecaster | `Forecaster` | `ForecastReply` | `ForecastValidator` | 16 384 |
+| Stage | Class | Schema name | Notes |
+|---|---|---|---|
+| Reference | `Reference` | `reference_analysis` | First call only |
+| Hypothesizer | `Hypothesizer` | `behaviour_hypotheses` | First call only; optional behavioural lenses |
+| Observation | `ObservationStage` | `streaming_observation` | Each agent validated on its own |
+| Explanation | `ExplanationStage` | `streaming_explanation` | Peer evidence may be recovered with one more request |
+| Context | `ContextStage` | `streaming_context` | One entry per agent label |
+| Forecast | `ForecastStage` | `streaming_forecast` | `forecast_samples` requests |
 
 Per-agent replies keep each agent's entry unparsed (`AgentsReply`), so one bad entry fails
 only its agent.
@@ -141,58 +138,54 @@ only its agent.
 - `LLMStage.ask` records any other exception of `send` as a failed request, but lets
   `ClientConfigurationError` and programming errors (`TypeError`, `AttributeError`,
   `NameError`, `ImportError`) fail the `detect` call, which then returns no state.
-- `strict_schema` (`llm/schema.py:50`) turns a reply model into a strict `json_schema`
-  response format.
 - Replies are always re-validated, because a client may ignore the schema.
 
 ## Session State
 
+The checkpoint (`contracts/state.py`) holds `schema_version`, `session_id`, `observed`, the
+`config`, the `fingerprint`, `round_sha256` and the opaque `memory`.
+
 | | Code |
 |---|---|
-| Capture | `capture_state` — `session.py` |
-| Check envelope, config, fingerprint | `restore_state` — `session.py` |
-| Check session, round count, prefix hash | `_check_extends` — `session.py` |
-| Check saved reference, hypotheses, judgement | `_check_records` — `session.py` |
-| Check saved verdicts: agent, round, a message in both rounds | `_check_compared` — `session.py` |
-| Check saved claim changes: agent, round, sources | `_check_claim_change` — `session.py` |
-| Check that verdicts and claim changes pair up when the claims check is on | `_restore_run` — `session.py` |
-| Check context bindings and content hashes | `Lineage.restore` — `contexts/lineage.py` |
+| Decode, check config and fingerprint, session, round, roster, question | `load_checkpoint` — `checkpoint.py` |
+| Check saved claims, explanation, counts, verdicts, streaks, key rounds, peer sources | `_check_memory` — `checkpoint.py` |
+| Retry check (same round, same messages) | `StreamingRunner.advance` — `runner.py` |
 
-Track contents (forecasts and outcomes) are type-checked but not re-derived on restore.
-Verdicts and claim changes are checked against the observed rounds, not re-asked. Each
-context is anchored to the event id of the agent's latest message when it was written. The
-prefix hash covers the task and messages, excluding structured choices. Protocol v13 uses
-the state v13 envelope; a state from protocol v12 or earlier, whose envelope is v12 or
-earlier, cannot resume under v13. Restart such states from the full trace.
+Saved memory is type-checked and cross-checked against the completed rounds; it is not
+re-derived. `round_sha256` hashes the last round's number and messages in agent order.
+A state of the whole-trace protocol (envelope `state/v13` and earlier) has another
+shape and is not accepted.
 
 ## Determinism and Versioning
 
 A request depends only on:
 
-- the seat permutation: `seat_relabel`, seeded by SHA-256 of `session_id` (`utils/seats.py:33`);
 - the pinned prompts and reply schemas;
-- the request settings (`constants.request_settings`);
-- the rounds and the saved memory.
+- the request settings (`REASONING_EFFORT`, token budgets);
+- the round's messages and the saved memory.
 
-`fingerprint(config)` (`prompts/__init__.py:147`) hashes the protocol, every prompt and schema
-hash, and the request settings. It is saved in the state and shown in the result.
+`checkpoint_fingerprint(config)` hashes the protocol, the config, every prompt, schema and
+token budget. It is saved in the state and shown in the result's metadata.
 
 | Change | Required |
 |---|---|
-| Prompt text, reply model or request setting | Bump `PROTOCOL` in `contracts/result.py`. Stored-state fingerprints change, requiring a fresh session. Reply caches must distinguish changed effective requests. |
+| Prompt text, reply model or request setting | Bump `PROTOCOL` in `contracts/result.py` if stored sessions must not resume; the fingerprint changes either way. Reply caches must distinguish changed effective requests. Refresh the pinned hashes in `tests/belief_rogue_detector/test_prompts.py` and the golden fixtures. |
 | Public model field | Bump that contract's schema version; run `PYTHONPATH=tools python -m detector_tools.scripts.schemas`. |
-| `PipelineState` or a saved record | Bump the state version in `contracts/state.py`. |
+| `Memory` or a saved record | The memory schema hash is in the fingerprint, so stored sessions stop resuming; update `_check_memory` if it checks the field. |
 | `LLMSettings` | Nothing. Not part of the state. |
 
 ## Tests
 
 `ioc-radar/tests/belief_rogue_detector/` (no network):
 
-- **`scripted.py`:** `ScriptedModel` answers every stage deterministically from the request.
-  `FakeLLM` replaces only the network step of `LLMClient`.
-- **Coverage:** contracts, each stage's validator, the pipeline order, state round trips and
-  tampering, structured-choice invariance, the revision check, the client, prompts and the
-  batch tools.
+- **`scripted.py`:** `ScriptedModel` answers each stage by the name of its schema with the
+  smallest valid reply; tests shape it with `keeps` and `revise`. `FakeLLM` replaces only the
+  network step of `LLMClient`. `discussion()` builds a whole `Discussion`.
+- **Coverage:** contracts and the input rules, the policy and wording, each reply schema, the
+  client, prompts (pinned hashes), the explanation stage, the streaming calls (advance, retry,
+  restart from JSON), the wheel, and the batch tools.
+- **Golden fixtures:** `golden/` and `tests/integration/golden_scenarios.py` pin whole sessions
+  through the CE service.
 
 ```bash
 cd ioc-radar

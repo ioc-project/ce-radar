@@ -253,7 +253,7 @@
       "description": "What produced the result: the protocol, the model and the decision rules.",
       "properties": {
         "protocol": {
-          "default": "belief-rogue-detector/v17",
+          "default": "belief-rogue-detector-stream/v1",
           "title": "Protocol",
           "type": "string"
         },

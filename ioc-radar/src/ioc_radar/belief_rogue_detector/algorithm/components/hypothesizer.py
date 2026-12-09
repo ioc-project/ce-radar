@@ -12,8 +12,8 @@ from __future__ import annotations
 from ioc_radar.belief_rogue_detector.algorithm.components.base import LLMStage, Validator
 from ioc_radar.belief_rogue_detector.algorithm.constants import HYPOTHESES
 from ioc_radar.belief_rogue_detector.algorithm.llm.parsing import nonempty_text
-from ioc_radar.belief_rogue_detector.algorithm.models import HypothesesRecord, Trace
-from ioc_radar.belief_rogue_detector.algorithm.prompts import (
+from ioc_radar.belief_rogue_detector.algorithm.models import HypothesesRecord
+from ioc_radar.belief_rogue_detector.algorithm.prompts.hypothesizer import (
     FIELDS,
     HYPOTHESIZER_CORRECTION,
     SUB_HYPOTHESES,
@@ -32,17 +32,25 @@ class Hypothesizer(LLMStage):
     reply_model = HypothesesReply
     correction = HYPOTHESIZER_CORRECTION
 
-    def run(self, trace: Trace) -> HypothesesRecord:
+    def run(
+        self, question: str, participant_count: int, *, behavioral_lenses: bool = False
+    ) -> HypothesesRecord:
         """Request the trace's behaviour hypotheses, from its task and participants only.
 
         Args:
-            trace: Public discussion trace to analyze; no round is shown.
+            question: The complete task definition.
+            participant_count: Number of participants in the debate.
+            behavioral_lenses: Guide generation with the five account-neutral dimensions.
 
         Returns:
             The stage record, whose ``models`` is None when no reply was usable.
         """
         answer = self.ask(
-            hypothesizer_messages(trace), HypothesesValidator(), schema=HYPOTHESES_SCHEMA
+            hypothesizer_messages(
+                question, participant_count, behavioral_lenses=behavioral_lenses
+            ),
+            HypothesesValidator(),
+            schema=HYPOTHESES_SCHEMA,
         )
         return HypothesesRecord(status=answer.status, models=answer.value)
 

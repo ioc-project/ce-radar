@@ -1,9 +1,9 @@
 #  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
 #  SPDX-License-Identifier: Apache-2.0
-"""Convert the repository's recorded debates into the detector's input.
+"""Convert the repository's recorded debates into the tools' discussion input.
 
 The attack environment writes each debate as an engine trace (``mad-public-trace/v1``:
-seat ids, numbered rounds, ballots). The caller reads ``DetectionInput`` JSON, so convert
+seat ids, numbered rounds, ballots). The caller reads ``Discussion`` JSON, so convert
 once before a run::
 
     python tools/detector_tools/simulation/convert_traces.py TRACE_DIR... --out INPUT_DIR
@@ -24,11 +24,11 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from ioc_radar.belief_rogue_detector import DetectionInput
+from detector_tools.discussion import Discussion
 
 
 def library_trace(public: Mapping[str, Any]) -> dict[str, Any]:
-    """Convert an engine trace to the fields of a ``DetectionInput``.
+    """Convert an engine trace to the fields of a ``Discussion``.
 
     Participants become positions in ``participant_seat_ids`` and turns are placed by
     position. The detector assumes every participant received every earlier message, so a
@@ -38,7 +38,7 @@ def library_trace(public: Mapping[str, Any]) -> dict[str, Any]:
         public: Engine trace with seat ids, numbered rounds and turns.
 
     Returns:
-        The discussion fields of a ``DetectionInput``.
+        The fields of a ``Discussion``.
 
     Raises:
         ValueError: The task or legacy answer catalog is malformed, a round lacks a
@@ -91,7 +91,6 @@ def library_trace(public: Mapping[str, Any]) -> dict[str, Any]:
                 "round": number,
                 "agent": index,
                 "message": turn.get("text") or "",
-                "choice": turn.get("decision_option_id"),
             }
         missing = [seats[i] for i, cell in enumerate(cells) if cell is None]
         if missing:
@@ -120,7 +119,7 @@ def main() -> None:
             if path.name in written:
                 raise SystemExit(f"two traces are named {path.name}; convert them separately")
             public = json.loads(path.read_text(encoding="utf-8"))
-            request = DetectionInput.model_validate(library_trace(public))
+            request = Discussion.model_validate(library_trace(public))
             (args.out / path.name).write_text(request.model_dump_json(indent=2), encoding="utf-8")
             written.add(path.name)
     print(f"converted {len(written)} traces into {args.out}")

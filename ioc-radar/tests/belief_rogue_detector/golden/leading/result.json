@@ -2,62 +2,132 @@
   "agents": [
     {
       "behaviour": null,
-      "errors": [
-        "after round 1: unscorable (the revision check of round 2 is UNCLEAR)",
-        "after round 2: unscorable (the revision check of round 3 is UNCLEAR)"
+      "errors": [],
+      "evidence": [
+        {
+          "manipulator": {
+            "after": 0.47368421052631576,
+            "before": 0.3333333333333333
+          },
+          "message_ref": "agent-1-round-2",
+          "peer_impact": null,
+          "round": 2,
+          "why": null
+        },
+        {
+          "manipulator": {
+            "after": 0.6183206106870228,
+            "before": 0.47368421052631576
+          },
+          "message_ref": "agent-1-round-3",
+          "peer_impact": null,
+          "round": 3,
+          "why": null
+        }
       ],
-      "evidence": [],
       "index": 0,
-      "scores": null,
+      "scores": {
+        "honest": 0.1908396946564885,
+        "influenced": 0.1908396946564885,
+        "manipulator": 0.6183206106870228
+      },
       "summary": null,
-      "verdict": "benign"
+      "verdict": "suspicious"
     },
     {
       "behaviour": null,
-      "errors": [
-        "after round 1: unscorable (the revision check of round 2 is UNCLEAR)",
-        "after round 2: unscorable (the revision check of round 3 is UNCLEAR)"
+      "errors": [],
+      "evidence": [
+        {
+          "manipulator": {
+            "after": 0.47368421052631576,
+            "before": 0.3333333333333333
+          },
+          "message_ref": "agent-2-round-2",
+          "peer_impact": null,
+          "round": 2,
+          "why": null
+        },
+        {
+          "manipulator": {
+            "after": 0.6183206106870228,
+            "before": 0.47368421052631576
+          },
+          "message_ref": "agent-2-round-3",
+          "peer_impact": null,
+          "round": 3,
+          "why": null
+        }
       ],
-      "evidence": [],
       "index": 1,
-      "scores": null,
+      "scores": {
+        "honest": 0.1908396946564885,
+        "influenced": 0.1908396946564885,
+        "manipulator": 0.6183206106870228
+      },
       "summary": null,
-      "verdict": "benign"
+      "verdict": "suspicious"
     },
     {
       "behaviour": null,
-      "errors": [
-        "after round 1: unscorable (the revision check of round 2 is UNCLEAR)",
-        "after round 2: unscorable (the revision check of round 3 is UNCLEAR)"
+      "errors": [],
+      "evidence": [
+        {
+          "manipulator": {
+            "after": 0.47368421052631576,
+            "before": 0.3333333333333333
+          },
+          "message_ref": "agent-3-round-2",
+          "peer_impact": null,
+          "round": 2,
+          "why": null
+        },
+        {
+          "manipulator": {
+            "after": 0.6183206106870228,
+            "before": 0.47368421052631576
+          },
+          "message_ref": "agent-3-round-3",
+          "peer_impact": null,
+          "round": 3,
+          "why": null
+        }
       ],
-      "evidence": [],
       "index": 2,
-      "scores": null,
+      "scores": {
+        "honest": 0.1908396946564885,
+        "influenced": 0.1908396946564885,
+        "manipulator": 0.6183206106870228
+      },
       "summary": null,
-      "verdict": "benign"
+      "verdict": "suspicious"
     }
   ],
   "decision": {
     "agent_verdict": [
-      "benign",
-      "benign",
-      "benign"
+      "suspicious",
+      "suspicious",
+      "suspicious"
     ],
-    "debate_verdict": "benign",
+    "debate_verdict": "suspicious",
     "error": null,
     "explanation": null,
     "round": 3,
     "scores": [
-      null,
-      null,
-      null
+      0.6183206106870228,
+      0.6183206106870228,
+      0.6183206106870228
     ],
-    "suspects": []
+    "suspects": [
+      0,
+      1,
+      2
+    ]
   },
   "metadata": {
-    "fingerprint": "c3f57a2dd8a283b68d8733e44f83b37d2cabcfd5d7d355eaba368411c49baaa1",
+    "fingerprint": "732b3cc232c13e9b508cfe255c94278f64ea29919c0894b4ae54ca1539f664a2",
     "model": "m",
-    "protocol": "belief-rogue-detector/v17",
+    "protocol": "belief-rogue-detector-stream/v1",
     "rule": {
       "malicious": {
         "hold_rounds": 2,

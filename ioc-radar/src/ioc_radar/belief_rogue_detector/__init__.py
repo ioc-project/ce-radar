@@ -2,10 +2,8 @@
 #  SPDX-License-Identifier: Apache-2.0
 """The Belief Rogue Detector's public API.
 
-Every name an integrator uses is exported here, and the modules of
-``ioc_radar.belief_rogue_detector.contracts`` define them.
-``ioc_radar.belief_rogue_detector.algorithm`` is the detector's internal logic: not public, and
-any release may change it.
+The public names exported here are defined in ``ioc_radar.belief_rogue_detector.contracts``
+and the detector module. The algorithm modules implement the streaming stages.
 
 Exports load on first access, so importing a contract never loads the algorithm.
 """
@@ -30,11 +28,9 @@ if TYPE_CHECKING:
         SuspiciousRule as SuspiciousRule,
     )
     from ioc_radar.belief_rogue_detector.contracts.input_trace import (
-        DetectionInput as DetectionInput,
-    )
-    from ioc_radar.belief_rogue_detector.contracts.input_trace import (
         ParticipantTurn as ParticipantTurn,
     )
+    from ioc_radar.belief_rogue_detector.contracts.input_trace import RoundInput as RoundInput
     from ioc_radar.belief_rogue_detector.contracts.result import Agent as Agent
     from ioc_radar.belief_rogue_detector.contracts.result import Decision as Decision
     from ioc_radar.belief_rogue_detector.contracts.result import DetectionResult as DetectionResult
@@ -47,9 +43,9 @@ if TYPE_CHECKING:
     from ioc_radar.belief_rogue_detector.contracts.result import Scores as Scores
     from ioc_radar.belief_rogue_detector.contracts.result import Verdict as Verdict
     from ioc_radar.belief_rogue_detector.contracts.state import (
-        DetectionResponse as DetectionResponse,
+        StreamingResponse as StreamingResponse,
     )
-    from ioc_radar.belief_rogue_detector.contracts.state import SessionState as SessionState
+    from ioc_radar.belief_rogue_detector.contracts.state import StreamingState as StreamingState
     from ioc_radar.belief_rogue_detector.detector import Detector as Detector
 
 try:
@@ -63,10 +59,10 @@ _EXPORTS = {
     "SuspiciousRule": "contracts.configuration",
     "MaliciousRule": "contracts.configuration",
     "LLMSettings": "contracts.configuration",
-    "DetectionInput": "contracts.input_trace",
     "ParticipantTurn": "contracts.input_trace",
-    "DetectionResponse": "contracts.state",
-    "SessionState": "contracts.state",
+    "RoundInput": "contracts.input_trace",
+    "StreamingResponse": "contracts.state",
+    "StreamingState": "contracts.state",
     "DetectionResult": "contracts.result",
     "Metadata": "contracts.result",
     "Rule": "contracts.result",
@@ -86,8 +82,6 @@ __all__ = [
     "Agent",
     "ClientConfigurationError",
     "Decision",
-    "DetectionInput",
-    "DetectionResponse",
     "DetectionResult",
     "Detector",
     "DetectorConfig",
@@ -99,10 +93,12 @@ __all__ = [
     "ParticipantTurn",
     "PeerImpact",
     "Reaction",
+    "RoundInput",
     "Rule",
     "ScoreChange",
     "Scores",
-    "SessionState",
+    "StreamingResponse",
+    "StreamingState",
     "SuspiciousRule",
     "Verdict",
     "__version__",

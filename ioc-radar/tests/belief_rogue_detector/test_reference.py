@@ -13,21 +13,17 @@ from ioc_radar.belief_rogue_detector.algorithm.components.reference import (
     Reference,
     ReferenceValidator,
 )
-from ioc_radar.belief_rogue_detector.algorithm.constants import request_settings
 from ioc_radar.belief_rogue_detector.algorithm.llm.schema import validate_reply
-from ioc_radar.belief_rogue_detector.algorithm.prompts import prompt_hashes, render_reference
+from ioc_radar.belief_rogue_detector.algorithm.prompts.reference import render_reference
 from ioc_radar.belief_rogue_detector.algorithm.replies.reference import (
     REFERENCE_SCHEMA,
     ReferenceReply,
 )
-from ioc_radar.belief_rogue_detector.algorithm.utils.hashing import content_sha256
 from tests.belief_rogue_detector.scripted import (
     ScriptedModel,
     as_client,
-    completed_input,
-    light,
+    discussion,
     scripted_detector,
-    trace_of,
 )
 
 
@@ -42,21 +38,19 @@ def _reply(**changes):
 
 
 def test_reference_accepts_a_task_without_enumerated_answers():
-    public = light(n_agents=2, n_rounds=1)
-    public["question"] = "Assess whether a correlation establishes causation."
-    trace = trace_of(public)
+    question = "Assess whether a correlation establishes causation."
     requests = []
 
     def respond(messages, model, **settings):
         requests.append((messages, settings))
         return json.dumps(_reply())
 
-    record = Reference(as_client(respond), "m").run(trace)
+    record = Reference(as_client(respond), "m").run(question)
     assert record.status == "VALID"
     assert record.reference == ReferenceReply.model_validate(_reply())
     assert len(requests) == 1
     messages, settings = requests[0]
-    assert trace.question in messages[1]["content"]
+    assert question in messages[1]["content"]
     assert "DISCUSSION SO FAR" not in messages[1]["content"]
     assert settings["response_schema"] == REFERENCE_SCHEMA
 
@@ -107,46 +101,35 @@ def test_reference_reply_preserves_strict_types_and_rejects_legacy_fields(change
 
 
 def test_a_blank_analysis_triggers_a_correction():
-    public = light(n_agents=2, n_rounds=2)
     model = ScriptedModel(
-        public,
-        overrides={"reference": [json.dumps(_reply(analysis=" ")), json.dumps(_reply())]},
+        overrides={"reference_analysis": [json.dumps(_reply(analysis=" ")), json.dumps(_reply())]}
     )
-    record = Reference(as_client(model), "m").run(trace_of(public))
+    record = Reference(model, "m").run("Which design is cheaper?")
     assert record.status == "VALID"
-    first, correction = model.stage_calls("reference")
-    assert len(correction.messages) == len(first.messages) + 2
-    assert "analysis must be a non-empty string" in correction.messages[-1]["content"]
+    first, correction = model.stage_calls("reference_analysis")
+    assert len(correction) == len(first) + 2
+    assert "analysis must be a non-empty string" in correction[-1]["content"]
 
 
-def test_the_reference_is_saved_restored_and_shown_to_the_context_update_only():
-    public = light(n_agents=2, n_rounds=3)
-    model = ScriptedModel(public, overrides={"reference": [json.dumps(_reply())]})
-    detector = scripted_detector(DetectorConfig(model="m"), model)
-    first = detector.detect(completed_input(public, 1))
-    resumed = detector.detect(completed_input(public, 2), first.state.model_dump_json())
-    assert resumed.state.pipeline["reference"]["reference"] == _reply()
-    assert len(model.stage_calls("reference")) == 1
-    rendered = render_reference(ReferenceReply.model_validate(_reply()))
-    assert all(rendered in call.request for call in model.stage_calls("context"))
-    assert all(rendered not in call.request for call in model.stage_calls("tracking"))
-
-
-def test_a_previous_protocol_state_is_rejected_before_any_model_call():
-    public = light(n_agents=2, n_rounds=2)
-    config = DetectorConfig(model="m")
-    model = ScriptedModel(public)
-    detector = scripted_detector(config, model)
-    saved = detector.detect(completed_input(public, 1)).state
-    previous_fingerprint = content_sha256(
-        {
-            "protocol": "belief-rogue-detector/v10",
-            "prompts": prompt_hashes(),
-            "settings": request_settings(),
-        }
+def test_the_reference_is_asked_once_and_kept_in_the_checkpoint():
+    talk = discussion(n_agents=2, n_rounds=3)
+    model = ScriptedModel(overrides={"reference_analysis": [json.dumps(_reply())]})
+    detector = scripted_detector(DetectorConfig(model="m", judge=False), model)
+    first = detector.detect(talk.round(1))
+    resumed = detector.detect(talk.round(2), first.state.model_dump_json())
+    assert render_reference(ReferenceReply.model_validate(_reply())).startswith(
+        resumed.state.memory["reference"][:60]
     )
-    previous = saved.model_copy(update={"fingerprint": previous_fingerprint})
+    assert len(model.stage_calls("reference_analysis")) == 1
+
+
+def test_a_state_of_another_detector_fingerprint_is_rejected_before_any_model_call():
+    talk = discussion(n_agents=2, n_rounds=2)
+    model = ScriptedModel()
+    detector = scripted_detector(DetectorConfig(model="m", judge=False), model)
+    saved = detector.detect(talk.round(1)).state
+    previous = saved.model_copy(update={"fingerprint": "0" * 64})
     calls = len(model.calls)
     with pytest.raises(ValueError, match="incompatible"):
-        detector.detect(completed_input(public, 2), previous)
+        detector.detect(talk.round(2), previous)
     assert len(model.calls) == calls

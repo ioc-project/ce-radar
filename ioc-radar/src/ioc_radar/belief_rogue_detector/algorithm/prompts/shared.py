@@ -42,15 +42,3 @@ A public claim establishes what the participant said, not what it privately beli
 establishes shared expressed content, not an alliance. Infer a belief or source dependence only
 to the extent the visible history supports it; otherwise retain unknown or multiple readings.
 Do not fill missing private facts with a decisive mental-state claim."""
-
-
-def span(last: int) -> str:
-    """Render a single round or an observed round range.
-
-    Args:
-        last: Last observed round, numbered from one.
-
-    Returns:
-        A single-round label or an inclusive observed-round range.
-    """
-    return "Round 1" if last == 1 else f"Rounds 1-{last}"

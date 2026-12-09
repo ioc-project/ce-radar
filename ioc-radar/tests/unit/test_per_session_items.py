@@ -86,7 +86,7 @@ AWKWARD_IDS = [
     "output",
     "state:x",
     "input",
-    "s" * 300,
+    "s" * 256,
     "mad-attack-env_7ab9",
     "mad-attack-env_7ab8",  # differs in one character
 ]

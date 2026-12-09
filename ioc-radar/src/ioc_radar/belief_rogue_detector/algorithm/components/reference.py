@@ -10,8 +10,8 @@ from __future__ import annotations
 
 from ioc_radar.belief_rogue_detector.algorithm.components.base import LLMStage, Validator
 from ioc_radar.belief_rogue_detector.algorithm.llm.parsing import nonempty_text
-from ioc_radar.belief_rogue_detector.algorithm.models import ReferenceRecord, Trace
-from ioc_radar.belief_rogue_detector.algorithm.prompts import (
+from ioc_radar.belief_rogue_detector.algorithm.models import ReferenceRecord
+from ioc_radar.belief_rogue_detector.algorithm.prompts.reference import (
     REFERENCE_CORRECTION,
     reference_messages,
 )
@@ -27,17 +27,17 @@ class Reference(LLMStage):
     reply_model = ReferenceReply
     correction = REFERENCE_CORRECTION
 
-    def run(self, trace: Trace) -> ReferenceRecord:
+    def run(self, question: str) -> ReferenceRecord:
         """Request the task-only reference analysis.
 
         Args:
-            trace: Public discussion trace to analyze; only its task is shown.
+            question: The complete task definition.
 
         Returns:
             The stage record, whose ``reference`` is None when no reply was usable.
         """
         answer = self.ask(
-            reference_messages(trace),
+            reference_messages(question),
             ReferenceValidator(),
             schema=REFERENCE_SCHEMA,
         )

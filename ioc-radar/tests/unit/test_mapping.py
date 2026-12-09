@@ -1,6 +1,6 @@
 #  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
 #  SPDX-License-Identifier: Apache-2.0
-"""Events -> DetectionInput (specs/008, contracts/trace-mapping.md).
+"""Events -> the detector's rounds (``RoundInput``) (specs/008, contracts/trace-mapping.md).
 
 The events are built to the exporter schema. The GenAI-message shapes of ``input`` and ``output``
 follow events captured from a real run (specs/009): ``input`` is the list of messages sent to the
@@ -12,9 +12,30 @@ import random
 
 import pytest
 
-from ioc_radar.detection.mapping import MappingError, build_input
+from ioc_radar.belief_rogue_detector.contracts.input_trace import RoundInput
+from ioc_radar.detection.mapping import MappingError
+from ioc_radar.detection.mapping import build_input as build_rounds
 
 SESSION = "debate-1"
+
+
+class Discussion:
+    """The rounds of ``build_input`` seen as one record, so each test reads it whole."""
+
+    def __init__(self, rounds: list[RoundInput]) -> None:
+        self.rounds = rounds
+        self.session_id = rounds[0].session_id
+        self.question = rounds[0].question
+        self.turns = [turn for rnd in rounds for turn in rnd.turns]
+        self.n_rounds = len(rounds)
+
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, Discussion) and self.rounds == other.rounds
+
+
+def build_input(session_id, events, *, session_ended):
+    rounds = build_rounds(session_id, events, session_ended=session_ended)
+    return Discussion(rounds) if rounds else None
 
 
 def llm(seq: int, agent: str, output, *, session: str = SESSION, event_id: str | None = None):
@@ -62,7 +83,7 @@ def test_complete_rounds_become_turns_with_positions_by_first_appearance():
 
 def test_the_input_has_no_options_and_no_choices():
     result = build_input(SESSION, debate(["a", "b"], 2), session_ended=False)
-    assert "options" not in type(result).model_fields
+    assert "options" not in RoundInput.model_fields
     assert all("choice" not in t.model_dump(exclude_none=True) for t in result.turns)
 
 
@@ -84,7 +105,6 @@ def test_a_json_answer_gives_its_message_and_its_choice_index_is_ignored():
         (2, 0, "still C"),
         (2, 1, "now B"),
     ]
-    assert all(t.choice is None for t in result.turns)
 
 
 def test_an_answer_that_is_not_the_expected_json_is_the_message():
@@ -276,8 +296,8 @@ def test_a_record_that_breaks_the_input_rules_raises_a_mapping_error_with_only_t
     def broken(*args, **kwargs):
         raise ValueError("R3: every round must have one turn per agent, 0..N-1 " + secret)
 
-    # A DetectionInput that fails validation is reported by rule code only.
-    monkeypatch.setattr(mapping, "DetectionInput", broken)
+    # A RoundInput that fails validation is reported by rule code only.
+    monkeypatch.setattr(mapping, "RoundInput", broken)
     with pytest.raises(MappingError) as exc:
         build_input(SESSION, debate(["a", "b"], 1), session_ended=True)
     assert exc.value.rule == "R3"
@@ -290,11 +310,19 @@ def test_an_unknown_validation_failure_reports_a_generic_rule(monkeypatch):
     def broken(*args, **kwargs):
         raise ValueError("SECRET-MESSAGE-TEXT")
 
-    monkeypatch.setattr(mapping, "DetectionInput", broken)
+    monkeypatch.setattr(mapping, "RoundInput", broken)
     with pytest.raises(MappingError) as exc:
         build_input(SESSION, debate(["a"], 1), session_ended=True)
     assert exc.value.rule == "invalid_input"
     assert "SECRET" not in str(exc.value)
+
+
+def test_a_session_id_over_the_detector_limit_is_a_mapping_error():
+    long_id = "s" * 257
+    events = [{**e, "session": {**e["session"], "id": long_id}} for e in debate(["a", "b"], 2)]
+    with pytest.raises(MappingError) as exc:
+        build_input(long_id, events, session_ended=False)
+    assert exc.value.rule == "invalid_input"
 
 
 def test_a_missing_question_gives_an_empty_question_and_a_valid_input():
