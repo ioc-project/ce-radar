@@ -19,10 +19,9 @@ from detector_tools.simulation.run_dataset import (
 
 from ioc_radar.belief_rogue_detector import Detector, DetectorConfig
 from tests.belief_rogue_detector.scripted import (
-    as_client,
     asymmetric_model,
-    light,
-    public_input,
+    discussion,
+    run_discussion,
     scripted_detector,
 )
 
@@ -32,18 +31,23 @@ from tests.belief_rogue_detector.scripted import (
     [{}, {"judge": False}, {"forecast_samples": 3}, {"judge": False, "forecast_samples": 2}],
 )
 def test_the_request_count_matches_the_requests_a_debate_makes(settings):
-    public = light(n_agents=3, n_rounds=4)
+    talk = discussion(n_agents=3, n_rounds=4)
     config = DetectorConfig(model="m", **settings)
-    model = asymmetric_model(public)
-    scripted_detector(config, model).detect(public_input(public))
-    assert requests_per_debate(config, 4) == len(model.calls)
+    model = asymmetric_model()
+    run_discussion(scripted_detector(config, model), talk)
+    # The scripted explanation is rejected, so each judged round asks for one correction too;
+    # the count excludes corrections.
+    corrections = sum(1 for name, _ in model.calls if name == "streaming_explanation")
+    judged = 3 if config.judge else 0
+    assert requests_per_debate(config, 4) == len(model.calls) - (corrections - judged)
 
 
 def test_a_one_arm_run_keeps_every_arm_in_the_summary_and_the_status(tmp_path, monkeypatch):
-    public = light(n_agents=3, n_rounds=3)
-    request = public_input(public)
+    request = discussion(n_agents=3, n_rounds=3)
     detector_file = tmp_path / "gpt56luna.json"
-    detector_file.write_text(DetectorConfig(model="m").model_dump_json(), encoding="utf-8")
+    detector_file.write_text(
+        DetectorConfig(model="m", judge=False).model_dump_json(), encoding="utf-8"
+    )
     config = RunConfig(
         name="unit",
         data_dir=str(tmp_path / "data"),
@@ -55,10 +59,8 @@ def test_a_one_arm_run_keeps_every_arm_in_the_summary_and_the_status(tmp_path, m
     inputs = tmp_path / "out" / "inputs" / "hiddenbench" / "single"
     inputs.mkdir(parents=True)
     (inputs / "q0001.json").write_text(request.model_dump_json(), encoding="utf-8")
-    model = asymmetric_model(public)
-    monkeypatch.setattr(
-        Detector, "default_client", staticmethod(lambda settings=None: as_client(model))
-    )
+    model = asymmetric_model()
+    monkeypatch.setattr(Detector, "default_client", staticmethod(lambda settings=None: model))
     with pytest.raises(ValueError, match="not an arm"):
         only_arm(config, "hiddenbench/other")
     narrowed = only_arm(config, "hiddenbench/single")
@@ -80,6 +82,6 @@ def test_a_one_arm_run_keeps_every_arm_in_the_summary_and_the_status(tmp_path, m
     report = status(config)
     assert "hiddenbench/single         1/1 done" in report
     assert "hiddenbench/multi          0/0 done" in report
-    expected = requests_per_debate(DetectorConfig(model="m"), 3)
+    expected = requests_per_debate(DetectorConfig(model="m", judge=False), 3)
     assert len(model.calls) == expected
     assert f"model replies: {expected} of about {expected} (100%)" in report

@@ -6,6 +6,7 @@ import asyncio
 import threading
 import time
 
+from ioc_radar.sessions import COMPLETED
 from tests.detection_fakes import debate
 from tests.unit.test_collector import Rig
 
@@ -38,11 +39,13 @@ async def test_stop_returns_within_the_bound_and_the_abandoned_run_writes_nothin
 
 
 async def test_a_run_that_finishes_within_the_bound_is_recorded():
+    # One round only (an ended session), so the call in flight is the whole run.
     r = Rig(detector_shutdown_seconds=5)
     r.detector.block = threading.Event()
     try:
         r.start("s1")
-        r.scope.events["s1"] = debate(["a", "b"], 2, session="s1")
+        r.store.apply_event(COMPLETED, "s1")
+        r.scope.events["s1"] = debate(["a", "b"], 1, session="s1")
         r.checker.start()
         await started(r)
         asyncio.get_running_loop().call_later(0.1, r.detector.block.set)

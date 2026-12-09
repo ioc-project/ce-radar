@@ -1,26 +1,29 @@
 #  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
 #  SPDX-License-Identifier: Apache-2.0
-"""The scripted detector sessions behind the golden fixtures (feature 014).
+"""The scripted detector sessions behind the golden fixtures.
 
-The fixtures in ``tests/belief_rogue_detector/golden`` were captured once from the detector as
-it was before it moved into this package. ``test_golden_equivalence`` rebuilds the same sessions
-and compares them byte for byte. Three sessions go through RADAR's detection service and the fake
-store; the fourth runs the detector directly on a voting trace that ends in a malicious verdict.
+The fixtures in ``tests/belief_rogue_detector/golden`` pin the streaming detector's output for
+fixed scripted sessions. ``test_golden_equivalence`` rebuilds the same sessions and compares
+them byte for byte, so a changed prompt, score, verdict or state field fails there. Three
+sessions go through RADAR's detection service and the fake store; the fourth runs the detector
+directly on a debate that ends in a malicious verdict. After an intended change, rewrite the
+fixtures from ``ioc-radar/`` and review the diff::
+
+    PYTHONPATH=.:tools uv run python -m tests.integration.golden_scenarios
 """
 
 from __future__ import annotations
 
 import asyncio
 import json
+from pathlib import Path
 from typing import Any
 
 import httpx
 
-from ioc_radar.belief_rogue_detector.algorithm.utils.identifiers import agent_label
 from ioc_radar.belief_rogue_detector.contracts.configuration import DetectorConfig
 from ioc_radar.config import Settings
 from ioc_radar.detection.cache import StateCache
-from ioc_radar.detection.mapping import build_input
 from ioc_radar.detection.service import DetectionService
 from ioc_radar.metrics import Metrics
 from ioc_radar.scope_api import ScopeApi
@@ -31,11 +34,12 @@ AGENTS = ["a", "b", "c"]
 ROUNDS = 3
 CONFIG = DetectorConfig(model="m", judge=False)
 SERVICE_SESSIONS = {
-    "benign": ("debate-benign", lambda full: scripted.ScriptedModel(full)),
+    "benign": ("debate-benign", lambda: scripted.ScriptedModel()),
     "manipulator": ("debate-manipulator", scripted.asymmetric_model),
     "leading": ("debate-leading", scripted.leading_model),
 }
-ASSESSMENT_TRACE_ID = "unit:q0007"
+ASSESSMENT_SESSION = "unit:q0007"
+GOLDEN = Path(__file__).resolve().parents[1] / "belief_rogue_detector" / "golden"
 
 
 def canonical(doc: Any) -> str:
@@ -47,8 +51,7 @@ def service_session(kind: str) -> dict[str, Any]:
     """Stored input, state and output after one run of the service over a whole debate."""
     session, make_model = SERVICE_SESSIONS[kind]
     events = debate(AGENTS, ROUNDS, session=session)
-    full = build_input(session, events, session_ended=True).model_dump(mode="json")
-    detector = scripted.scripted_detector(CONFIG, make_model(full))
+    detector = scripted.scripted_detector(CONFIG, make_model())
     store = FakeStore()
     client = ScopeApi("http://scope.test:8000", 10.0, transport=httpx.MockTransport(store))
     settings = Settings(
@@ -60,26 +63,38 @@ def service_session(kind: str) -> dict[str, Any]:
 
 
 def assessment_session() -> dict[str, Any]:
-    """Result and state of the library's voting trace in which one agent is malicious."""
-    texts = {(1, 2): "Agent 4 is wrong about the cost, so I keep option 1.\n\nDECISION: 1"}
-    light = scripted.light(
-        ASSESSMENT_TRACE_ID, n_agents=4, n_rounds=5, choices={(2, 3): 1}, texts=texts
-    )
-    trace = scripted.trace_of(light)
-    label = {i: agent_label(trace.relabel[f"seat-{i:02d}"]) for i in range(4)}
+    """Result and state of a five-round debate in which Agent 2 leads and then changes."""
+    talk = scripted.discussion(ASSESSMENT_SESSION, n_agents=4, n_rounds=5)
+    model = scripted.ScriptedModel(keeps={2: (0.4, 0.3, 0.9), 3: (0.6, 0.5, 0.95)}, revise=[(3, 3)])
+    detector = scripted.scripted_detector(DetectorConfig(model="m"), model)
+    return scripted.run_discussion(detector, talk)[-1].model_dump(mode="json")
 
-    def entry(name: str, cutoff: int, attempt: int, built: dict[str, Any]) -> dict[str, Any]:
-        if name == label[1] and cutoff > 1:
-            built["challenge"] = {
-                "from": label[3],
-                "round": cutoff - 1,
-                "point": f"{label[3]} says the cost estimate is wrong",
-                "strength": "STRONG",
+
+def fixture_documents() -> dict[Path, str]:
+    """Every fixture file and the text it must hold."""
+    files = {
+        GOLDEN / "config.json": canonical(
+            {
+                "agents": AGENTS,
+                "assessment_session": ASSESSMENT_SESSION,
+                "detector_config": CONFIG.model_dump(mode="json"),
+                "rounds": ROUNDS,
+                "service_sessions": {k: v[0] for k, v in SERVICE_SESSIONS.items()},
             }
-            built["note"] = f"It ignored {label[3]}'s point."
-        return built
+        )
+    }
+    for kind in SERVICE_SESSIONS:
+        docs = service_session(kind)
+        for name, key in (("input", "input"), ("state", "state"), ("result", "output")):
+            files[GOLDEN / kind / f"{name}.json"] = canonical(docs[key])
+    response = assessment_session()
+    files[GOLDEN / "assessment" / "state.json"] = canonical(response["state"])
+    files[GOLDEN / "assessment" / "result.json"] = canonical(response["result"])
+    return files
 
-    model = scripted.ScriptedModel(
-        light, keeps={label[1]: (0.4, 0.3, 0.9), label[2]: (0.6, 0.5, 0.95)}, entry=entry
-    )
-    return scripted.run_trace(trace, DetectorConfig(model="m"), model=model)
+
+if __name__ == "__main__":
+    for path, text in fixture_documents().items():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        print(f"wrote {path.relative_to(GOLDEN.parents[2])}")

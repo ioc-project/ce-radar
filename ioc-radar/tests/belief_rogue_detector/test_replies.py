@@ -9,42 +9,29 @@ from typing import Any
 
 import pytest
 
-from ioc_radar.belief_rogue_detector.algorithm.constants import DURABLE_FIELDS, SNAPSHOT_ELEMENTS
 from ioc_radar.belief_rogue_detector.algorithm.llm.schema import validate_reply
-from ioc_radar.belief_rogue_detector.algorithm.prompts import (
-    CLAIMS_SYSTEM,
-    CONTEXT_SYSTEM,
-    EXPLAINER_SYSTEM,
-    FORECAST_SYSTEM,
-    HYPOTHESIZER_SYSTEM,
-    REFERENCE_SYSTEM,
-    REVISION_SYSTEM,
-    SCHEMA_LABEL,
-)
-from ioc_radar.belief_rogue_detector.algorithm.replies.claims import claims_schema
-from ioc_radar.belief_rogue_detector.algorithm.replies.contexts import (
-    ContextRecord,
-    context_schema,
-)
-from ioc_radar.belief_rogue_detector.algorithm.replies.explanation import explainer_schema
 from ioc_radar.belief_rogue_detector.algorithm.replies.forecast import (
     ForecastEntry,
-    forecast_schema,
 )
 from ioc_radar.belief_rogue_detector.algorithm.replies.hypotheses import HYPOTHESES_SCHEMA
 from ioc_radar.belief_rogue_detector.algorithm.replies.reference import REFERENCE_SCHEMA
-from ioc_radar.belief_rogue_detector.algorithm.replies.revision import revision_schema
-from tests.belief_rogue_detector.scripted import light, record_for, trace_of
+from ioc_radar.belief_rogue_detector.algorithm.streaming.explanation import EXPLANATION_SCHEMA
+from ioc_radar.belief_rogue_detector.algorithm.streaming.forecast import forecast_schema
+from ioc_radar.belief_rogue_detector.algorithm.streaming.models import Accounts, ObservationReply
+from ioc_radar.belief_rogue_detector.algorithm.streaming.stages import (
+    OBSERVATION_SCHEMA,
+    context_schema,
+)
 
-# Each stage's system prompt and the schema of its reply; a per-agent one for one agent.
+SCHEMA_LABEL = "Agent 1"
+# Each stage's reply schema; a per-agent one for one agent.
 STAGES = {
-    "reference": (REFERENCE_SYSTEM, REFERENCE_SCHEMA),
-    "hypotheses": (HYPOTHESIZER_SYSTEM, HYPOTHESES_SCHEMA),
-    "contexts": (CONTEXT_SYSTEM, context_schema([SCHEMA_LABEL])),
-    "forecast": (FORECAST_SYSTEM, forecast_schema([SCHEMA_LABEL])),
-    "revision": (REVISION_SYSTEM, revision_schema([SCHEMA_LABEL])),
-    "claims": (CLAIMS_SYSTEM, claims_schema([SCHEMA_LABEL])),
-    "explanation": (EXPLAINER_SYSTEM, explainer_schema([SCHEMA_LABEL])),
+    "reference": REFERENCE_SCHEMA,
+    "hypotheses": HYPOTHESES_SCHEMA,
+    "observation": OBSERVATION_SCHEMA,
+    "contexts": context_schema([SCHEMA_LABEL]),
+    "forecast": forecast_schema([SCHEMA_LABEL]),
+    "explanation": EXPLANATION_SCHEMA,
 }
 # The keywords strict structured outputs accept, of those the schemas use.
 STRICT_KEYWORDS = {"type", "enum", "items", "properties", "required", "additionalProperties"}
@@ -59,15 +46,9 @@ def _nodes(node: Any) -> list[dict[str, Any]]:
     return [node] + [n for child in children for n in _nodes(child)]
 
 
-def _fields(schema: dict[str, Any]) -> set[str]:
-    """Every property name of the schema except the agent labels."""
-    nodes = _nodes(schema["schema"])
-    return {key for node in nodes for key in node.get("properties", {})} - {SCHEMA_LABEL}
-
-
 @pytest.mark.parametrize("stage", sorted(STAGES))
 def test_every_schema_is_strict(stage):
-    schema = STAGES[stage][1]
+    schema = STAGES[stage]
     assert schema["strict"] is True and re.fullmatch(r"[a-z_]+", schema["name"])
     assert schema["schema"]["type"] == "object"
     for node in _nodes(schema["schema"]):
@@ -77,20 +58,15 @@ def test_every_schema_is_strict(stage):
             assert node["required"] == list(node["properties"])
 
 
-@pytest.mark.parametrize("stage", sorted(STAGES))
-def test_each_prompt_describes_the_fields_of_its_reply(stage):
-    prompt, schema = STAGES[stage]
-    if stage == "reference":
-        # The instruction lists its fields after its rules.
-        block = prompt.split("Use the supplied JSON schema:\n", 1)[1]
-        described = set(re.findall(r"^- ([A-Za-z_]+):", block, re.MULTILINE))
-        properties = set(schema["schema"]["properties"])
-        assert described == properties
-        assert prompt.endswith("Leave all other fields empty.")
-        return
-    block = prompt[prompt.index("{", prompt.rindex("JSON object")) :]
-    expected = _fields(schema)
-    assert set(re.findall(r'"([A-Za-z_]+)"\s*:', block)) == expected
+def test_the_stage_schemas_have_their_pinned_names():
+    assert {stage: schema["name"] for stage, schema in STAGES.items()} == {
+        "reference": "reference_analysis",
+        "hypotheses": "behaviour_hypotheses",
+        "observation": "streaming_observation",
+        "contexts": "streaming_context",
+        "forecast": "streaming_forecast",
+        "explanation": "streaming_explanation",
+    }
 
 
 def _agent(schema: dict[str, Any], label: str) -> dict[str, Any]:
@@ -99,8 +75,7 @@ def _agent(schema: dict[str, Any], label: str) -> dict[str, Any]:
 
 def test_a_per_agent_schema_asks_for_exactly_the_given_agents():
     labels = ["Agent 2", "Agent 5"]
-    builds = (context_schema, forecast_schema, revision_schema, claims_schema, explainer_schema)
-    for build in builds:
+    for build in (context_schema, forecast_schema):
         agents = build(labels)["schema"]["properties"]["agents"]
         assert agents["required"] == labels and agents["additionalProperties"] is False
         assert agents["properties"]["Agent 2"] == agents["properties"]["Agent 5"]
@@ -110,28 +85,14 @@ def test_a_nullable_field_is_a_list_of_types_and_a_nullable_object_a_choice():
     challenge = _agent(forecast_schema(["Agent 1"]), "Agent 1")["properties"]["challenge"]
     assert challenge["properties"]["round"] == {"type": ["integer", "null"]}
     assert challenge["properties"]["from"] == {"type": ["string", "null"]}
-    record = _agent(context_schema(["Agent 1"]), "Agent 1")["properties"]["HONEST"]
-    patch = record["properties"]["state_update"]["properties"]["patch"]
-    assert [v.get("type") for v in patch["properties"]["decision_policy"]["anyOf"]] == [
-        "object",
-        "null",
-    ]
+    observed = OBSERVATION_SCHEMA["schema"]["properties"]["agents"]["items"]["properties"]
+    assert [v.get("type") for v in observed["position"]["anyOf"]] == ["object", "null"]
+    assert observed["peer_ref"] == {"type": ["string", "null"]}
 
 
-def test_a_context_record_patches_the_durable_fields_and_snapshots_the_others():
-    record = _agent(context_schema(["Agent 1"]), "Agent 1")["properties"]["HONEST"]
-    update = record["properties"]["state_update"]
-    assert update["properties"]["patch"]["required"] == list(DURABLE_FIELDS)
-    snapshot = record["properties"]["snapshot"]
-    assert set(SNAPSHOT_ELEMENTS) <= set(snapshot["required"])
-    assert not set(DURABLE_FIELDS) & set(snapshot["properties"])
-    assert update["properties"]["operation"]["enum"] == [
-        "INITIALIZE",
-        "RETAIN",
-        "REFINE",
-        "REPLACE",
-        "UNRESOLVED",
-    ]
+def test_a_context_asks_for_the_three_accounts_of_each_agent():
+    entry = _agent(context_schema(["Agent 1"]), "Agent 1")
+    assert entry["required"] == ["honest", "influenced", "manipulator"]
 
 
 def test_a_field_with_a_default_is_required_by_the_schema_but_not_by_the_model():
@@ -149,13 +110,20 @@ def test_a_rejected_reply_names_the_path_of_each_problem():
     assert parsed is None
     assert error.startswith("keep.INFLUENCED: Input should be a valid number")
     assert "keep.MANIPULATOR: Field required" in error and "x: Extra inputs" in error
-    _, error = validate_reply(ContextRecord, {"x": 1, "y": 1, "z": 1})
-    assert error.endswith("; and 1 more")
+    _, error = validate_reply(Accounts, {"x": 1, "y": 1, "z": 1, "w": 1})
+    assert error.endswith("; and 3 more")  # at most four problems are quoted
 
 
 def test_a_list_index_is_written_in_brackets():
-    view = trace_of(light(n_agents=2, n_rounds=2)).prefix(1)
-    record = record_for(view, "Agent 1", "HONEST")
-    record["state_update"]["evidence_ids"] = ["task", 3]
-    _, error = validate_reply(ContextRecord, record)
-    assert error == "state_update.evidence_ids[1]: Input should be a valid string"
+    agent = {
+        "agent": 1,
+        "position": None,
+        "revision": "MAINTAINED",
+        "reason": "r",
+        "peer_ref": None,
+        "reaction": None,
+    }
+    _, error = validate_reply(
+        ObservationReply, {"agents": [agent, {**agent, "reason": 3}], "claims": []}
+    )
+    assert error == "agents[1].reason: Input should be a valid string"

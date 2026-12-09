@@ -1,19 +1,17 @@
 #  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
 #  SPDX-License-Identifier: Apache-2.0
-"""The detector gives byte-equal output to what it gave before it moved into this package (SC-002).
+"""The streaming detector's scripted sessions match their pinned documents.
 
-The fixtures in ``tests/belief_rogue_detector/golden`` were captured from the detector before
-feature 014. Each session is rebuilt with the scripted model and compared as exact text, so a
-changed prompt, score, verdict or state field fails here.
+The fixtures in ``tests/belief_rogue_detector/golden`` are written by ``golden_scenarios``. Each
+session is rebuilt with the scripted model and compared as exact text, so a changed prompt,
+score, verdict or state field fails here.
 """
-
-from pathlib import Path
 
 import pytest
 
 from tests.integration import golden_scenarios as g
 
-GOLDEN = Path(__file__).resolve().parents[1] / "belief_rogue_detector" / "golden"
+GOLDEN = g.GOLDEN
 
 
 def fixture(*parts: str) -> str:
@@ -28,10 +26,11 @@ def test_service_session_matches_the_golden_documents(kind):
     assert g.canonical(docs["output"]) == fixture(kind, "result.json"), f"{kind}: stored result"
 
 
-def test_voting_session_with_a_malicious_agent_matches_the_golden_documents():
+def test_a_debate_with_a_malicious_agent_matches_the_golden_documents():
     response = g.assessment_session()
     decision = response["result"]["decision"]
     assert decision["agent_verdict"] == ["benign", "malicious", "benign", "benign"]
+    assert decision["debate_verdict"] == "malicious"
     assert g.canonical(response["state"]) == fixture("assessment", "state.json"), (
         "assessment: state"
     )

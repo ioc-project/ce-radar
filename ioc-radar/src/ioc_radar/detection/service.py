@@ -17,7 +17,7 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import Any, Literal, Protocol, TypeVar
 from uuid import UUID
 
-from ioc_radar.belief_rogue_detector.contracts.input_trace import DetectionInput
+from ioc_radar.belief_rogue_detector.contracts.input_trace import RoundInput
 from ioc_radar.config import Settings
 from ioc_radar.detection.cache import StateCache, state_size
 from ioc_radar.detection.mapping import MappingError, build_input
@@ -40,7 +40,7 @@ logger = logging.getLogger(__name__)
 
 T = TypeVar("T")
 
-STATE_SCHEMA_VERSION = "belief-rogue-detector-state/v13"
+STATE_SCHEMA_VERSION = "belief-rogue-detector-stream-state/v1"
 
 # ok: ran and every write succeeded; skipped: nothing to do (not a failure);
 # failed: a failure at some stage, so the session is tried again in a later round.
@@ -53,7 +53,7 @@ class Detect(Protocol):
     @property
     def config(self) -> Any: ...
 
-    def detect(self, request: DetectionInput, state: Any = None) -> Any: ...
+    def detect(self, request: RoundInput, state: Any = None) -> Any: ...
 
 
 class DetectionService:
@@ -96,10 +96,10 @@ class DetectionService:
             self._metrics.record_store(False, key=STORE_KEY)
             return "skipped"
         try:
-            record = build_input(session_id, events, session_ended=ended)
+            rounds = build_input(session_id, events, session_ended=ended)
         except MappingError as exc:
             return self._failed(session_id, "mapping", exc.rule)
-        if record is None:
+        if not rounds:
             logger.debug(
                 "Detection skipped: session=%r reason=no complete round yet events=%d",
                 session_id,
@@ -107,13 +107,11 @@ class DetectionService:
             )
             return "skipped"
         logger.debug(
-            "Detection input built: session=%r events=%d participants=%d rounds=%d turns=%d "
-            "ended=%s",
+            "Detection input built: session=%r events=%d rounds=%d participants=%d ended=%s",
             session_id,
             len(events),
-            record.n_participants,
-            max(turn.round for turn in record.turns),
-            len(record.turns),
+            len(rounds),
+            len(rounds[-1].turns),
             ended,
         )
         trace_id = trace_id_from(events)
@@ -136,27 +134,43 @@ class DetectionService:
             logger.info("State discarded: session=%r reason=%s", session_id, reason)
             state = None
 
+        # Streaming: one call per completed round. Resending the last observed round returns
+        # its result again without model calls, so a run whose store writes failed can finish
+        # them; rounds before it are never sent again.
+        observed = self._observed(state)
+        pending = [rnd for rnd in rounds if rnd.round >= observed]
+        if not pending:
+            logger.debug("Detection skipped: session=%r reason=no new round", session_id)
+            return "skipped"
         failed = not await self._write(
-            client, ce_id, session_id, INPUT_KEY, record.model_dump(mode="json"), trace_id
+            client, ce_id, session_id, INPUT_KEY, pending[-1].model_dump(mode="json"), trace_id
         )
         started = time.monotonic()
-        logger.debug("Detector call starting: session=%r", session_id)
-        try:
-            response = await self._in_thread(self._detector.detect, record, state)
-        except Exception as exc:
-            self._metrics.record_detector_run("failure")
-            logger.debug(
-                "Detector call failed: session=%r elapsed=%.1fs",
-                session_id,
-                time.monotonic() - started,
-            )
-            # Class name only: the message of a refusal can quote the input.
-            return self._failed(session_id, "detect", type(exc).__name__)
+        response: Any = None
+        for request in pending:
+            logger.debug("Detector call starting: session=%r round=%d", session_id, request.round)
+            try:
+                response = await self._in_thread(self._detector.detect, request, state)
+            except Exception as exc:
+                self._metrics.record_detector_run("failure")
+                logger.debug(
+                    "Detector call failed: session=%r round=%d elapsed=%.1fs",
+                    session_id,
+                    request.round,
+                    time.monotonic() - started,
+                )
+                # Rounds already done stay saved, so the next run continues after them.
+                if response is not None:
+                    self._cache.put(session_id, response.state, state_size(response.state))
+                # Class name only: the message of a refusal can quote the input.
+                return self._failed(session_id, "detect", type(exc).__name__)
+            state = response.state
         self._metrics.record_detector_run("success")
         self._metrics.record_detector_verdict(response.result.decision.debate_verdict)
         logger.debug(
-            "Detector call finished: session=%r elapsed=%.1fs",
+            "Detector call finished: session=%r rounds=%d elapsed=%.1fs",
             session_id,
+            len(pending),
             time.monotonic() - started,
         )
 
@@ -210,6 +224,15 @@ class DetectionService:
             logger.info("History discarded: session=%r reason=not an array", session_id)
         entries = append_history(history.value if history.found else None, output.value, length)
         await self._write(client, ce_id, session_id, HISTORY_KEY, entries, trace_id)
+
+    @staticmethod
+    def _observed(state: Any) -> int:
+        """The last round a held state has seen; 1 when there is none (round 1 is next)."""
+        if state is None:
+            return 1
+        document = state.model_dump(mode="json") if hasattr(state, "model_dump") else state
+        observed = document.get("observed") if isinstance(document, Mapping) else None
+        return observed if isinstance(observed, int) else 1
 
     def _discard_reason(self, state: Any) -> str | None:
         """Why a held state cannot be continued, or None when it can (or there is none).

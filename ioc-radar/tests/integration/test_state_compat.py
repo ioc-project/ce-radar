@@ -1,9 +1,10 @@
 #  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
 #  SPDX-License-Identifier: Apache-2.0
-"""A state document saved before the detector moved into this package still resumes (FR-014).
+"""A saved state of the current protocol resumes; one of an earlier protocol restarts the session.
 
-The saved state is the golden fixture captured from the earlier code. The store layout is the one
-RADAR uses, and a state of the earlier protocol (v12) is still discarded so the session restarts.
+The saved state is the golden fixture of the streaming detector. The store layout is the one
+RADAR uses, and a state of the earlier whole-trace protocol (v13) is still discarded so the
+session restarts from round 1.
 """
 
 import json
@@ -15,7 +16,6 @@ import pytest
 
 from ioc_radar.config import Settings
 from ioc_radar.detection.cache import StateCache
-from ioc_radar.detection.mapping import build_input
 from ioc_radar.detection.service import DetectionService
 from ioc_radar.metrics import Metrics
 from ioc_radar.scope_api import ScopeApi
@@ -36,8 +36,7 @@ def run_to_round_four(state: dict[str, Any] | None) -> tuple[FakeStore, Any, str
     import asyncio
 
     events = debate(g.AGENTS, g.ROUNDS + 1, session=SESSION)
-    full = build_input(SESSION, events, session_ended=False).model_dump(mode="json")
-    model = g.scripted.asymmetric_model(full)
+    model = g.scripted.asymmetric_model()
     detector = g.scripted.scripted_detector(g.CONFIG, model)
     store = FakeStore()
     if state is not None:
@@ -61,30 +60,30 @@ def run_to_round_four(state: dict[str, Any] | None) -> tuple[FakeStore, Any, str
 
 def test_the_fixture_is_a_current_protocol_state():
     state = saved_state()
-    assert state["schema_version"] == "belief-rogue-detector-state/v13"
+    assert state["schema_version"] == "belief-rogue-detector-stream-state/v1"
     assert state["observed"] == g.ROUNDS
 
 
-def test_a_state_saved_before_the_move_is_resumed_not_restarted():
+def test_a_saved_state_is_resumed_not_restarted():
     _, fresh_model, fresh_outcome = run_to_round_four(None)
     store, resumed_model, outcome = run_to_round_four(saved_state())
     assert fresh_outcome == outcome == "ok"
     new_state = store.by_kind("state")[-1]["value"]
     assert new_state["observed"] == g.ROUNDS + 1
     assert store.by_kind("output")[-1]["value"]["decision"]["round"] == g.ROUNDS + 1
-    # Resuming at round 3 asks the model for fewer rounds' work than starting from round 1.
+    # Resuming at round 3 sends the model only round 4's work; starting over does all four.
     assert 0 < len(resumed_model.calls) < len(fresh_model.calls)
 
 
-def test_a_v12_state_is_discarded_and_the_session_starts_over():
-    old = {**saved_state(), "schema_version": "belief-rogue-detector-state/v12"}
+def test_a_whole_trace_v13_state_is_discarded_and_the_session_starts_over():
+    old = {**saved_state(), "schema_version": "belief-rogue-detector-state/v13"}
     _, fresh_model, _ = run_to_round_four(None)
     store, model, outcome = run_to_round_four(old)
     assert outcome == "ok"
-    assert store.by_kind("state")[-1]["value"]["schema_version"].endswith("/v13")
+    assert store.by_kind("state")[-1]["value"]["schema_version"].endswith("-state/v1")
     assert len(model.calls) == len(fresh_model.calls)  # the whole session was worked again
 
 
-@pytest.mark.parametrize("version", ["belief-rogue-detector-state/v13"])
+@pytest.mark.parametrize("version", ["belief-rogue-detector-stream-state/v1"])
 def test_the_pinned_state_version_string_is_unchanged(version):
     assert saved_state()["schema_version"] == version

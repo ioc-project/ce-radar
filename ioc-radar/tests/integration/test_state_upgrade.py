@@ -6,7 +6,7 @@ from tests.detection_fakes import PREVIOUS_NAMESPACE, debate, state_doc
 from tests.unit.test_collector import Rig
 
 
-async def test_a_saved_v12_state_is_discarded_and_the_session_is_detected_again():
+async def test_a_saved_v13_state_is_discarded_and_the_session_is_detected_again():
     rig = Rig()
     try:
         rig.start("s1")
@@ -14,7 +14,7 @@ async def test_a_saved_v12_state_is_discarded_and_the_session_is_detected_again(
         await rig.checker.run_round()
         # What the previous version left in the store: a state of the earlier envelope.
         (item,) = rig.scope.stored_by_kind("state")
-        item["value"] = {**state_doc(2, "s1"), "schema_version": "belief-rogue-detector-state/v12"}
+        item["value"] = {**state_doc(2, "s1"), "schema_version": "belief-rogue-detector-state/v13"}
         rig.cache.discard("s1")  # a restarted instance holds nothing in memory
         # An item of the layout of earlier versions (base namespace, fixed key) must be ignored.
         legacy = rig.scope.stored_write(
@@ -31,10 +31,11 @@ async def test_a_saved_v12_state_is_discarded_and_the_session_is_detected_again(
         rig.scope.events["s1"] = debate(["a", "b"], 3, session="s1")
         await rig.checker.run_round()
 
-        request, state = rig.detector.calls[-1]
-        assert request.n_rounds == 3 and state is None
+        # The earlier-protocol state is dropped: the session restarts from round 1.
+        assert [c[0].round for c in rig.detector.calls[-3:]] == [1, 2, 3]
+        assert rig.detector.calls[-3][1] is None
         (state,) = rig.scope.stored_by_kind("state")
-        assert state["value"]["schema_version"].endswith("/v13")
+        assert state["value"]["schema_version"].endswith("-state/v1")
         assert state["namespace"] == "ioc.ce.radar.state" and state["key"] == "s1"
         assert legacy in rig.scope.stored  # the old-layout item is left alone
         assert len(rig.scope.writes_of("output")) == outputs_before + 1

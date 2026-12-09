@@ -13,12 +13,12 @@ import logging
 from collections import OrderedDict
 from typing import Any
 
-from ioc_radar.belief_rogue_detector.contracts.state import SessionState
+from ioc_radar.belief_rogue_detector.contracts.state import StreamingState
 
 logger = logging.getLogger(__name__)
 
 
-def state_size(state: SessionState) -> int:
+def state_size(state: StreamingState) -> int:
     return len(state.model_dump_json().encode())
 
 

@@ -1,6 +1,6 @@
 #  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
 #  SPDX-License-Identifier: Apache-2.0
-"""Write the JSON Schemas of the public contracts: the input, the session state, the result.
+"""Write the JSON Schemas of the public contracts: round input, streaming state and result.
 
 A developer tool. The package ships the files it writes, in
 ``ioc_radar.belief_rogue_detector/contracts/schemas/``, and a test fails while one differs from the
@@ -20,7 +20,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
-from ioc_radar.belief_rogue_detector import DetectionInput, DetectionResult, SessionState
+from ioc_radar.belief_rogue_detector import DetectionResult, RoundInput, StreamingState
 
 SCHEMAS = (
     Path(__file__).resolve().parents[3]
@@ -30,8 +30,8 @@ SCHEMAS = (
     / "contracts"
     / "schemas"
 )
-INPUT_SCHEMA = SCHEMAS / "detection-input.v5.schema.json"
-STATE_SCHEMA = SCHEMAS / "session-state.v13.schema.json"
+INPUT_SCHEMA = SCHEMAS / "round-input.v1.schema.json"
+STATE_SCHEMA = SCHEMAS / "streaming-state.v1.schema.json"
 RESULT_SCHEMA = SCHEMAS / "detection-result.v6.schema.json"
 
 # The state fields a caller may read or check; every other field is the detector's memory.
@@ -41,7 +41,7 @@ STATE_ENVELOPE = (
     "observed",
     "config",
     "fingerprint",
-    "prefix_sha256",
+    "round_sha256",
 )
 OPAQUE = "Internal; store and return unchanged."
 
@@ -50,21 +50,17 @@ def input_schema() -> str:
     """Render the input's JSON Schema as the shipped file's text.
 
     Returns:
-        The draft 2020-12 schema of what ``Detector.detect`` validates as its request: the
-        structure only, with a pointer to the rules that span fields.
+        The draft 2020-12 schema of what ``Detector.detect`` validates as its request. It
+        checks structure only; the rules that span fields are checked by the detector.
     """
-    schema = DetectionInput.model_json_schema(mode="validation")
-    schema["description"] += (
-        "\n\nThis schema checks structure only. The detector also checks the rules that span"
-        " fields and calls, R1-R2 and P1-P2 of the README's Input section."
-    )
+    schema = RoundInput.model_json_schema(mode="validation")
     return _render(schema)
 
 
 def state_schema() -> str:
     """Render the session state's envelope schema as the shipped file's text.
 
-    The identity fields in ``STATE_ENVELOPE`` keep their schema from ``SessionState``; every
+    The identity fields in ``STATE_ENVELOPE`` keep their schema from ``StreamingState``; every
     other field becomes an opaque value of the same JSON type, and the definitions only those
     fields used are dropped.
 
@@ -72,21 +68,16 @@ def state_schema() -> str:
         The draft 2020-12 schema every state the detector writes satisfies.
 
     Raises:
-        ValueError: ``STATE_ENVELOPE`` names a field ``SessionState`` does not have.
+        ValueError: ``STATE_ENVELOPE`` names a field ``StreamingState`` does not have.
     """
-    missing = set(STATE_ENVELOPE) - set(SessionState.model_fields)
+    missing = set(STATE_ENVELOPE) - set(StreamingState.model_fields)
     if missing:
-        raise ValueError(f"SessionState has no fields {sorted(missing)}")
-    schema = SessionState.model_json_schema(mode="serialization")
-    schema["description"] += (
-        "\n\nThis schema types the envelope only: "
-        + ", ".join(f"``{name}``" for name in STATE_ENVELOPE)
-        + ". Every other field is internal: store and return it unchanged."
-    )
+        raise ValueError(f"StreamingState has no fields {sorted(missing)}")
+    schema = StreamingState.model_json_schema(mode="serialization")
     properties = schema["properties"]
     for name, field in properties.items():
         if name not in STATE_ENVELOPE:
-            kept = {key: field[key] for key in ("title", "type") if key in field}
+            kept = {key: field[key] for key in ("type",) if key in field}
             properties[name] = {**kept, "description": OPAQUE}
     definitions = schema.pop("$defs", {})
     reachable: set[str] = set()

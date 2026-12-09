@@ -23,7 +23,10 @@ async def test_after_a_restart_the_state_is_read_once_from_the_store_and_used():
             await second.checker.run_round()
             assert first.scope.reads_of("state") - reads_before == 1
             request, state = second.detector.calls[0]
-            assert request.n_rounds == 3  # every round, re-collected from the beginning
+            # Events are re-collected from the beginning, but the saved state means only the
+            # last observed round (resent) and the new one go to the detector.
+            assert [c[0].round for c in second.detector.calls] == [2, 3]
+            assert request.round == 2
             assert state == state_doc(2, "s1")
         finally:
             await second.checker.aclose()

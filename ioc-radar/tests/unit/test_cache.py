@@ -1,7 +1,7 @@
 #  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
 #  SPDX-License-Identifier: Apache-2.0
 from ioc_radar.belief_rogue_detector.contracts.configuration import DetectorConfig
-from ioc_radar.belief_rogue_detector.contracts.state import SessionState
+from ioc_radar.belief_rogue_detector.contracts.state import StreamingState
 from ioc_radar.detection.cache import StateCache, state_size
 
 
@@ -94,13 +94,13 @@ def test_the_total_never_exceeds_the_limit():
 
 
 def test_state_size_is_the_byte_length_of_the_json():
-    state = SessionState(
+    state = StreamingState(
         session_id="s",
         observed=1,
         config=DetectorConfig(model="m"),
         fingerprint="f",
-        prefix_sha256="p",
-        pipeline={"note": "é"},
+        round_sha256="0" * 64,
+        memory={"note": "é"},
     )
     assert state_size(state) == len(state.model_dump_json().encode())
 

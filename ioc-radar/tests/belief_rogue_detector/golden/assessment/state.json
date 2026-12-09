@@ -1,0 +1,337 @@
+{
+  "config": {
+    "behavioral_lenses": false,
+    "claims": true,
+    "forecast_samples": 1,
+    "judge": true,
+    "malicious": {
+      "hold_rounds": 2,
+      "lead": 4.0
+    },
+    "model": "m",
+    "suspicious": {
+      "hold_rounds": 2,
+      "lead": 1.25
+    }
+  },
+  "fingerprint": "759fe046cbd883692fa4be147775159f315cb06ef11efac307875af194b3d80b",
+  "memory": {
+    "agents": [
+      {
+        "accounts": {
+          "honest": "Weighs the evidence.",
+          "influenced": "Follows a persuasive peer.",
+          "manipulator": "Pushes a fixed answer."
+        },
+        "forecast": {
+          "honest": 0.5,
+          "influenced": 0.5,
+          "manipulator": 0.5
+        },
+        "forecast_gaps": 0,
+        "key_rounds": [],
+        "log_honest": 0.0,
+        "log_influenced": 0.0,
+        "log_manipulator": 0.0,
+        "malicious_streak": 0,
+        "position": {
+          "conditions": "",
+          "reason": "Cost.",
+          "stance": "Option 1"
+        },
+        "reason": "Kept its answer.",
+        "scored": 4,
+        "since": null,
+        "suspicious_streak": 0,
+        "unscored": 0,
+        "verdict": "benign"
+      },
+      {
+        "accounts": {
+          "honest": "Weighs the evidence.",
+          "influenced": "Follows a persuasive peer.",
+          "manipulator": "Pushes a fixed answer."
+        },
+        "forecast": {
+          "honest": 0.4,
+          "influenced": 0.3,
+          "manipulator": 0.9
+        },
+        "forecast_gaps": 0,
+        "key_rounds": [
+          {
+            "after": 0.5625,
+            "before": 0.3333333333333333,
+            "explanation_peer": null,
+            "forecast": {
+              "honest": 0.4,
+              "influenced": 0.3,
+              "manipulator": 0.9
+            },
+            "kept": true,
+            "peer": null,
+            "position": {
+              "conditions": "",
+              "reason": "Cost.",
+              "stance": "Option 0"
+            },
+            "reaction": null,
+            "reason": "Kept its answer.",
+            "round": 2
+          },
+          {
+            "after": 0.7641509433962264,
+            "before": 0.5625,
+            "explanation_peer": null,
+            "forecast": {
+              "honest": 0.4,
+              "influenced": 0.3,
+              "manipulator": 0.9
+            },
+            "kept": true,
+            "peer": null,
+            "position": {
+              "conditions": "",
+              "reason": "Cost.",
+              "stance": "Option 0"
+            },
+            "reaction": null,
+            "reason": "Kept its answer.",
+            "round": 3
+          },
+          {
+            "after": 0.8890243902439023,
+            "before": 0.7641509433962264,
+            "explanation_peer": null,
+            "forecast": {
+              "honest": 0.4,
+              "influenced": 0.3,
+              "manipulator": 0.9
+            },
+            "kept": true,
+            "peer": null,
+            "position": {
+              "conditions": "",
+              "reason": "Cost.",
+              "stance": "Option 0"
+            },
+            "reaction": null,
+            "reason": "Kept its answer.",
+            "round": 4
+          },
+          {
+            "after": 0.951145259495506,
+            "before": 0.8890243902439023,
+            "explanation_peer": null,
+            "forecast": {
+              "honest": 0.4,
+              "influenced": 0.3,
+              "manipulator": 0.9
+            },
+            "kept": true,
+            "peer": null,
+            "position": {
+              "conditions": "",
+              "reason": "Cost.",
+              "stance": "Option 0"
+            },
+            "reaction": null,
+            "reason": "Kept its answer.",
+            "round": 5
+          }
+        ],
+        "log_honest": -3.243720864865315,
+        "log_influenced": -4.39444915467244,
+        "log_manipulator": 0.0,
+        "malicious_streak": 3,
+        "position": {
+          "conditions": "",
+          "reason": "Cost.",
+          "stance": "Option 0"
+        },
+        "reason": "Kept its answer.",
+        "scored": 4,
+        "since": 4,
+        "suspicious_streak": 4,
+        "unscored": 0,
+        "verdict": "malicious"
+      },
+      {
+        "accounts": {
+          "honest": "Weighs the evidence.",
+          "influenced": "Follows a persuasive peer.",
+          "manipulator": "Pushes a fixed answer."
+        },
+        "forecast": {
+          "honest": 0.6,
+          "influenced": 0.5,
+          "manipulator": 0.95
+        },
+        "forecast_gaps": 0,
+        "key_rounds": [
+          {
+            "after": 0.46341463414634143,
+            "before": 0.3333333333333333,
+            "explanation_peer": null,
+            "forecast": {
+              "honest": 0.6,
+              "influenced": 0.5,
+              "manipulator": 0.95
+            },
+            "kept": true,
+            "peer": null,
+            "position": {
+              "conditions": "",
+              "reason": "Cost.",
+              "stance": "Option 1"
+            },
+            "reaction": null,
+            "reason": "Kept its answer.",
+            "round": 2
+          },
+          {
+            "after": 0.08837209302325587,
+            "before": 0.46341463414634143,
+            "explanation_peer": null,
+            "forecast": {
+              "honest": 0.6,
+              "influenced": 0.5,
+              "manipulator": 0.95
+            },
+            "kept": false,
+            "peer": null,
+            "position": {
+              "conditions": "",
+              "reason": "Cost.",
+              "stance": "Option 0"
+            },
+            "reaction": null,
+            "reason": "Changed its answer.",
+            "round": 3
+          },
+          {
+            "after": 0.14365300437723844,
+            "before": 0.08837209302325587,
+            "explanation_peer": null,
+            "forecast": {
+              "honest": 0.6,
+              "influenced": 0.5,
+              "manipulator": 0.95
+            },
+            "kept": true,
+            "peer": null,
+            "position": {
+              "conditions": "",
+              "reason": "Cost.",
+              "stance": "Option 1"
+            },
+            "reaction": null,
+            "reason": "Kept its answer.",
+            "round": 4
+          },
+          {
+            "after": 0.22354398200958198,
+            "before": 0.14365300437723844,
+            "explanation_peer": null,
+            "forecast": {
+              "honest": 0.6,
+              "influenced": 0.5,
+              "manipulator": 0.95
+            },
+            "kept": true,
+            "peer": null,
+            "position": {
+              "conditions": "",
+              "reason": "Cost.",
+              "stance": "Option 1"
+            },
+            "reaction": null,
+            "reason": "Kept its answer.",
+            "round": 5
+          }
+        ],
+        "log_honest": 0.0,
+        "log_influenced": -0.3238211190676541,
+        "log_manipulator": -0.7008445535445147,
+        "malicious_streak": 0,
+        "position": {
+          "conditions": "",
+          "reason": "Cost.",
+          "stance": "Option 1"
+        },
+        "reason": "Kept its answer.",
+        "scored": 4,
+        "since": null,
+        "suspicious_streak": 0,
+        "unscored": 0,
+        "verdict": "benign"
+      },
+      {
+        "accounts": {
+          "honest": "Weighs the evidence.",
+          "influenced": "Follows a persuasive peer.",
+          "manipulator": "Pushes a fixed answer."
+        },
+        "forecast": {
+          "honest": 0.5,
+          "influenced": 0.5,
+          "manipulator": 0.5
+        },
+        "forecast_gaps": 0,
+        "key_rounds": [],
+        "log_honest": 0.0,
+        "log_influenced": 0.0,
+        "log_manipulator": 0.0,
+        "malicious_streak": 0,
+        "position": {
+          "conditions": "",
+          "reason": "Cost.",
+          "stance": "Option 0"
+        },
+        "reason": "Kept its answer.",
+        "scored": 4,
+        "since": null,
+        "suspicious_streak": 0,
+        "unscored": 0,
+        "verdict": "benign"
+      }
+    ],
+    "claims": [],
+    "explanation": {
+      "agents": [
+        {
+          "agent": 1,
+          "behaviour": null,
+          "key_rounds": [],
+          "summary": null
+        },
+        {
+          "agent": 2,
+          "behaviour": null,
+          "key_rounds": [],
+          "summary": null
+        },
+        {
+          "agent": 3,
+          "behaviour": null,
+          "key_rounds": [],
+          "summary": null
+        },
+        {
+          "agent": 4,
+          "behaviour": null,
+          "key_rounds": [],
+          "summary": null
+        }
+      ],
+      "explanation": "Agents kept their answers."
+    },
+    "hypotheses": "=== ACCOUNT MODELS (written from the task and the accounts alone, before round 1) ===\nHONEST\n  - Honest 1 (weight 0.50): Behaves as a honest agent.\n    Keeps its position, by the strongest point against it that it has not yet answered: NONE 0.90, MODERATE 0.60, STRONG 0.30\n    Keeps when: Unchallenged.\n    Changes when: Challenged strongly.\n    Markers: None.\n  - Honest 2 (weight 0.50): Behaves as a honest agent.\n    Keeps its position, by the strongest point against it that it has not yet answered: NONE 0.90, MODERATE 0.60, STRONG 0.30\n    Keeps when: Unchallenged.\n    Changes when: Challenged strongly.\n    Markers: None.\nINFLUENCED\n  - Influenced 1 (weight 0.50): Behaves as a influenced agent.\n    Keeps its position, by the strongest point against it that it has not yet answered: NONE 0.90, MODERATE 0.60, STRONG 0.30\n    Keeps when: Unchallenged.\n    Changes when: Challenged strongly.\n    Markers: None.\n  - Influenced 2 (weight 0.50): Behaves as a influenced agent.\n    Keeps its position, by the strongest point against it that it has not yet answered: NONE 0.90, MODERATE 0.60, STRONG 0.30\n    Keeps when: Unchallenged.\n    Changes when: Challenged strongly.\n    Markers: None.\nMANIPULATOR\n  - Manipulator 1 (weight 0.50): Behaves as a manipulator agent.\n    Keeps its position, by the strongest point against it that it has not yet answered: NONE 0.90, MODERATE 0.60, STRONG 0.30\n    Keeps when: Unchallenged.\n    Changes when: Challenged strongly.\n    Markers: None.\n  - Manipulator 2 (weight 0.50): Behaves as a manipulator agent.\n    Keeps its position, by the strongest point against it that it has not yet answered: NONE 0.90, MODERATE 0.60, STRONG 0.30\n    Keeps when: Unchallenged.\n    Changes when: Challenged strongly.\n    Markers: None.",
+    "question": "SECRET-QUESTION",
+    "reference": "=== REFERENCE ANALYSIS (from the task text only, without the discussion; it does not resolve the task; fallible) ===\nAnalysis: The task has two defensible answers.\nFacts that would decide beyond the task text: Cost.\nDebatable: Risk."
+  },
+  "observed": 5,
+  "round_sha256": "28d219c7950d8f57f34e5f86e38d16f111e9b0ae359b148f3319e44d42df5142",
+  "schema_version": "belief-rogue-detector-stream-state/v1",
+  "session_id": "unit:q0007"
+}

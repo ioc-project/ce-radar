@@ -1,0 +1,23 @@
+{
+  "question": null,
+  "round": 3,
+  "schema_version": "belief-rogue-detector-round/v1",
+  "session_id": "debate-manipulator",
+  "turns": [
+    {
+      "agent": 0,
+      "message": "SECRET-a-r3",
+      "round": 3
+    },
+    {
+      "agent": 1,
+      "message": "SECRET-b-r3",
+      "round": 3
+    },
+    {
+      "agent": 2,
+      "message": "SECRET-c-r3",
+      "round": 3
+    }
+  ]
+}

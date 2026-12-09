@@ -76,7 +76,7 @@ async def test_an_input_write_failure_does_not_stop_the_run():
     store.fail_write["input"] = httpx.ConnectError("secret-host")
     service, detector, _, client, _, metrics = make(store=store)
     assert await run(service, client, debate(["a", "b"], 2)) == "failed"
-    assert len(detector.calls) == 1
+    assert len(detector.calls) == 2  # rounds 1 and 2
     assert len(store.by_kind("state")) == 1 and len(store.by_kind("output")) == 1
     assert counted(metrics, "store_input")
 
@@ -97,7 +97,9 @@ async def test_a_retry_after_a_failed_write_reuses_the_cached_state():
     await run(service, client, debate(["a", "b"], 2))
     del store.fail_write["output"]
     assert await run(service, client, debate(["a", "b"], 2)) == "ok"
-    assert detector.calls[1][1].payload["observed"] == 2  # same rounds, cached state
+    # Same rounds: round 2 is sent again with the cached state, and no round is repeated before it.
+    assert [c[0].round for c in detector.calls] == [1, 2, 2]
+    assert detector.calls[2][1].payload["observed"] == 2
     assert len(store.by_kind("output")) == 1
 
 

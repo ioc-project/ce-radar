@@ -150,7 +150,7 @@ async def test_an_identical_rerun_still_appends():
     assert history_of(store) == [result(2), result(2)]
 
 
-@pytest.mark.parametrize("session", ["a:b", "a/b", "a b", "history", "x" * 300])
+@pytest.mark.parametrize("session", ["a:b", "a/b", "a b", "history", "x" * 256])
 async def test_any_session_id_is_the_history_key_unchanged(session):
     service, store, client, *_ = build()
     await detect(service, client, 2, session)
