@@ -1,6 +1,6 @@
 [project]
 name = "ioc-radar"
-version = "0.1.0"
+version = "1.0.0"
 description = "FastAPI service that tracks sessions from event exporter callbacks, collects their events from the SCOPE API (through ioc-scope-client) and exposes /health and /metrics"
 requires-python = ">=3.13"
 license = "Apache-2.0"
