@@ -30,7 +30,7 @@ jobs:
       run:
         working-directory: ioc-radar
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
       - run: uv sync --frozen
       - run: uv run ruff check .
@@ -42,7 +42,7 @@ jobs:
     name: no reference to the previous name or the removed techniques repository
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: scripts/bash/test-check-no-old-name.sh
       - run: scripts/bash/check-no-old-name.sh
 
@@ -50,7 +50,7 @@ jobs:
     name: Copyright and SPDX header on every source file
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: scripts/bash/test-check-license-headers.sh
       - run: scripts/bash/check-license-headers.sh
 
@@ -61,7 +61,7 @@ jobs:
       run:
         working-directory: mad_attack_env
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
       - run: uv sync --frozen
       # ruff runs in lint.yml: the project sets no rules, so the repository-wide check
@@ -79,7 +79,7 @@ jobs:
     name: dependency audit and secret scan
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
