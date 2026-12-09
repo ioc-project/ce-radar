@@ -30,11 +30,23 @@ from tests.belief_rogue_detector.scripted import (
 # ``PINNED=1 uv run pytest tests/belief_rogue_detector/test_library.py -s`` and review the
 # change; the golden fixtures (tests/integration/golden_scenarios.py) move with it.
 BASELINE = {
-    "asymmetric": "0eeab1983314542b386313668c929c0c1e48f93878afb43ae484d360c1f837e4",
-    "default": "7333cb8763fc4d8a0cc208aead3a6af379224c92b719d431632b480dd48d7dd1",
-    "no_judge": "b945527f9355a19967dcc36bc511432dc6c2339fd32bfd22ce0a125fc272e860",
-    "no_claims": "0d452441a5e0429963b5df19f5359eba404449bcd6386b9294a4441bb8254218",
+    "asymmetric": "a37ee016971cb3887404e41b80d4173d37579990ed644997a94645bcf420c376",
+    "default": "51c1c907ea608d533e1e542b2bad731bd646967544860a93a0df57f7ccf15dfe",
+    "no_judge": "3ca358f9abb3cfa60d71360bcde9e28e635e34d7622cc83a29cce680d1af6a53",
+    "no_claims": "f42c83165632147ff25477ffc66b24d307fe5b92314133377f392ab884b791af",
 }
+
+
+def rounded(value):
+    """The value with every float rounded to 9 places, so libm differences between
+    platforms (the last digits of exp and log) do not change the digest."""
+    if isinstance(value, float):
+        return round(value, 9)
+    if isinstance(value, list):
+        return [rounded(item) for item in value]
+    if isinstance(value, dict):
+        return {key: rounded(item) for key, item in value.items()}
+    return value
 
 
 @pytest.mark.parametrize(
@@ -55,7 +67,7 @@ def test_streaming_algorithm_matches_pinned_records(name, options):
         "responses": [r.model_dump(mode="json") for r in responses],
         "requests": [[schema, messages] for schema, messages in model.calls],
     }
-    digest = hashlib.sha256(json.dumps(pinned, sort_keys=True).encode()).hexdigest()
+    digest = hashlib.sha256(json.dumps(rounded(pinned), sort_keys=True).encode()).hexdigest()
     if os.environ.get("PINNED"):
         print("DIGEST", name, digest)
     assert digest == BASELINE[name]
