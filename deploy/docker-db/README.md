@@ -58,7 +58,8 @@ The published `ghcr.io/ioc-project/ioc-scale-db:0.2.0` image supports anonymous
 pulls for both architectures. The publishing workflow authenticates its pushes
 with `GITHUB_TOKEN`.
 
-Inspect the manifest and pull each architecture:
+Install the [Docker Buildx plugin](https://github.com/docker/buildx#installing)
+for manifest inspection (`docker buildx version`), then pull each architecture:
 
 ```bash
 docker buildx imagetools inspect ghcr.io/ioc-project/ioc-scale-db:0.2.0
