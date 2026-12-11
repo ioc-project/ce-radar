@@ -1,0 +1,12 @@
+# Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+# SPDX-License-Identifier: Apache-2.0
+
+# Default identity file of the optional enforcement proxy (feature 021); make stack-setup copies it to
+# identities.yaml (git-ignored). It matches this stack as it is shipped: no workload of the stack is an
+# agent or tool server of an onboarded MAS, so no workload is listed and make stack-up does not start the
+# proxy (upstream's runtime becomes Active only with at least one enrolled workload).
+# The proxy requires a non-empty mas_id; "ioc-ce" is a placeholder the management plane does not know.
+# After make stack-mas-onboard, make stack-proxy-identities replaces this file with the MAS's real IDs.
+workspace: default
+mas_id: ioc-ce
+workloads: []

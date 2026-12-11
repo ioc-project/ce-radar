@@ -202,6 +202,18 @@ run_check
 assert_rc 1 "the same name in an unlocked file fails"
 cleanup
 
+# (i) feature 021: the enforcement proxy's vendored tree (prefix= of deploy/enforcement-proxy.lock) is skipped
+new_repo
+mkdir -p "$TMP/deploy/enforcement-proxy"
+printf 'service: %s-api\n' "$OXP" >"$TMP/deploy/enforcement-proxy/compose.yaml"
+printf 'source=x\ncommit=y\ntemplate=t\nprefix=deploy/enforcement-proxy/\nfiles:\ncompose.yaml\n' >"$TMP/deploy/enforcement-proxy.lock"
+run_check
+assert_rc 0 "a retired name in a vendored proxy file passes"
+printf 'service: %s-api\n' "$OXP" >"$TMP/deploy/own.yml"
+run_check
+assert_rc 1 "the same name in an unlisted file fails"
+cleanup
+
 echo
 if [ "$FAILED" -eq 0 ]; then
   echo "all assertions passed"

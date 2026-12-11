@@ -9,7 +9,8 @@
 #   Excludes specs/ (history), docs/migrations/ (the migration notes have to name the old names),
 #   the files listed under "files:" in deploy/cognition-fabric.lock (verbatim copies of upstream
 #   platform files, changed only by re-copying, so their names are not ours to rename), this script
-#   and its test (they have to contain the patterns).
+#   and its test (they have to contain the patterns), and the tree under prefix= of
+#   deploy/enforcement-proxy.lock (feature 021, verbatim copies of the proxy's files).
 #   ALLOW lists names that another project owns: one "path<TAB>regex" per line, each with a comment.
 #   The allowed text is cut out of a line of that file and the rest is checked again, so a line
 #   that also holds a retired name still fails.
@@ -42,6 +43,12 @@ if [ -f deploy/cognition-fabric.lock ]; then
   done <<EOF_LOCK
 $(awk 'f && NF {print} /^files:/ {f=1}' deploy/cognition-fabric.lock)
 EOF_LOCK
+fi
+
+# The enforcement proxy's vendored tree (feature 021): prefix= of deploy/enforcement-proxy.lock.
+if [ -f deploy/enforcement-proxy.lock ]; then
+  proxy_prefix="$(sed -n 's/^prefix=//p' deploy/enforcement-proxy.lock | head -n 1)"
+  [ -z "$proxy_prefix" ] || VENDORED+=(":!${proxy_prefix%/}")
 fi
 
 matches=$(git grep -n -I -i -E "$pattern" -- . \

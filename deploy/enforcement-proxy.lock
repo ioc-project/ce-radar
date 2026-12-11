@@ -1,0 +1,14 @@
+source=https://github.com/ioc-project/enforcement-proxy
+commit=39d6e87fa8a9a988896a00ed19b3ae8ed460d84f
+template=deployments/compose/enforcement-proxy-runtime/integration.env.sample
+prefix=deploy/enforcement-proxy/
+settings=.env.proxy.example
+files:
+deployments/compose/enforcement-proxy-runtime/compose.yaml
+deployments/compose/enforcement-proxy-runtime/identities.yaml.sample
+deployments/compose/enforcement-proxy-runtime/integration.env.sample
+scripts/lib/enforcement-images.sh
+scripts/lib/literal_dotenv.py
+scripts/runtime/adapter_controller.py
+scripts/runtime/run-enforcement-proxy-runtime.sh
+scripts/runtime/native_storage.py

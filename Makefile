@@ -1,4 +1,4 @@
-.PHONY: help stack-setup stack-up ce-build stack-down stack-clean stack-experiment stack-store-query stack-store-list stack-mas-onboard test-stack docs-serve docs-build site-build site-serve ci-docs ci ci-fix ci-md ci-yaml ci-py ci-json ci-license ci-schema ci-compose ci-test ci-test-service ci-test-names ci-test-license ci-test-attack-env ci-test-security
+.PHONY: help stack-setup stack-up ce-build stack-down stack-clean stack-experiment stack-store-query stack-store-list stack-mas-onboard stack-proxy-identities test-stack docs-serve docs-build site-build site-serve ci-docs ci ci-fix ci-md ci-yaml ci-py ci-json ci-license ci-schema ci-compose ci-test ci-test-service ci-test-names ci-test-license ci-test-attack-env ci-test-security
 
 TEMPLATE_DIR := .specify/templates/commands
 
@@ -34,6 +34,9 @@ stack-store-list: ## List the sessions with a non-empty item in the cognition st
 stack-mas-onboard: ## Register a MAS declaration with the management API (MAS_FILE default: HiddenBench colluding; MGMT_URL, WORKSPACE_ID optional; MAS_UPDATE=1 updates an existing MAS)
 	@scripts/bash/stack.sh mas-onboard
 
+stack-proxy-identities: ## Write identities.yaml for the optional enforcement proxy (WORKLOADS="service=agent_id[,service=mcp:server_id]"; MAS_NAME, FORCE=1, MGMT_URL, WORKSPACE_ID optional)
+	@scripts/bash/stack.sh proxy-identities
+
 test-stack: ## Run the full-stack environment smoke tests
 	@scripts/bash/test-stack.sh
 
@@ -57,6 +60,8 @@ MD_EXCLUDE := specs/% .genreleases/% .claude/skills/% .specify/%
 # Verbatim copies of the platform's deploy files (feature 016, listed in deploy/cognition-fabric.lock): changed
 # only by re-copying, so not linted; keep in sync with FILTER_REGEX_EXCLUDE in lint.yml.
 VENDORED   := $(shell awk 'f && NF {print} /^files:/ {f=1}' deploy/cognition-fabric.lock 2>/dev/null)
+# The enforcement proxy's verbatim tree (feature 021, deploy/enforcement-proxy.lock): not linted either.
+VENDORED   += $(shell find deploy/enforcement-proxy -type f 2>/dev/null)
 MD_FILES   := $(filter-out $(VENDORED),$(filter-out $(MD_EXCLUDE),$(call lint_files,'*.md')))
 YAML_FILES := $(filter-out $(VENDORED),$(call lint_files,'*.yml' '*.yaml'))
 PY_FILES   := $(filter-out $(VENDORED),$(call lint_files,'*.py'))
