@@ -89,7 +89,11 @@ async def test_the_items_carry_session_and_trace_ids():
     await run(service, client, debate(["a", "b"], 2))
     for key in ("input", "state", "output"):
         meta = store.by_kind(key)[0]["metadata"]
-        assert meta == {"session_id": SESSION, "trace_id": "0123456789abcdef0123456789abcdef"}
+        assert meta == {
+            "session_id": SESSION,
+            "trace_id": "0123456789abcdef0123456789abcdef",
+            "span_id": f"span-{SESSION}",
+        }
 
 
 async def test_state_is_written_before_output_and_cached():

@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any, ContextManager, TypeVar
 from urllib.parse import urlparse
 
-from common.mas_registration import register_mas
+from common.mas_registration import register_mas_with_id
 
 LOGGER = logging.getLogger("common.observability")
 DEFAULT_OTLP_ENDPOINT = "http://localhost:4318"
@@ -44,25 +44,27 @@ def resolve_mgmt_url(mgmt_url: str | None) -> str | None:
     return mgmt_url or os.environ.get("IOCCE_MGMT_URL") or None
 
 
-def _register(settings: Any) -> None:
+def _register(settings: Any) -> str | None:
     """Register the app's MAS declaration with the management API, if configured.
 
-    Tracing is already on when this runs, and telemetry must never fail a run, so every
-    problem is a warning.
+    Returns the MAS id (the application id), or ``None`` when nothing was registered or the
+    reply had no id. Telemetry must never fail a run, so every problem is a warning.
     """
     url = resolve_mgmt_url(settings.mgmt_url)
     if not url:
-        return
+        return None
     if settings.mas_file is None:
         LOGGER.warning("MAS registration skipped: %s is set but observability.mas_file is not", url)
-        return
+        return None
     try:
-        LOGGER.info(
-            "MAS registration: %s",
-            register_mas(url, settings.mas_file, settings.workspace_id, settings.update_existing),
+        result = register_mas_with_id(
+            url, settings.mas_file, settings.workspace_id, settings.update_existing
         )
     except Exception as exc:  # noqa: BLE001 - registration must never fail a run
         LOGGER.warning("MAS registration failed: %s", exc)
+        return None
+    LOGGER.info("MAS registration: %s", result.summary)
+    return result.mas_id
 
 
 def is_active() -> bool:
@@ -95,14 +97,25 @@ def init_observability(settings: Any) -> bool:
                 "or a compose network hostname",
                 endpoint,
             )
+        # Register first: the MAS id the management API returns is the application id the
+        # SDK stamps on every session. Without one the SDK falls back to the service name.
+        init_kwargs: dict[str, Any] = {}
+        application_id = _register(settings)
+        if application_id:
+            init_kwargs["application_id"] = application_id
         Observe.init(
             settings.service_name,
             api_endpoint=endpoint,
             realtime_observability_enabled=settings.realtime_events,
+            **init_kwargs,
         )
         _active = True
-        LOGGER.info("tracing enabled backend=%s endpoint=%s", settings.backend, endpoint)
-        _register(settings)
+        LOGGER.info(
+            "tracing enabled backend=%s endpoint=%s application_id=%s",
+            settings.backend,
+            endpoint,
+            application_id or "(service name)",
+        )
         return True
 
 

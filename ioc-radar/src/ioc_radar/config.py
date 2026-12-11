@@ -82,6 +82,9 @@ class Settings(BaseSettings):
     notification_path: str = "/notification"
     # Memory the cached session states may use, as the size of their stored (JSON) form.
     state_cache_max_mib: float = Field(default=256, gt=0)
+    # Sessions whose MAS id (read from the session.start span) is remembered, least recently
+    # used first out; a session found here is not looked up again.
+    mas_id_cache_size: int = Field(default=1024, ge=1)
     # Superseded detection results kept per session in the ``history`` store item (newest last);
     # the oldest are dropped first. 0 turns the history off (nothing is read or written).
     output_history_length: int = Field(default=10, ge=0)

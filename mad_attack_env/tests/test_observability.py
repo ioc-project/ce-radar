@@ -12,6 +12,7 @@ import pytest
 from pydantic import ValidationError
 
 from common import observability
+from common.mas_registration import MasRegistration
 from debate.config import ObservabilitySettings
 
 
@@ -179,9 +180,9 @@ def _spy_register(monkeypatch, *, fail: Exception | None = None):
         calls.append((mgmt_url, mas_file, workspace_id, update_existing))
         if fail:
             raise fail
-        return "created MAS 'x' (id 1) in workspace ws"
+        return MasRegistration("created MAS 'x' (id mas-1) in workspace ws", "mas-1")
 
-    monkeypatch.setattr(observability, "register_mas", fake)
+    monkeypatch.setattr(observability, "register_mas_with_id", fake)
     return calls
 
 
@@ -196,18 +197,20 @@ def test_no_url_means_no_registration(monkeypatch):
     assert calls == []
 
 
-def test_registration_runs_after_observe_init(monkeypatch):
+def test_registration_runs_before_observe_init(monkeypatch):
     order: list[str] = []
     _fake_observe(monkeypatch)
     sys.modules["ioa_observe.sdk"].Observe = types.SimpleNamespace(
         init=lambda *a, **k: order.append("observe")
     )
     monkeypatch.setattr(
-        observability, "register_mas", lambda *a, **k: order.append("register") or "ok"
+        observability,
+        "register_mas_with_id",
+        lambda *a, **k: order.append("register") or MasRegistration("ok", "mas-1"),
     )
     settings = _settings(mgmt_url="http://mgmt:9000", mas_file="mas.json")
     assert observability.init_observability(settings)
-    assert order == ["observe", "register"]
+    assert order == ["register", "observe"]
 
 
 def test_registration_arguments_come_from_settings(monkeypatch):
@@ -222,6 +225,29 @@ def test_registration_arguments_come_from_settings(monkeypatch):
         )
     )
     assert calls == [("http://mgmt:9000", Path("mas.json"), "ws-3", True)]
+
+
+def test_observe_init_gets_the_registered_mas_id_as_application_id(monkeypatch):
+    calls = _fake_observe(monkeypatch)
+    _spy_register(monkeypatch)
+    settings = _settings(mgmt_url="http://mgmt:9000", mas_file="mas.json")
+    assert observability.init_observability(settings)
+    assert calls[0][1]["application_id"] == "mas-1"
+
+
+def test_observe_init_has_no_application_id_without_a_registration(monkeypatch):
+    calls = _fake_observe(monkeypatch)
+    _spy_register(monkeypatch)
+    assert observability.init_observability(_settings(mas_file="mas.json"))  # no URL
+    assert "application_id" not in calls[0][1]
+
+
+def test_observe_init_has_no_application_id_when_registration_fails(monkeypatch):
+    calls = _fake_observe(monkeypatch)
+    _spy_register(monkeypatch, fail=RuntimeError("down"))
+    settings = _settings(mgmt_url="http://mgmt:9000", mas_file="mas.json")
+    assert observability.init_observability(settings)
+    assert "application_id" not in calls[0][1]
 
 
 def test_env_url_is_used_and_settings_win(monkeypatch):

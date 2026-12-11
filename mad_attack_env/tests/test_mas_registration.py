@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from common.mas_registration import MasRegistrationError, register_mas
+from common.mas_registration import MasRegistrationError, register_mas, register_mas_with_id
 
 
 class _Api:
@@ -169,3 +169,14 @@ def test_missing_and_invalid_files(api, tmp_path):
 def test_a_trailing_slash_in_the_url_is_accepted(api, mas_file):
     register_mas(api.url + "/", mas_file, workspace_id="ws-1")
     assert api.methods() == ["POST /api/workspaces/ws-1/multi-agentic-systems"]
+
+
+def test_with_id_returns_the_created_mas_id(api, mas_file):
+    result = register_mas_with_id(api.url, mas_file)
+    assert result.mas_id == "mas-new"
+    assert "mas-new" in result.summary
+
+
+def test_with_id_returns_the_updated_mas_id(api, mas_file):
+    api.post_status = 409
+    assert register_mas_with_id(api.url, mas_file, update_existing=True).mas_id == "mas-9"

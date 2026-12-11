@@ -55,21 +55,33 @@ def trace_id_from(events: Any) -> str | None:
 
 
 def build_item(
-    ce_id: str, session_id: str, kind: str, value: Any, trace_id: str | None
+    ce_id: str,
+    session_id: str,
+    kind: str,
+    value: Any,
+    trace_id: str | None,
+    mas_id: str | None = None,
+    span_id: str | None = None,
 ) -> StoreItemRequest:
     """One store item of ``kind`` (``input``, ``state``, ``output`` or ``history``) for the session.
 
     The namespace names the kind and the key is the session id, unchanged, so the item's
     identity in the store is per kind and session. Raises ``ValueError`` when ``ce_id`` is not a
-    UUID or ``kind`` is unknown. The event schema has no MAS id, so ``metadata.mas_id`` is never
-    set.
+    UUID or ``kind`` is unknown. The event schema has no MAS id; ``mas_id`` and ``span_id`` are
+    those of the session's ``session.start`` span (``ioc_radar.mas_id``); each is left out of the
+    metadata when there is none.
     """
     return StoreItemRequest(
         ce_id=UUID(ce_id),
         namespace=item_namespace(kind),
         key=session_id,
         value=value,
-        metadata=StoreMetadata(session_id=session_id, trace_id=trace_id or UNSET),
+        metadata=StoreMetadata(
+            session_id=session_id,
+            trace_id=trace_id or UNSET,
+            mas_id=mas_id or UNSET,
+            span_id=span_id or UNSET,
+        ),
     )
 
 

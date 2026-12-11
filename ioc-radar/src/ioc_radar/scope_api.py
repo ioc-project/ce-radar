@@ -1,6 +1,6 @@
 #  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
 #  SPDX-License-Identifier: Apache-2.0
-"""The three SCOPE API calls RADAR makes, over HTTP, with the types of ``ioc-scope-client``.
+"""The SCOPE API calls RADAR makes, over HTTP, with the types of ``ioc-scope-client``.
 
 ``ioc-scope-client`` is the official client of the SCOPE API. This module uses its
 ``scope_client.Client`` as the holder of the HTTP client and its models (``to_dict`` /
@@ -21,7 +21,12 @@ from uuid import UUID
 
 import httpx
 from scope_client import Client
-from scope_client.models import RealtimeEventPage, StoreItem, StoreItemRequest
+from scope_client.models import (
+    RealtimeEventPage,
+    SessionSpansResponse,
+    StoreItem,
+    StoreItemRequest,
+)
 
 _API = "api/v1/"
 _STORE = _API + "cognition-store/store"
@@ -100,6 +105,23 @@ class ScopeApi:
         if not (isinstance(page.session_id, str) and isinstance(page.has_more, bool)):
             raise ScopeStatusError(200)
         return page
+
+    async def get_session_start_span(self, plain_session_id: str) -> SessionSpansResponse:
+        """The ``session.start`` span of the session (at most one span).
+
+        The spans endpoint knows a session by the bare id the SDK was given, not by the
+        service-prefixed id of its events."""
+        params: dict[str, str | int] = {"spanTypes": "start", "limit": 1}
+        path = f"{_API}sessions/{quote(plain_session_id, safe='')}/spans"
+        body = _json(await self._scope.get_async_httpx_client().get(path, params=params))
+        try:
+            response = SessionSpansResponse.from_dict(body)
+        except Exception:
+            # Not chained: the text of a parse failure can quote span attributes.
+            raise ScopeStatusError(200) from None
+        if not isinstance(response.spans, list):
+            raise ScopeStatusError(200)
+        return response
 
     async def create_store_item(self, item: StoreItemRequest) -> None:
         """Write the item; the store replaces an existing (namespace, key). The response body of

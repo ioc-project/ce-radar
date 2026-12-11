@@ -71,6 +71,7 @@ A saved detector state written under an earlier protocol or another detector con
 | Setting | Meaning | Default | Notes |
 |---------|---------|---------|-------|
 | `IOCCE_STATE_CACHE_MAX_MIB` | Memory the cached session states may use, measured as their stored JSON form | `256` | Greater than 0; a state missing from the cache is read back from the store |
+| `IOCCE_MAS_ID_CACHE_SIZE` | Sessions whose MAS id (read from the session's `session.start` span) is remembered, least recently used first out; a session in it is not looked up again | `1024` | At least 1 |
 | `IOCCE_OUTPUT_HISTORY_LENGTH` | Superseded outputs kept per session in the `history` item, newest last | `10` | 0 turns the history off; the oldest are dropped first |
 
 ## Model credentials
