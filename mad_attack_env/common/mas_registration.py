@@ -14,13 +14,20 @@ import json
 import urllib.error
 import urllib.request
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 DEFAULT_TIMEOUT_SECONDS = 10.0
 
 
 class MasRegistrationError(RuntimeError):
     """The declaration could not be registered."""
+
+
+class MasRegistration(NamedTuple):
+    """The outcome of a registration: a one-line summary and the MAS (application) id."""
+
+    summary: str
+    mas_id: str | None
 
 
 def _call(method: str, url: str, body: bytes | None, timeout: float) -> tuple[int, Any]:
@@ -58,6 +65,24 @@ def register_mas(
     timeout: float = DEFAULT_TIMEOUT_SECONDS,
 ) -> str:
     """Send ``mas_file`` to the management API; return a one-line summary."""
+    return register_mas_with_id(
+        mgmt_url, mas_file, workspace_id, update_existing, timeout=timeout
+    ).summary
+
+
+def register_mas_with_id(
+    mgmt_url: str,
+    mas_file: str | Path,
+    workspace_id: str | None = None,
+    update_existing: bool = False,
+    *,
+    timeout: float = DEFAULT_TIMEOUT_SECONDS,
+) -> MasRegistration:
+    """Send ``mas_file`` to the management API; return the summary and the MAS id.
+
+    The MAS id is the application id the Cognition Fabric knows the app by; it is ``None``
+    only when the API's reply carries no id.
+    """
     path = Path(mas_file)
     if not path.is_file():
         raise MasRegistrationError(f"MAS file {path} not found")
@@ -85,8 +110,11 @@ def register_mas(
     collection = f"{base_url}/api/workspaces/{workspace}/multi-agentic-systems"
     status, payload = _call("POST", collection, raw, timeout)
     if status < 300:
-        mas_id = payload.get("id") if isinstance(payload, dict) else "?"
-        return f"created MAS '{name}' (id {mas_id}) in workspace {workspace}"
+        created = payload.get("id") if isinstance(payload, dict) else None
+        return MasRegistration(
+            f"created MAS '{name}' (id {created or '?'}) in workspace {workspace}",
+            str(created) if created else None,
+        )
     if status != 409:
         raise MasRegistrationError(
             f"creating the MAS failed with HTTP {status}: {_detail(payload)}"
@@ -109,4 +137,6 @@ def register_mas(
         raise MasRegistrationError(
             f"updating MAS {found[0]} failed with HTTP {status}: {_detail(payload)}"
         )
-    return f"updated MAS '{name}' (id {found[0]}) in workspace {workspace}"
+    return MasRegistration(
+        f"updated MAS '{name}' (id {found[0]}) in workspace {workspace}", str(found[0])
+    )

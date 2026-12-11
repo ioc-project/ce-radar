@@ -100,6 +100,10 @@ workspace (default: the first one the API lists); `update_existing: true` replac
 declaration of the same name instead of keeping it. A failed registration is logged as a warning
 and the run goes on.
 
+Registration runs before `Observe.init`, and the MAS id the API returns (the application id) is
+passed to it as `application_id`, so every session's `session.start` span carries it. Without a
+registration (no URL or file, or a failure) the SDK's default applies: the `service_name`.
+
 ## Running the final colluding experiments
 
 `make colluding` runs the HiddenBench and MMLU-Pro colluding configs from
