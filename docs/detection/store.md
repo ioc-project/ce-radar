@@ -25,6 +25,8 @@ Before a run replaces the `output` item, RADAR appends the old output to `histor
 
 Session states are held in memory in a least-recently-used cache keyed by session id. `IOCCE_STATE_CACHE_MAX_MIB` (default `256`) bounds the memory, measured as the size of each state's JSON. A state larger than the whole limit is not cached.
 
+**MAS id.** The events carry no MAS (application) id, but the Observe SDK stamps it as `application_id` on the session's `session.start` span. Before writing, the CE reads that span (`GET /api/v1/sessions/{id}/spans?spanTypes=start&limit=1`, with the session id without the `<service name>_` prefix the events add) and writes the id as `metadata.mas_id` of every item of the session. The answer, including "no id", is kept in a fixed-size least-recently-used cache (`IOCCE_MAS_ID_CACHE_SIZE`, default `1024` sessions), so a session checked recently is not looked up again; a failed lookup is not kept and is retried at the next run. A failed or empty lookup never fails a run: the items are written without `metadata.mas_id`.
+
 On a cache miss, for example after a restart, RADAR reads the session's `state` item back from the store and continues from it. If there is no stored state, the session starts from its first round. If the read fails, the run fails and is retried in a later round. A state that cannot be continued is discarded (see [Verdicts](verdicts.md)).
 
 ## Inspecting the store

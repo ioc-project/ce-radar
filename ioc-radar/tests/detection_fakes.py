@@ -116,6 +116,11 @@ class FakeStore:
         self.fail_read: httpx.Response | Exception | dict[str, Any] | None = None
         self.order: list[str] = []
         self._clock = 0
+        # The session.start span of a session: bare session id -> its application id. A session
+        # not listed has a span without one. ``span_requests`` counts the lookups.
+        self.application_ids: dict[str, str] = {}
+        self.span_requests: list[httpx.Request] = []
+        self.fail_spans: httpx.Response | Exception | None = None
 
     def by_kind(self, kind: str) -> list[dict[str, Any]]:
         """The stored items of one kind (one per session)."""
@@ -143,7 +148,29 @@ class FakeStore:
         self.items.append(stored)
         return stored
 
+    def _spans(self, request: httpx.Request) -> httpx.Response:
+        self.span_requests.append(request)
+        if isinstance(self.fail_spans, Exception):
+            raise self.fail_spans
+        if self.fail_spans is not None:
+            return self.fail_spans
+        session = request.url.path.split("/")[-2]
+        attributes = {"session.id": session}
+        if session in self.application_ids:
+            attributes["application_id"] = self.application_ids[session]
+        span = {
+            "span_id": "s",
+            "session_id": session,
+            "span_name": "session.start",
+            "span_type": "start",
+            "timestamp": "2026-12-11 16:11:12.168247000",
+            "span_attributes": attributes,
+        }
+        return httpx.Response(200, json={"spans": [span]})
+
     def __call__(self, request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/spans"):
+            return self._spans(request)
         self.requests.append(request)
         assert request.url.path == "/api/v1/cognition-store/store", request.url.path
         if request.method == "POST":

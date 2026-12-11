@@ -107,6 +107,7 @@ All settings are environment variables (or `.env`). Invalid configuration exits 
 | `IOCCE_DETECTOR_MAX_ATTEMPTS` | `8` | Attempts per model request; >= 1 |
 | `IOCCE_DETECTOR_SHUTDOWN_SECONDS` | `10` | Longest wait for a detector run in flight when the service stops, then it is abandoned and records nothing; >= 0 |
 | `IOCCE_STATE_CACHE_MAX_MIB` | `256` | Memory the cached session states may use, as the size of their JSON; must be > 0 |
+| `IOCCE_MAS_ID_CACHE_SIZE` | `1024` | Sessions whose MAS id (from the `session.start` span) is remembered, least recently used first out; must be >= 1 |
 | `IOCCE_OUTPUT_HISTORY_LENGTH` | `10` | Superseded detection results kept per session in the `history` store item (oldest dropped first); whole number >= 0, `0` turns the history off |
 
 ## Callback
