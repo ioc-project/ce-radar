@@ -159,7 +159,7 @@ class FakeStore:
         if session in self.application_ids:
             attributes["application_id"] = self.application_ids[session]
         span = {
-            "span_id": "s",
+            "span_id": f"span-{session}",
             "session_id": session,
             "span_name": "session.start",
             "span_type": "start",

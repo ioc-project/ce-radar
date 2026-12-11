@@ -108,7 +108,11 @@ async def test_the_history_item_has_the_namespace_key_owner_and_metadata():
     assert item["namespace"] == "ioc.ce.radar.history"
     assert item["key"] == SESSION
     assert item["ce_id"] == CE_ID
-    assert item["metadata"] == {"session_id": SESSION, "trace_id": TRACE}
+    assert item["metadata"] == {
+        "session_id": SESSION,
+        "trace_id": TRACE,
+        "span_id": f"span-{SESSION}",
+    }
 
 
 async def test_each_run_writes_input_state_history_then_output():

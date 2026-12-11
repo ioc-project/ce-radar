@@ -21,7 +21,7 @@ from ioc_radar.belief_rogue_detector.contracts.input_trace import RoundInput
 from ioc_radar.config import Settings
 from ioc_radar.detection.cache import StateCache, state_size
 from ioc_radar.detection.mapping import MappingError, build_input
-from ioc_radar.mas_id import MasIdCache
+from ioc_radar.mas_id import MasIdCache, StartSpan
 from ioc_radar.metrics import Metrics
 from ioc_radar.scope_api import ScopeApi
 from ioc_radar.store import (
@@ -120,7 +120,7 @@ class DetectionService:
             ended,
         )
         trace_id = trace_id_from(events)
-        mas_id = await self._mas_ids.resolve(client, session_id, events)
+        start_span = await self._mas_ids.resolve(client, session_id, events)
 
         state = self._cache.get(session_id)
         source = "cache"
@@ -155,7 +155,7 @@ class DetectionService:
             INPUT_KEY,
             pending[-1].model_dump(mode="json"),
             trace_id,
-            mas_id,
+            start_span,
         )
         started = time.monotonic()
         response: Any = None
@@ -204,11 +204,11 @@ class DetectionService:
             STATE_KEY,
             new_state.model_dump(mode="json"),
             trace_id,
-            mas_id,
+            start_span,
         )
         # The history only ever affects itself: it never changes the outcome (a failed outcome
         # re-runs the detector, and each re-run would append the same result again).
-        await self._update_history(client, ce_id, session_id, trace_id, mas_id)
+        await self._update_history(client, ce_id, session_id, trace_id, start_span)
         failed |= not await self._write(
             client,
             ce_id,
@@ -216,7 +216,7 @@ class DetectionService:
             STORE_KEY,
             response.result.model_dump(mode="json"),
             trace_id,
-            mas_id,
+            start_span,
         )
         return "failed" if failed else "ok"
 
@@ -226,7 +226,7 @@ class DetectionService:
         ce_id: str,
         session_id: str,
         trace_id: str | None,
-        mas_id: str | None,
+        start_span: StartSpan,
     ) -> None:
         """Append the stored ``output`` (about to be replaced) to the session's ``history``.
 
@@ -252,7 +252,7 @@ class DetectionService:
         if history.found and not isinstance(history.value, list):
             logger.info("History discarded: session=%r reason=not an array", session_id)
         entries = append_history(history.value if history.found else None, output.value, length)
-        await self._write(client, ce_id, session_id, HISTORY_KEY, entries, trace_id, mas_id)
+        await self._write(client, ce_id, session_id, HISTORY_KEY, entries, trace_id, start_span)
 
     @staticmethod
     def _observed(state: Any) -> int:
@@ -329,14 +329,16 @@ class DetectionService:
         kind: str,
         value: Any,
         trace_id: str | None,
-        mas_id: str | None = None,
+        start_span: StartSpan,
     ) -> bool:
         """Write one item of ``kind``. Metrics and the log name the kind, never the session as a
         label; the log line keeps its ``key=`` field, which holds the kind."""
         reason = await write_item(
             client,
             self._settings,
-            build_item(ce_id, session_id, kind, value, trace_id, mas_id),
+            build_item(
+                ce_id, session_id, kind, value, trace_id, start_span.mas_id, start_span.span_id
+            ),
         )
         self._metrics.record_store(reason is None, key=kind)
         logger.debug("Store write: session=%r key=%s ok=%s", session_id, kind, reason is None)

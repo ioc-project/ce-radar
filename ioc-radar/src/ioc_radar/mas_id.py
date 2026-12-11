@@ -1,6 +1,6 @@
 #  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
 #  SPDX-License-Identifier: Apache-2.0
-"""The MAS (application) id of a session, read from its ``session.start`` span.
+"""The MAS (application) id and span id of a session, read from its ``session.start`` span.
 
 The events carry no MAS id, but the Observe SDK stamps ``application_id`` on the session's
 ``session.start`` span. ``MasIdCache`` looks it up through the SCOPE API and remembers the answer
@@ -16,7 +16,7 @@ import asyncio
 import logging
 from collections import OrderedDict
 from collections.abc import Mapping, Sequence
-from typing import Any
+from typing import Any, NamedTuple
 
 import httpx
 
@@ -40,30 +40,38 @@ def plain_session_id(session_id: str, events: Sequence[Mapping[str, Any]]) -> st
     return session_id
 
 
-def _application_id(spans: Sequence[Any]) -> str | None:
+class StartSpan(NamedTuple):
+    """What the ``session.start`` span says: the MAS id (``None`` when it has no
+    ``application_id``) and the span's own id (``None`` when the session has no such span)."""
+
+    mas_id: str | None = None
+    span_id: str | None = None
+
+
+def _start_span(spans: Sequence[Any]) -> StartSpan:
     for span in spans:
         attributes = span.span_attributes
         value = getattr(attributes, "additional_properties", {}).get(ATTRIBUTE)
-        if isinstance(value, str) and value:
-            return value
-    return None
+        span_id = span.span_id if isinstance(span.span_id, str) and span.span_id else None
+        return StartSpan(value if isinstance(value, str) and value else None, span_id)
+    return StartSpan()
 
 
 class MasIdCache:
-    """Remembers up to ``max_entries`` sessions' MAS ids (``None`` for "no id")."""
+    """Remembers up to ``max_entries`` sessions' start-span facts (all ``None`` for "none")."""
 
     def __init__(self, max_entries: int, timeout_seconds: float) -> None:
         self._max_entries = max_entries
         self._timeout = timeout_seconds
-        self._items: OrderedDict[str, str | None] = OrderedDict()
+        self._items: OrderedDict[str, StartSpan] = OrderedDict()
         self.lookups = 0
 
     @property
     def entries(self) -> int:
         return len(self._items)
 
-    def _remember(self, session_id: str, mas_id: str | None) -> None:
-        self._items[session_id] = mas_id
+    def _remember(self, session_id: str, found: StartSpan) -> None:
+        self._items[session_id] = found
         self._items.move_to_end(session_id)
         while len(self._items) > self._max_entries:
             evicted, _ = self._items.popitem(last=False)
@@ -71,8 +79,9 @@ class MasIdCache:
 
     async def resolve(
         self, client: ScopeApi, session_id: str, events: Sequence[Mapping[str, Any]]
-    ) -> str | None:
-        """The session's MAS id, or None when it has none or the lookup failed. Never raises."""
+    ) -> StartSpan:
+        """The session's start span facts; all ``None`` when it has none or the lookup failed.
+        Never raises."""
         if session_id in self._items:
             self._items.move_to_end(session_id)
             logger.debug("MAS id cache hit: session=%r", session_id)
@@ -90,9 +99,11 @@ class MasIdCache:
         except Exception as exc:
             reason = f"unexpected error: {type(exc).__name__}"
         else:
-            mas_id = _application_id(response.spans)
-            self._remember(session_id, mas_id)
-            logger.debug("MAS id looked up: session=%r found=%s", session_id, mas_id is not None)
-            return mas_id
+            found = _start_span(response.spans)
+            self._remember(session_id, found)
+            logger.debug(
+                "MAS id looked up: session=%r found=%s", session_id, found.mas_id is not None
+            )
+            return found
         logger.warning("MAS id lookup failed: session=%r reason=%s", session_id, reason)
-        return None
+        return StartSpan()
