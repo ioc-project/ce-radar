@@ -93,3 +93,5 @@ Revert the commit: it restores `.gitmodules`, the gitlink and the old scripts. R
 | `shellcheck -S warning` | clean for the files of this feature (the three spec-kit scripts' existing SC2034 warnings are unchanged) |
 | Fresh copy of the tracked files, no submodule (no `.env`, no `cognition-fabric/`) | `make stack-setup` creates `.env` and lists the four keys; `docker compose config` resolves 15 services; `git submodule status` is empty; the drift check passes |
 | Not done | `make stack-up` with real credentials and a traced `make stack-experiment` (they need a model gateway key and the images); the author's local `.env` still needs the platform keys migrated (steps above) |
+
+> Superseded in part by [022](022-submodule-deploy-files.md): the platform files now come from a git submodule again.

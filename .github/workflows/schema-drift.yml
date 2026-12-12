@@ -2,12 +2,10 @@
 #  SPDX-License-Identifier: Apache-2.0
 name: schema-drift
 
-# ioc-radar/schema/realtime-client-event.schema.json is copied from the SCOPE repository, and the platform
-# files listed in deploy/cognition-fabric.lock (plus the platform block of .env.example) from the
-# cognition-fabric repository, and the enforcement proxy files listed in deploy/enforcement-proxy.lock (feature 021)
-# from the enforcement-proxy repository. Each job fails when its copy differs from that repository's main branch, so
-# an upstream change shows up as a red run (twice a week, and on every pull request touching a copy or
-# its check).
+# ioc-radar/schema/realtime-client-event.schema.json is copied from the SCOPE repository. The job fails when the
+# copy differs from that repository's main branch, so an upstream change shows up as a red run (twice a week, and
+# on every pull request touching the copy or its check). The platform and the enforcement proxy are git
+# submodules (feature 022), pinned by commit; Dependabot proposes their updates.
 on:
   pull_request:
     branches: ['main']
@@ -15,12 +13,6 @@ on:
       - 'ioc-radar/schema/**'
       - 'scripts/bash/check-schema-drift.sh'
       - 'scripts/bash/test-check-schema-drift.sh'
-      - 'deploy/cognition-fabric.lock'
-      - 'deploy/enforcement-proxy.lock'
-      - 'deploy/enforcement-proxy/**'
-      - '.env.example'
-      - 'scripts/bash/check-compose-drift.sh'
-      - 'scripts/bash/test-check-compose-drift.sh'
       - '.github/workflows/schema-drift.yml'
   schedule:
     - cron: '17 6 * * 1,4'
@@ -37,11 +29,3 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: scripts/bash/test-check-schema-drift.sh
       - run: scripts/bash/check-schema-drift.sh
-
-  compose-drift:
-    name: vendored platform and proxy files match their upstream main
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: scripts/bash/test-check-compose-drift.sh
-      - run: scripts/bash/check-compose-drift.sh

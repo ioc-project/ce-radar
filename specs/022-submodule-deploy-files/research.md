@@ -28,3 +28,9 @@
 
 ## R7: Test fixtures
 - `render_stack_config` copies tracked files into a temp tree; it must now also provide the submodule content (copy from the working tree). Tests using the vendored proxy tree read the submodule path.
+
+## R8: Files that stay and files that go
+- Stay in `deploy/`: `docker-compose.cf-overrides.yml`, `event-exporter-rules.yaml`, `mad_attack_env/`, `enforcement-proxy-identities.default.yaml`.
+- Removed: every file listed in the old `deploy/cognition-fabric.lock` (compose file, `docker-db/`, `demo-ce/`, `scripts/`, `clickhouse-rabbitmq-config.xml`, `event-exporter-config.yaml`, `otel-collector-config.yaml`), the committed `deploy/enforcement-proxy/` tree, both lock files.
+- The proxy submodule holds far more Python than the stack runs (`scripts/**`, tests, demos); the import check in `test_p30b` covers only `scripts/runtime/` and `scripts/lib/`.
+- Found while implementing: the launcher's Python would leave `__pycache__` in the submodule; upstream ignores it, and `run_proxy` also sets `PYTHONDONTWRITEBYTECODE=1`.

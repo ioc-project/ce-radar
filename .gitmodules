@@ -1,0 +1,6 @@
+[submodule "deploy/cognition-fabric"]
+	path = deploy/cognition-fabric
+	url = https://github.com/ioc-project/cognition-fabric
+[submodule "deploy/enforcement-proxy"]
+	path = deploy/enforcement-proxy
+	url = https://github.com/ioc-project/enforcement-proxy

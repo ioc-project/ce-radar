@@ -28,7 +28,7 @@ services:
         target: /var/log/clickhouse-server
         volume: {}
       - type: bind
-        source: <root>/deploy/clickhouse-rabbitmq-config.xml
+        source: <root>/deploy/cognition-fabric/deploy/clickhouse-rabbitmq-config.xml
         target: /etc/clickhouse-server/config.d/rabbitmq.xml
         read_only: true
         bind: {}
@@ -385,7 +385,7 @@ services:
     platform: linux/amd64
     volumes:
       - type: bind
-        source: <root>/deploy/.secrets
+        source: <root>/deploy/cognition-fabric/deploy/.secrets
         target: /home/app/.secrets
         read_only: true
         bind: {}
@@ -478,7 +478,7 @@ services:
         target: /var/lib/postgresql/data
         volume: {}
       - type: bind
-        source: <root>/deploy/scripts/init-multi-db.sh
+        source: <root>/deploy/cognition-fabric/deploy/scripts/init-multi-db.sh
         target: /docker-entrypoint-initdb.d/init-multi-db.sh
         read_only: true
         bind: {}
@@ -513,7 +513,7 @@ services:
     platform: linux/amd64
     volumes:
       - type: bind
-        source: <root>/deploy/scripts/ensure-databases.sh
+        source: <root>/deploy/cognition-fabric/deploy/scripts/ensure-databases.sh
         target: /scripts/ensure-databases.sh
         read_only: true
         bind: {}
@@ -707,7 +707,7 @@ services:
     platform: linux/arm64
     volumes:
       - type: bind
-        source: <root>/deploy/otel-collector-config.yaml
+        source: <root>/deploy/cognition-fabric/deploy/otel-collector-config.yaml
         target: /etc/otel-collector-config.yaml
         read_only: true
         bind: {}
@@ -770,12 +770,12 @@ services:
     platform: linux/arm64
     volumes:
       - type: bind
-        source: <root>/deploy/scripts/init-scope-clickhouse.sh
+        source: <root>/deploy/cognition-fabric/deploy/scripts/init-scope-clickhouse.sh
         target: /scripts/init-scope-clickhouse.sh
         read_only: true
         bind: {}
       - type: bind
-        source: <root>/deploy/scripts/init-scope-clickhouse.sql
+        source: <root>/deploy/cognition-fabric/deploy/scripts/init-scope-clickhouse.sql
         target: /scripts/init-scope-clickhouse.sql
         read_only: true
         bind: {}
@@ -806,7 +806,7 @@ services:
     platform: linux/arm64
     volumes:
       - type: bind
-        source: <root>/deploy/scripts/init-scope-rabbitmq.sh
+        source: <root>/deploy/cognition-fabric/deploy/scripts/init-scope-rabbitmq.sh
         target: /scripts/init-scope-rabbitmq.sh
         read_only: true
         bind: {}

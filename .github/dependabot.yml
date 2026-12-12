@@ -99,3 +99,13 @@ updates:
           - "*"
         update-types:
           - "major"
+  # The platform and the enforcement proxy (feature 022): git submodules under deploy/, pinned by commit.
+  - package-ecosystem: "gitsubmodule"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      submodules:
+        applies-to: version-updates
+        patterns:
+          - "*"

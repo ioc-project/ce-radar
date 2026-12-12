@@ -54,5 +54,3 @@ identities.yaml
 .env.proxy
 .ioc-runtime/
 
-# Bytecode the vendored launcher leaves when it runs (feature 021)
-deploy/enforcement-proxy/**/__pycache__/

@@ -8,7 +8,7 @@ Run `make help` for the current list of targets. All commands run from the repos
 
 | Target | What it does |
 |--------|--------------|
-| `make stack-setup` | Creates a missing `.env` from `.env.example` and lists the values you must fill in. It never overwrites an existing `.env`. It also creates `.env.proxy` and `identities.yaml` for the optional enforcement proxy. |
+| `make stack-setup` | Creates a missing `.env` (this repository's `.env.example` followed by the platform's own template from its submodule), the link from the platform to it, and lists the values you must fill in. It never overwrites an existing `.env`. It also creates `.env.proxy` and `identities.yaml` for the optional enforcement proxy. |
 | `make stack-up` | Checks the settings, ports and Compose version, starts everything, the detection UI included (`http://localhost:3000`), and waits until it is ready. |
 | `make ce-build` | Builds only the `ioc-radar` image with the stack's Compose config. |
 | `make stack-down` | Stops the stack and keeps stored data. |
@@ -20,7 +20,7 @@ Run `make help` for the current list of targets. All commands run from the repos
 | `make stack-proxy-identities` | Writes `identities.yaml` for the optional enforcement proxy. See [Enforcement proxy](#enforcement-proxy-optional). |
 | `make test-stack` | Runs the full-stack environment smoke tests (`scripts/bash/test-stack.sh`). |
 
-`make stack-up` fails fast and names what is missing: the vendored platform file, an unfilled credential in `.env`, or a host port that is already in use. It warns when Docker has less memory than the recommended 8 GiB. The wait time is `STACK_WAIT_TIMEOUT` seconds (default 600).
+`make stack-up` fails fast and names what is missing: a submodule that is not fetched (`git submodule update --init`), the link to `.env`, an unfilled credential in `.env`, or a host port that is already in use. It warns when Docker has less memory than the recommended 8 GiB. The wait time is `STACK_WAIT_TIMEOUT` seconds (default 600).
 
 ### Reading the cognition store
 
@@ -80,24 +80,18 @@ make stack-up
 
 `make stack-down` retires the proxy through the launcher first, then stops the stack; data is kept. `make stack-clean` also removes the proxy's controller, its volumes and the private state in `.ioc-runtime/`. Both also retire a proxy that was started earlier while the switch is now off.
 
-### Vendored proxy files
+### Proxy submodule
 
-Like the platform files, the proxy's files are copied from upstream (`deploy/enforcement-proxy/`, listed with their source commit in `deploy/enforcement-proxy.lock`) and change only by re-copying: the launcher, its Python helper and image-policy library, the runtime Compose file and the two samples. The proxy block of `.env.proxy.example` is upstream's `integration.env.sample`. See [the migration note](https://github.com/ioc-project/ce-radar/blob/main/docs/migrations/021-enforcement-proxy-stack.md).
+The proxy's files come from the git submodule `deploy/enforcement-proxy` ([`ioc-project/enforcement-proxy`](https://github.com/ioc-project/enforcement-proxy)), pinned by commit and never edited here: the launcher, its Python helper and image-policy library, the runtime Compose file and the samples. `make stack-setup` builds `.env.proxy` from `.env.proxy.example` with the submodule's `integration.env.sample` in place of the marker line, so this stack's values come last. See [the migration note](https://github.com/ioc-project/ce-radar/blob/main/docs/migrations/022-submodule-deploy-files.md).
 
-## Vendored platform files
+## Platform submodule
 
-The platform's Compose file and its supporting files are copied into `deploy/` from `ioc-project/cognition-fabric`. The file `deploy/cognition-fabric.lock` records the source repository, the source commit and the list of copied files. The platform block of `.env.example` is copied the same way.
+The platform's Compose file and its supporting files come from the git submodule `deploy/cognition-fabric` ([`ioc-project/cognition-fabric`](https://github.com/ioc-project/cognition-fabric)); the compose file is `deploy/cognition-fabric/deploy/docker-compose.yml`. The submodule is pinned to a commit and never edited here. Fetch it with `git submodule update --init` (or `git clone --recurse-submodules`); `make stack-up` names the command when it is missing.
 
-These files change only by re-copying from upstream. The license-header and lint checks skip them. RADAR's own overrides live beside them, for example in `deploy/docker-compose.cf-overrides.yml` and the root `docker-compose.yml`.
+The platform file reads `../.env`, which from its own folder is `deploy/cognition-fabric/.env`: `make stack-setup` makes that a link to this repository's `.env` (the platform repository ignores it, so the submodule stays clean). RADAR's own overrides live in `deploy/docker-compose.cf-overrides.yml` and the root `docker-compose.yml`.
 
-## Drift checks
+To update, move the submodule to a newer upstream commit (`git -C deploy/cognition-fabric fetch && git -C deploy/cognition-fabric checkout <commit>`), commit the pointer and run `scripts/bash/test-stack.sh`. Dependabot proposes these updates weekly.
 
-Two checks compare a copy with the repository that owns it. Both fail when they differ, and neither passes silently when the upstream file cannot be fetched.
+## Drift check
 
-| Check | Make target | Compares |
-|-------|-------------|----------|
-| `scripts/bash/check-compose-drift.sh` | `make ci-compose` | the files in `deploy/cognition-fabric.lock` and the `.env.example` platform block, against `ioc-project/cognition-fabric` `main` |
-| `scripts/bash/check-compose-drift.sh` (same script) | `make ci-compose` | also the files in `deploy/enforcement-proxy.lock` and the proxy block of `.env.proxy.example`, against `ioc-project/enforcement-proxy` `main` |
-| `scripts/bash/check-schema-drift.sh` | `make ci-schema` | `ioc-radar/schema/realtime-client-event.schema.json`, against `ioc-project/scope` `main` |
-
-Each make target runs the check's self-test first (`scripts/bash/test-check-compose-drift.sh`, `scripts/bash/test-check-schema-drift.sh`). Both need the network. The `schema-drift` workflow runs them twice a week; see [CI and drift checks](../development/ci.md).
+One check compares a copy with the repository that owns it: `scripts/bash/check-schema-drift.sh` (`make ci-schema`) compares `ioc-radar/schema/realtime-client-event.schema.json` with `ioc-project/scope` `main`. It fails when they differ, needs the network, and runs twice a week in the `schema-drift` workflow; see [CI and drift checks](../development/ci.md).

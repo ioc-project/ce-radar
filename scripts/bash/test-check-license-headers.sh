@@ -107,32 +107,6 @@ run_check
 assert_rc 0 "other file types are not checked"
 cleanup
 
-# (h) files listed in deploy/cognition-fabric.lock are verbatim upstream copies: skipped; others still fail
-new_repo
-mkdir -p "$TMP/deploy/scripts"
-printf 'echo vendored\n' >"$TMP/deploy/scripts/vendored.sh"
-printf 'source=x\ncommit=y\ntemplate=.env.example\nfiles:\ndeploy/scripts/vendored.sh\n' >"$TMP/deploy/cognition-fabric.lock"
-run_check
-assert_rc 0 "a locked file without a header is skipped"
-printf 'echo own\n' >"$TMP/deploy/scripts/own.sh"
-run_check
-assert_rc 1 "an unlocked file without a header still fails"
-assert_out_contains "deploy/scripts/own.sh: missing Copyright (c) notice" "the failure names the unlocked file"
-case "$OUT" in *vendored.sh*) fail "the locked file is not reported" ;; *) pass "the locked file is not reported" ;; esac
-cleanup
-
-# (i) feature 021: the enforcement proxy's vendored tree (prefix= of deploy/enforcement-proxy.lock) is skipped
-new_repo
-mkdir -p "$TMP/deploy/enforcement-proxy/scripts"
-printf 'echo vendored\n' >"$TMP/deploy/enforcement-proxy/scripts/run.sh"
-printf 'source=x\ncommit=y\ntemplate=t\nprefix=deploy/enforcement-proxy/\nfiles:\nscripts/run.sh\n' >"$TMP/deploy/enforcement-proxy.lock"
-run_check
-assert_rc 0 "a vendored proxy file without a header is skipped"
-printf 'echo own\n' >"$TMP/deploy/own.sh"
-run_check
-assert_rc 1 "an unlisted file without a header still fails"
-cleanup
-
 echo
 if [ "$FAILED" -eq 0 ]; then
   echo "all assertions passed"

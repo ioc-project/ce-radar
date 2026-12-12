@@ -80,18 +80,55 @@ new_fixture() {
 }
 cleanup_fixture() { [ -n "$FIXTURE" ] && rm -rf "$FIXTURE"; FIXTURE=""; }
 
+# Feature 022: the platform and the proxy files come from the submodules deploy/cognition-fabric and
+# deploy/enforcement-proxy; the tests read the templates they carry.
+PLATFORM_DIR="deploy/cognition-fabric"
+PLATFORM_COMPOSE_REL="$PLATFORM_DIR/deploy/docker-compose.yml"
+PROXY_SAMPLE_REL="deploy/enforcement-proxy/deployments/compose/enforcement-proxy-runtime/integration.env.sample"
+PLATFORM_HEADER="# Platform settings, appended by make stack-setup from deploy/cognition-fabric/.env.example"
+SAMPLE_MARKER="# @@ENFORCEMENT-PROXY-SAMPLE@@"
+for need in "$ROOT/$PLATFORM_DIR/.env.example" "$ROOT/$PLATFORM_COMPOSE_REL" "$ROOT/$PROXY_SAMPLE_REL"; do
+  if [ ! -f "$need" ]; then
+    echo "error: $need is missing; fetch the submodules with: git submodule update --init" >&2
+    exit 2
+  fi
+done
+
+# The .env that stack-setup creates: this repository's keys, then the platform's own template.
+compose_env() { # prints it
+  cat "$ROOT/.env.example"
+  printf '\n%s\n' "$PLATFORM_HEADER"
+  cat "$ROOT/$PLATFORM_DIR/.env.example"
+}
+# The .env.proxy that stack-setup creates: the template with the marker line replaced by the proxy's sample.
+compose_proxy_env() { # prints it
+  awk -v f="$ROOT/$PROXY_SAMPLE_REL" -v m="$SAMPLE_MARKER" '$0 == m { while ((getline l < f) > 0) print l; next } { print }' "$ROOT/.env.proxy.example"
+}
+ENV_TEMPLATE=""
+env_template() { # path of the composed template (one file per run)
+  if [ -z "$ENV_TEMPLATE" ]; then
+    ENV_TEMPLATE="$(mktemp "${TMPDIR:-/tmp}/stack-env.XXXXXX")"
+    compose_env >"$ENV_TEMPLATE"
+  fi
+  printf '%s' "$ENV_TEMPLATE"
+}
+
 # --- config tests (run against the real tree: include paths are relative to it) ---
 
 # The compose files require one settings file: this repo's .env (env_file in docker-compose.yml, and
-# `../.env` in the vendored platform compose file, which resolves to it from deploy/). A fresh clone has
-# none. Create it from the .env.example template only when absent and remove exactly what was created on
-# exit. The path is git-ignored. The values do not matter: compose only needs the file to exist, and
-# interpolation comes from --env-file .env.example.
+# `../.env` in the platform compose file, which resolves to it through the link deploy/cognition-fabric/.env).
+# A fresh clone has neither. Create them only when absent (the .env from the composed template) and remove
+# exactly what was created on exit. Both paths are git-ignored. The values do not matter: compose only needs
+# the file to exist, and interpolation comes from --env-file with the composed template.
 CREATED_ENVS=""
 ensure_envs() {
   if [ ! -e "$ROOT/.env" ]; then
-    cp "$ROOT/.env.example" "$ROOT/.env"
+    cp "$(env_template)" "$ROOT/.env"
     CREATED_ENVS="$CREATED_ENVS $ROOT/.env"
+  fi
+  if [ ! -e "$ROOT/$PLATFORM_DIR/.env" ] && [ ! -L "$ROOT/$PLATFORM_DIR/.env" ]; then
+    ln -s ../../.env "$ROOT/$PLATFORM_DIR/.env"
+    CREATED_ENVS="$CREATED_ENVS $ROOT/$PLATFORM_DIR/.env"
   fi
 }
 remove_created_envs() {
@@ -99,7 +136,7 @@ remove_created_envs() {
   for f in $CREATED_ENVS; do rm -f "$f"; done
   CREATED_ENVS=""
 }
-trap 'cleanup_fixture; remove_created_envs' EXIT
+trap 'cleanup_fixture; remove_created_envs; [ -z "$ENV_TEMPLATE" ] || rm -f "$ENV_TEMPLATE"' EXIT
 
 CONFIG_JSON=""
 CONFIG_ERR=""
@@ -109,7 +146,7 @@ load_config() {
   ensure_envs
   CONFIG_ERR="$(mktemp "${TMPDIR:-/tmp}/stack-cfg.XXXXXX")"
   CONFIG_JSON="$(cd "$ROOT" && EVENT_EXPORTER_CONFIG_FILE="$ROOT/deploy/event-exporter-rules.yaml" \
-    docker compose --env-file .env.example config --format json 2>"$CONFIG_ERR")"
+    docker compose --env-file "$(env_template)" config --format json 2>"$CONFIG_ERR")"
   CONFIG_RC=$?
 }
 
@@ -171,7 +208,7 @@ test_11_config_wiring() {
   assert_eq "exporter mounts the absolute rules path on /config.yaml (one mount)" "True:1" "$(fact exporter_rules)"
   assert_contains "exporter runs the platform's published image" "$(fact exporter_image)" "scope-cognition-fabric-event-exporter"
   assert_eq "exporter is not built here" "None" "$(fact exporter_build)"
-  assert_eq "collector config is the vendored platform file (no other file of this repo is mounted)" "otel-collector-config.yaml" "$(fact collector_deploy_mounts)"
+  assert_eq "collector config is the platform submodule file (no other file of this repo is mounted)" "cognition-fabric/deploy/otel-collector-config.yaml" "$(fact collector_deploy_mounts)"
   local old_api="ox""p-api"
   assert_not_contains "retired SCOPE API service name is gone" ",$services," ",$old_api,"
   assert_eq "CE listens on 9100" "9100" "$(fact ce_port)"
@@ -301,14 +338,17 @@ fill_settings() {
     -e "s|^NEXTAUTH_SECRET=.*|NEXTAUTH_SECRET=${6-test-secret}|" "$1" >"$2"
 }
 
-# A complete, valid layout: scripts, template file, vendored compose file marker, filled settings file.
+# A complete, valid layout: scripts, template file, the platform submodule (compose file marker, its template,
+# the .env link), filled settings file.
 new_stack_fixture() {
   new_fixture
   cp "$ROOT/scripts/bash/stack.sh" "$FIXTURE/scripts/bash/stack.sh" 2>/dev/null
   cp "$ROOT/.env.example" "$FIXTURE/.env.example"
-  fill_settings "$ROOT/.env.example" "$FIXTURE/.env"
-  mkdir -p "$FIXTURE/deploy" "$FIXTURE/ioc-radar"
-  : >"$FIXTURE/deploy/docker-compose.yml"
+  fill_settings "$(env_template)" "$FIXTURE/.env"
+  mkdir -p "$FIXTURE/deploy/cognition-fabric/deploy" "$FIXTURE/ioc-radar"
+  cp "$ROOT/$PLATFORM_DIR/.env.example" "$FIXTURE/$PLATFORM_DIR/.env.example"
+  : >"$FIXTURE/$PLATFORM_COMPOSE_REL"
+  ln -s ../../.env "$FIXTURE/$PLATFORM_DIR/.env"
   write_docker_stub
   : >"$FIXTURE/docker.log"
 }
@@ -470,7 +510,7 @@ test_26_up_missing_service_after_platform_update() {
   run_stack up "STACK_PORTS=59999:x" "STUB_SERVICES=ioc-analytics-api ioc-scale-db ioc-scale-cfn-svc ioc-scale-cf-mgmt-svc otel-collector clickhouse-server ioc-radar"
   assert_nonzero "missing service fails" "$RC"
   assert_contains "names the missing service" "$OUT" "event-exporter"
-  assert_contains "says a platform file update removed it" "$OUT" "deploy/docker-compose.yml"
+  assert_contains "says a platform file update removed it" "$OUT" "deploy/cognition-fabric/deploy/docker-compose.yml"
   assert_not_contains "no container started" "$(docker_calls)" " up "
   cleanup_fixture
 }
@@ -527,12 +567,14 @@ test_30_setup_creates_files() {
     assert_file "created $f" "$FIXTURE/$f"
     assert_mode_600 "mode 0600 on $f" "$FIXTURE/$f"
   done
-  assert_same_file ".env is an unmodified copy of its template" "$FIXTURE/.env.example" "$FIXTURE/.env"
+  assert_same_file ".env is this repository's keys followed by the platform's template" "$(env_template)" "$FIXTURE/.env"
+  assert_eq "the platform's .env is a link to the root .env" "../../.env" "$(readlink "$FIXTURE/$PLATFORM_DIR/.env")"
+  assert_eq "the link resolves to the root .env" "$(cksum <"$FIXTURE/.env")" "$(cksum <"$FIXTURE/$PLATFORM_DIR/.env")"
   assert_contains "lists the key to fill in" "$OUT" ".env: OPENAI_API_KEY"
   assert_contains "lists the gateway key" "$OUT" ".env: AI_GATEWAY_API_KEY"
   assert_contains "lists the gateway URL" "$OUT" ".env: AI_GATEWAY_BASE_URL"
   assert_contains "lists the UI secret" "$OUT" ".env: NEXTAUTH_SECRET"
-  assert_eq "creates the secrets directory" "yes" "$([ -d "$FIXTURE/deploy/.secrets" ] && echo yes)"
+  assert_eq "creates the secrets directory" "yes" "$([ -d "$FIXTURE/$PLATFORM_DIR/deploy/.secrets" ] && echo yes)"
   assert_not_contains "no docker call in setup" "$(docker_calls)" "compose"
   cleanup_fixture
 }
@@ -551,18 +593,86 @@ test_31_setup_is_idempotent_and_never_overwrites() {
   cleanup_fixture
 }
 
-test_32_missing_vendored_compose_file() {
+test_32_missing_platform_submodule() {
   new_setup_fixture
-  rm -f "$FIXTURE/deploy/docker-compose.yml"
+  rm -f "${FIXTURE:?}/$PLATFORM_COMPOSE_REL"
   run_stack setup
-  assert_nonzero "setup fails on a missing vendored compose file" "$RC"
-  assert_contains "setup names the path" "$OUT" "deploy/docker-compose.yml"
-  assert_contains "setup says how to restore it" "$OUT" "git checkout -- deploy"
+  assert_nonzero "setup fails on a missing platform compose file" "$RC"
+  assert_contains "setup names the path" "$OUT" "deploy/cognition-fabric/deploy/docker-compose.yml"
+  assert_contains "setup says how to fetch it" "$OUT" "git submodule update --init"
+  assert_eq "setup creates no settings file" "" "$(ls "$FIXTURE/.env" 2>/dev/null)"
   run_stack up
-  assert_nonzero "up fails on a missing vendored compose file" "$RC"
-  assert_contains "up names the path" "$OUT" "deploy/docker-compose.yml"
-  assert_contains "up says how to restore it" "$OUT" "git checkout -- deploy"
-  assert_eq "no docker call before the vendored file check" "" "$(docker_calls)"
+  assert_nonzero "up fails on a missing platform compose file" "$RC"
+  assert_contains "up names the path" "$OUT" "deploy/cognition-fabric/deploy/docker-compose.yml"
+  assert_contains "up says how to fetch it" "$OUT" "git submodule update --init"
+  assert_eq "no docker call before the platform file check" "" "$(docker_calls)"
+  cleanup_fixture
+}
+
+# FR-007: the link to the single .env must exist before the platform is started.
+test_32e_up_needs_the_env_link() {
+  new_stack_fixture
+  rm -f "${FIXTURE:?}/$PLATFORM_DIR/.env"
+  run_stack up
+  assert_nonzero "up fails without the .env link" "$RC"
+  assert_contains "up names the link" "$OUT" "deploy/cognition-fabric/.env"
+  assert_contains "up points at setup" "$OUT" "make stack-setup"
+  assert_eq "no docker call" "" "$(docker_calls)"
+  cleanup_fixture
+}
+
+# A local edit inside a submodule never stops the start and is left as it is.
+test_32f_edited_submodule_does_not_stop_up() {
+  new_stack_fixture
+  printf '# local edit\n' >"$FIXTURE/$PLATFORM_COMPOSE_REL"
+  printf 'untracked\n' >"$FIXTURE/$PLATFORM_DIR/notes.txt"
+  local before
+  before="$(cksum "$FIXTURE/$PLATFORM_COMPOSE_REL" "$FIXTURE/$PLATFORM_DIR/notes.txt")"
+  run_stack up STACK_PORTS=59999:x
+  assert_eq "up succeeds with an edited submodule" "0" "$RC"
+  assert_eq "the edited files are untouched" "$before" "$(cksum "$FIXTURE/$PLATFORM_COMPOSE_REL" "$FIXTURE/$PLATFORM_DIR/notes.txt")"
+  cleanup_fixture
+}
+
+# FR-004: after setup the submodule's working tree shows no untracked or modified file (the platform
+# repository ignores /.env and .secrets). The fixture's submodule is a real git repository.
+test_32g_setup_leaves_the_submodule_clean() {
+  new_setup_fixture
+  local g="git -C $FIXTURE/$PLATFORM_DIR -c user.name=t -c user.email=t@example.test"
+  $g init -q
+  cp "$ROOT/$PLATFORM_DIR/.gitignore" "$FIXTURE/$PLATFORM_DIR/.gitignore" 2>/dev/null
+  mkdir -p "$FIXTURE/$PLATFORM_DIR/deploy"
+  cp "$ROOT/$PLATFORM_DIR/deploy/.gitignore" "$FIXTURE/$PLATFORM_DIR/deploy/.gitignore" 2>/dev/null
+  rm -f "${FIXTURE:?}/$PLATFORM_DIR/.env"
+  $g add -A >/dev/null 2>&1
+  $g commit -q -m base >/dev/null 2>&1
+  run_stack setup
+  assert_eq "setup succeeds" "0" "$RC"
+  assert_eq "the submodule working tree is clean after setup" "" "$($g status --short)"
+  cleanup_fixture
+}
+
+# FR-001, FR-002: exactly the two submodules, upstream URLs, recorded as submodule entries (mode 160000),
+# working trees populated. The pinned commits are not asserted here: moving a pointer must not need a test edit.
+test_32h_submodules_are_recorded() {
+  local mods
+  mods="$(git -C "$ROOT" config -f .gitmodules --get-regexp '^submodule\..*\.path$' 2>/dev/null | awk '{print $2}' | sort | tr '\n' ' ')"
+  assert_eq "exactly the two submodules" "deploy/cognition-fabric deploy/enforcement-proxy " "$mods"
+  assert_eq "platform URL" "https://github.com/ioc-project/cognition-fabric" "$(git -C "$ROOT" config -f .gitmodules --get submodule.deploy/cognition-fabric.url)"
+  assert_eq "proxy URL" "https://github.com/ioc-project/enforcement-proxy" "$(git -C "$ROOT" config -f .gitmodules --get submodule.deploy/enforcement-proxy.url)"
+  assert_eq "both are submodule entries of the index" "160000 160000" "$(git -C "$ROOT" ls-files -s deploy/cognition-fabric deploy/enforcement-proxy | awk '{print $1}' | tr '\n' ' ' | sed 's/ $//')"
+  assert_file "the platform compose file is in the working tree" "$ROOT/$PLATFORM_COMPOSE_REL"
+  assert_file "the proxy launcher is in the working tree" "$ROOT/$PROXY_REL"
+  assert_eq "no lock file or copy of the platform is left in deploy/" "" "$(ls "$ROOT/deploy/cognition-fabric.lock" "$ROOT/deploy/enforcement-proxy.lock" "$ROOT/deploy/docker-compose.yml" 2>/dev/null)"
+}
+
+# An existing .env is kept; setup says where the platform's own template is for new upstream keys.
+test_32i_existing_env_points_at_the_template() {
+  new_stack_fixture
+  run_stack setup
+  assert_eq "setup succeeds" "0" "$RC"
+  assert_contains "kept" "$OUT" "kept     .env"
+  assert_contains "points at the platform's template" "$OUT" "deploy/cognition-fabric/.env.example"
   cleanup_fixture
 }
 
@@ -576,9 +686,9 @@ test_32a_retired_submodule_is_ignored() {
   assert_eq "setup succeeds with a stale old directory" "0" "$RC"
   assert_not_contains "setup output never names the old path" "$OUT" "$old"
   assert_eq "setup does not touch the old directory" "" "$(ls -A "$FIXTURE/$old")"
-  rm -f "$FIXTURE/deploy/docker-compose.yml"
+  rm -f "${FIXTURE:?}/$PLATFORM_COMPOSE_REL"
   run_stack up
-  assert_nonzero "up still fails on the missing vendored compose file" "$RC"
+  assert_nonzero "up still fails on the missing platform compose file" "$RC"
   assert_not_contains "up output never names the old path" "$OUT" "$old"
   cleanup_fixture
 }
@@ -603,31 +713,10 @@ test_32c_previous_exporter_submodule_is_ignored() {
   run_stack setup
   assert_eq "setup succeeds with a stale old directory" "0" "$RC"
   assert_not_contains "setup output never names the old path" "$OUT" "$old"
-  rm -f "$FIXTURE/deploy/docker-compose.yml"
+  rm -f "${FIXTURE:?}/$PLATFORM_COMPOSE_REL"
   run_stack up
-  assert_nonzero "up still fails on the missing vendored compose file" "$RC"
+  assert_nonzero "up still fails on the missing platform compose file" "$RC"
   assert_not_contains "up output never names the old path" "$OUT" "$old"
-  cleanup_fixture
-}
-
-# Feature 016: a leftover cognition-fabric/ directory (the former submodule, untracked, holding the
-# developer's old .env) is never read, changed or deleted; setup only mentions it.
-test_32d_leftover_cognition_fabric_directory() {
-  new_setup_fixture
-  mkdir -p "$FIXTURE/cognition-fabric/deploy"
-  printf 'OPENAI_API_KEY=old-real-key\nAI_GATEWAY_API_KEY=old-real-key\nAI_GATEWAY_BASE_URL=https://old.example.test/v1\nNEXTAUTH_SECRET=old-real\n' >"$FIXTURE/cognition-fabric/.env"
-  local before
-  before="$(cksum "$FIXTURE/cognition-fabric/.env")"
-  run_stack setup
-  assert_eq "setup succeeds with a leftover directory" "0" "$RC"
-  assert_contains "setup notes the leftover directory" "$OUT" "cognition-fabric/"
-  assert_contains "setup points at the migration note" "$OUT" "docs/migrations/016-vendor-cognition-fabric-compose.md"
-  assert_eq "the leftover .env is unchanged" "$before" "$(cksum "$FIXTURE/cognition-fabric/.env")"
-  assert_contains "the new .env still lists the unfilled keys" "$OUT" ".env: OPENAI_API_KEY"
-  assert_not_contains "old values are never printed" "$OUT" "old-real"
-  run_stack up
-  assert_nonzero "up does not use credentials from the leftover directory" "$RC"
-  assert_contains "up still reports the unfilled key in .env" "$OUT" ".env: OPENAI_API_KEY"
   cleanup_fixture
 }
 
@@ -644,7 +733,7 @@ test_33_up_needs_settings_files() {
 
 test_34_up_blank_credentials() {
   new_stack_fixture
-  fill_settings "$ROOT/.env.example" "$FIXTURE/.env" "" "your-api-key-here" "https://your-ai-gateway-url.com/v1" "real"
+  fill_settings "$(env_template)" "$FIXTURE/.env" "" "your-api-key-here" "https://your-ai-gateway-url.com/v1" "real"
   run_stack up
   assert_nonzero "up fails on blank or placeholder credentials" "$RC"
   assert_contains "blank key" "$OUT" ".env: OPENAI_API_KEY"
@@ -1009,6 +1098,8 @@ new_proxy_fixture() {
   new_stack_fixture
   mkdir -p "$FIXTURE/deploy/enforcement-proxy/scripts/runtime" "$FIXTURE/deploy/enforcement-proxy/scripts/lib"
   cp "$ROOT/deploy/enforcement-proxy/scripts/lib/"* "$FIXTURE/deploy/enforcement-proxy/scripts/lib/"
+  mkdir -p "$FIXTURE/$(dirname "$PROXY_SAMPLE_REL")"
+  cp "$ROOT/$PROXY_SAMPLE_REL" "$FIXTURE/$PROXY_SAMPLE_REL"
   cat >"$FIXTURE/$PROXY_REL" <<'LAUNCHER'
 #!/usr/bin/env bash
 echo "$1 RUNTIME_ENV=${RUNTIME_ENV:-} COMPOSE_FILE=${COMPOSE_FILE:-} COMPOSE_PROJECT_NAME=${COMPOSE_PROJECT_NAME:-} COMPOSE_ENV_FILES=${COMPOSE_ENV_FILES:-} DEV_BUILD=${DEV_BUILD:-unset}" >>"$STUB_LAUNCHER_LOG"
@@ -1020,7 +1111,7 @@ LAUNCHER
   printf 'workspace: default\nmas_id: m1\nworkloads:\n  - workload_ref: compose:ioc-ce/service:a\n    kind: agent\n    agent_id: a1\n' >"$FIXTURE/identities.yaml"
   cp "$ROOT/.env.proxy.example" "$FIXTURE/.env.proxy.example"
   cp "$ROOT/deploy/enforcement-proxy-identities.default.yaml" "$FIXTURE/deploy/"
-  sed 's|^IOCCE_ENFORCEMENT_PROXY=.*|IOCCE_ENFORCEMENT_PROXY=true|' "$ROOT/.env.proxy.example" >"$FIXTURE/.env.proxy"
+  compose_proxy_env | sed 's|^IOCCE_ENFORCEMENT_PROXY=.*|IOCCE_ENFORCEMENT_PROXY=true|' >"$FIXTURE/.env.proxy"
   : >"$FIXTURE/launcher.log"
 }
 
@@ -1036,26 +1127,23 @@ launcher_calls() { cat "$FIXTURE/launcher.log"; }
 # Sets one key in the fixture's .env.proxy (appended, so it is the last assignment).
 fixture_set() { printf '%s=%s\n' "$1" "$2" >>"$FIXTURE/.env.proxy"; }
 
-# The vendored set is complete and recorded (FR-003).
-test_p30_proxy_vendored_set() {
-  local lock="$ROOT/deploy/enforcement-proxy.lock" prefix f missing=""
-  assert_file "proxy lock file exists" "$lock"
-  [ -f "$lock" ] || return
-  prefix="$(sed -n 's/^prefix=//p' "$lock")"
-  assert_eq "lock prefix" "deploy/enforcement-proxy/" "$prefix"
-  assert_contains "lock names its source" "$(cat "$lock")" "source=https://github.com/ioc-project/enforcement-proxy"
-  assert_contains "lock has a commit" "$(cat "$lock")" "commit="
-  while IFS= read -r f; do
-    [ -f "$ROOT/$prefix$f" ] || missing="$missing $f"
-  done <<EOF_LOCK
-$(awk 'f && NF {print} /^files:/ {f=1}' "$lock")
-EOF_LOCK
-  assert_eq "every locked file exists" "" "$missing"
+# The proxy submodule holds the files the stack uses (FR-002, FR-008); no lock file records copies any more.
+test_p30_proxy_files_from_submodule() {
+  local f missing=""
+  for f in deployments/compose/enforcement-proxy-runtime/compose.yaml \
+    deployments/compose/enforcement-proxy-runtime/identities.yaml.sample \
+    deployments/compose/enforcement-proxy-runtime/integration.env.sample \
+    scripts/lib/enforcement-images.sh scripts/lib/literal_dotenv.py \
+    scripts/runtime/adapter_controller.py scripts/runtime/native_storage.py \
+    scripts/runtime/run-enforcement-proxy-runtime.sh; do
+    [ -f "$ROOT/deploy/enforcement-proxy/$f" ] || missing="$missing $f"
+  done
+  assert_eq "every file the stack uses is in the proxy submodule" "" "$missing"
   if [ -x "$ROOT/$PROXY_REL" ]; then pass "the launcher is executable"; else fail "the launcher is executable"; fi
 }
 
 # The vendored Python modules import each other, some inside functions (adapter_controller imports
-# native_storage only when it runs): every imported module must be the standard library or a vendored file.
+# native_storage only when it runs): every imported module must be the standard library or a file of the submodule.
 test_p30b_proxy_imports_resolve() {
   local out
   out="$(python3 -I - "$ROOT/deploy/enforcement-proxy/scripts" <<'PYCHECK'
@@ -1063,7 +1151,8 @@ import ast, importlib.util, pathlib, sys
 base = pathlib.Path(sys.argv[1])
 dirs = [str(base / "runtime"), str(base / "lib")]
 missing = []
-for path in sorted(base.rglob("*.py")):
+# only the files the stack runs: the launcher Python in runtime/ and lib/ (the rest of the submodule is not used)
+for path in sorted(p for d in dirs for p in pathlib.Path(d).glob("*.py")):
     tree = ast.parse(path.read_text())
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
@@ -1082,24 +1171,64 @@ for path in sorted(base.rglob("*.py")):
 print("\n".join(sorted(set(missing))))
 PYCHECK
 )"
-  assert_eq "every module the vendored Python imports is stdlib or vendored" "" "$out"
+  assert_eq "every module the proxy Python imports is stdlib or in the submodule" "" "$out"
 }
 
-# The proxy settings template: switch off by default, upstream's block verbatim, this stack's values after it
-# (the last assignment wins), nothing of it in .env.example (every platform service reads all of .env).
+# The proxy settings template (FR-005, FR-006): only the switch and this stack's values, with a marker line for the
+# proxy's own sample; the created .env.proxy has the sample in place of the marker and the stack's values after it
+# (the last assignment wins). Nothing of it in .env.example (every platform service reads all of .env).
 test_p31_proxy_settings_template() {
-  local t="$ROOT/.env.proxy.example"
+  local t="$ROOT/.env.proxy.example" made
   assert_file "the proxy settings template exists" "$t"
   [ -f "$t" ] || return
   assert_eq "the switch is off by default" "false" "$(sed -n 's/^IOCCE_ENFORCEMENT_PROXY=//p' "$t")"
-  assert_contains "proxy block begins" "$(cat "$t")" "# BEGIN enforcement-proxy integration.env.sample"
-  assert_contains "proxy block ends" "$(cat "$t")" "# END enforcement-proxy integration.env.sample"
-  assert_eq "the stack default image policy is pull" "pull" "$(grep '^RUNTIME_IMAGES=' "$t" | tail -n 1 | sed 's/^RUNTIME_IMAGES=//')"
-  assert_eq "the stack's enforcement address wins" "ioc-scale-cfn-svc:9003" "$(grep '^CF_ENFORCEMENT_ADDRESS=' "$t" | tail -n 1 | sed 's/^CF_ENFORCEMENT_ADDRESS=//')"
-  assert_eq "plaintext on the stack network" "true" "$(grep '^CF_ENFORCEMENT_ALLOW_PLAINTEXT=' "$t" | tail -n 1 | sed 's/^CF_ENFORCEMENT_ALLOW_PLAINTEXT=//')"
-  assert_eq "the adapter is envoy" "envoy" "$(grep '^RUNTIME_ADAPTER=' "$t" | tail -n 1 | sed 's/^RUNTIME_ADAPTER=//')"
+  assert_eq "one marker line for the proxy's sample" "1" "$(grep -c -x -F "$SAMPLE_MARKER" "$t")"
+  assert_not_contains "no copy of the upstream sample in the template" "$(cat "$t")" "# BEGIN enforcement-proxy"
+  assert_not_contains "no upstream key in the template" "$(cat "$t")" "RUNTIME_ADAPTER"
+  made="$(compose_proxy_env)"
+  assert_not_contains "the marker is replaced" "$made" "$SAMPLE_MARKER"
+  assert_contains "the proxy's sample is in the created file" "$made" "RUNTIME_ADAPTER"
+  assert_eq "the stack default image policy is pull" "pull" "$(printf '%s\n' "$made" | grep '^RUNTIME_IMAGES=' | tail -n 1 | sed 's/^RUNTIME_IMAGES=//')"
+  assert_eq "the stack's enforcement address wins" "ioc-scale-cfn-svc:9003" "$(printf '%s\n' "$made" | grep '^CF_ENFORCEMENT_ADDRESS=' | tail -n 1 | sed 's/^CF_ENFORCEMENT_ADDRESS=//')"
+  assert_eq "plaintext on the stack network" "true" "$(printf '%s\n' "$made" | grep '^CF_ENFORCEMENT_ALLOW_PLAINTEXT=' | tail -n 1 | sed 's/^CF_ENFORCEMENT_ALLOW_PLAINTEXT=//')"
+  assert_eq "the adapter is envoy" "envoy" "$(printf '%s\n' "$made" | grep '^RUNTIME_ADAPTER=' | tail -n 1 | sed 's/^RUNTIME_ADAPTER=//')"
   assert_not_contains ".env.example carries no proxy key" "$(cat "$ROOT/.env.example")" "IOCCE_ENFORCEMENT_PROXY"
   assert_not_contains ".env.example carries no runtime key" "$(cat "$ROOT/.env.example")" "RUNTIME_ADAPTER"
+  assert_not_contains ".env.example holds no copy of the platform template" "$(cat "$ROOT/.env.example")" "# BEGIN cognition-fabric"
+  assert_not_contains ".env.example holds no platform key" "$(cat "$ROOT/.env.example")" "OPENAI_API_KEY="
+}
+
+# Setup creates .env.proxy with the sample and the stack's values after it; with the proxy submodule absent it still
+# succeeds and says the sample is missing.
+test_p31b_setup_composes_the_proxy_settings() {
+  new_proxy_fixture
+  rm -f "${FIXTURE:?}/.env.proxy"
+  run_proxy_stack setup
+  assert_eq "setup succeeds" "0" "$RC"
+  assert_same_file ".env.proxy is the template with the sample in place of the marker" <(compose_proxy_env) "$FIXTURE/.env.proxy"
+  assert_mode_600 "and private" "$FIXTURE/.env.proxy"
+  rm -f "${FIXTURE:?}/.env.proxy" "${FIXTURE:?}/$PROXY_SAMPLE_REL"
+  run_proxy_stack setup
+  assert_eq "setup succeeds without the proxy submodule" "0" "$RC"
+  assert_contains "says the sample is missing" "$OUT" "git submodule update --init"
+  assert_not_contains "no marker is left in the file" "$(cat "$FIXTURE/.env.proxy")" "$SAMPLE_MARKER"
+  assert_contains "the stack's values are there" "$(cat "$FIXTURE/.env.proxy")" "CF_ENFORCEMENT_ADDRESS=ioc-scale-cfn-svc:9003"
+  cleanup_fixture
+}
+
+# FR-007: proxy on and the launcher missing is a start error naming the fix; proxy off needs no proxy file.
+test_p31c_proxy_submodule_missing() {
+  new_proxy_fixture
+  rm -f "${FIXTURE:?}/$PROXY_REL"
+  run_proxy_stack up
+  assert_nonzero "up fails with the proxy on and the launcher missing" "$RC"
+  assert_contains "names the launcher" "$OUT" "run-enforcement-proxy-runtime.sh"
+  assert_contains "says how to fetch it" "$OUT" "git submodule update --init"
+  assert_not_contains "nothing started" "$(docker_calls)" " up "
+  fixture_set IOCCE_ENFORCEMENT_PROXY false
+  run_proxy_stack up
+  assert_eq "up succeeds with the proxy off and no proxy files" "0" "$RC"
+  cleanup_fixture
 }
 
 # FR-002, SC-001: the stack renders as before this feature (a golden rendering of main). Rendered in a copy with a
@@ -1108,10 +1237,15 @@ render_stack_config() {
   local d
   d="$(mktemp -d "${TMPDIR:-/tmp}/stack-render.XXXXXX")"
   d="$(cd "$d" && pwd -P)"
-  (cd "$ROOT" && git ls-files -z -- docker-compose.yml ioc-radar/docker-compose.yml frontend/docker-compose.yml .env.example deploy |
+  (cd "$ROOT" && git ls-files -z -- docker-compose.yml ioc-radar/docker-compose.yml frontend/docker-compose.yml .env.example deploy ':!deploy/cognition-fabric' ':!deploy/enforcement-proxy' |
     while IFS= read -r -d '' f; do mkdir -p "$d/$(dirname "$f")" && cp "$f" "$d/$f"; done)
-  cp "$d/.env.example" "$d/.env"
-  (cd "$d" && EVENT_EXPORTER_CONFIG_FILE="$d/deploy/event-exporter-rules.yaml" docker compose --env-file .env.example config 2>&1 | sed "s|$d|<root>|g")
+  # the platform submodule: its deploy/ folder (the compose file and what it mounts) and its template
+  mkdir -p "$d/$PLATFORM_DIR"
+  cp -R "$ROOT/$PLATFORM_DIR/deploy" "$d/$PLATFORM_DIR/deploy"
+  cp "$ROOT/$PLATFORM_DIR/.env.example" "$d/$PLATFORM_DIR/.env.example"
+  compose_env >"$d/.env"
+  ln -s ../../.env "$d/$PLATFORM_DIR/.env"
+  (cd "$d" && EVENT_EXPORTER_CONFIG_FILE="$d/deploy/event-exporter-rules.yaml" docker compose --env-file .env config 2>&1 | sed "s|$d|<root>|g")
   rm -rf "$d"
 }
 
@@ -1289,6 +1423,7 @@ test_p43_identities_default() {
   rm -f "$FIXTURE/.env.proxy"
   run_proxy_stack setup
   assert_file "setup creates .env.proxy from its template" "$FIXTURE/.env.proxy"
+  assert_file "and the .env link of the platform" "$FIXTURE/$PLATFORM_DIR/.env"
   assert_mode_600 "and keeps it private" "$FIXTURE/.env.proxy"
   assert_file "setup creates identities.yaml" "$FIXTURE/identities.yaml"
   printf 'mine: true\n' >"$FIXTURE/identities.yaml"

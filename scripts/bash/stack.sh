@@ -35,9 +35,15 @@ RECOMMENDED_DOCKER_GIB=8
 # Settings files: "<file>|<template>|<keys the developer must fill in>".
 SETTINGS_FILES=".env|.env.example|OPENAI_API_KEY AI_GATEWAY_API_KEY AI_GATEWAY_BASE_URL NEXTAUTH_SECRET"
 
-# The vendored platform compose file (feature 016: copied from ioc-project/cognition-fabric into deploy/,
-# see deploy/cognition-fabric.lock) must exist.
-VENDORED_COMPOSE="deploy/docker-compose.yml"
+# The platform comes from the git submodule deploy/cognition-fabric (feature 022; ioc-project/cognition-fabric).
+# Its compose file reads `../.env`, which from its own deploy/ folder is deploy/cognition-fabric/.env: a link to
+# this repository's one .env, made by setup. The platform's own settings template is appended to .env by setup.
+PLATFORM_DIR="deploy/cognition-fabric"
+PLATFORM_COMPOSE="$PLATFORM_DIR/deploy/docker-compose.yml"
+PLATFORM_ENV_LINK="$PLATFORM_DIR/.env"
+PLATFORM_ENV_TEMPLATE="$PLATFORM_DIR/.env.example"
+PLATFORM_SECRETS="$PLATFORM_DIR/deploy/.secrets"
+PLATFORM_HEADER="# Platform settings, appended by make stack-setup from $PLATFORM_ENV_TEMPLATE"
 
 # Services this repo depends on in the merged config; a re-copy of the platform files could remove one.
 REQUIRED_SERVICES="ioc-analytics-api ioc-scale-db ioc-scale-cfn-svc ioc-scale-cf-mgmt-svc clickhouse-server otel-collector event-exporter ioc-radar ioc-radar-ui"
@@ -52,8 +58,8 @@ die() {
 }
 
 # Compose resolves relative paths in an included file against that file's directory
-# (deploy/ for the platform), so the
-# rules path must be absolute. Exported here so an .env value cannot make it relative.
+# (the platform's deploy/ folder, inside its
+# submodule), so the rules path must be absolute. Exported here so an .env value cannot make it relative.
 export EVENT_EXPORTER_CONFIG_FILE="$ROOT/deploy/event-exporter-rules.yaml"
 
 # Interpolation file: the developer's .env, or the template when none exists yet (e.g. `down`
@@ -66,10 +72,17 @@ compose() {
   docker compose --env-file "$(env_file)" "$@"
 }
 
-check_vendored() {
-  [ -f "$VENDORED_COMPOSE" ] ||
-    die "the vendored platform compose file is missing: $VENDORED_COMPOSE
-Restore it with: git checkout -- deploy"
+check_platform() {
+  [ -f "$PLATFORM_COMPOSE" ] ||
+    die "the platform compose file is missing: $PLATFORM_COMPOSE
+Fetch the platform submodule with: git submodule update --init"
+}
+
+# The platform's `../.env` must resolve to this repository's .env.
+check_env_link() {
+  [ -e "$PLATFORM_ENV_LINK" ] ||
+    die "the link from the platform to the settings file is missing: $PLATFORM_ENV_LINK
+Create it with: make stack-setup"
 }
 
 # Value of KEY in a KEY=value file: last assignment wins; quotes and trailing comments removed.
@@ -156,7 +169,7 @@ $s
     esac
   done
   [ -z "$missing" ] ||
-    die "service(s) missing from the merged compose config:$missing. A re-copy of deploy/docker-compose.yml probably removed or renamed them; check the changes to it and update docker-compose.yml."
+    die "service(s) missing from the merged compose config:$missing. A change of the platform submodule ($PLATFORM_COMPOSE) probably removed or renamed them; check what changed and update docker-compose.yml."
 }
 
 warn_low_docker_memory() {
@@ -270,12 +283,14 @@ ENDPOINTS
 # ---- Enforcement proxy (feature 021, optional) ----
 # Off unless .env.proxy says IOCCE_ENFORCEMENT_PROXY=true (a missing file is off). Its settings stay out of
 # .env on purpose: every platform service reads all of .env. It is started, stopped and cleaned by the
-# vendored upstream launcher (deploy/enforcement-proxy.lock); the root compose project is its application.
+# upstream launcher from the submodule deploy/enforcement-proxy; the root compose project is its application.
 PROXY_SETTINGS=".env.proxy"
 PROXY_TEMPLATE=".env.proxy.example"
 PROXY_IDENTITIES="identities.yaml"
 PROXY_DEFAULT_IDENTITIES="deploy/enforcement-proxy-identities.default.yaml"
 PROXY_LAUNCHER="deploy/enforcement-proxy/scripts/runtime/run-enforcement-proxy-runtime.sh"
+PROXY_SAMPLE="deploy/enforcement-proxy/deployments/compose/enforcement-proxy-runtime/integration.env.sample"
+PROXY_SAMPLE_MARKER="# @@ENFORCEMENT-PROXY-SAMPLE@@"
 PROXY_STATE=".ioc-runtime"
 
 # The switch: prints true or false; a value other than those stops with a message.
@@ -289,7 +304,7 @@ proxy_switch() {
   esac
 }
 
-# The image references the launcher needs, resolved with the vendored image policy (one per line).
+# The image references the launcher needs, resolved with the proxy submodule's image policy (one per line).
 proxy_image_refs() { # policy
   (
     # shellcheck disable=SC2034 # read by the sourced image-policy library
@@ -312,7 +327,7 @@ check_proxy() {
   add_missing() { missing="$missing
   $1"; }
   [ -x "$PROXY_LAUNCHER" ] ||
-    add_missing "the vendored launcher $PROXY_LAUNCHER (restore it with: git checkout -- deploy/enforcement-proxy)"
+    add_missing "the launcher $PROXY_LAUNCHER (fetch the proxy submodule with: git submodule update --init)"
   command -v python3 >/dev/null 2>&1 || add_missing "python3 on PATH (the launcher needs it)"
   [ -f "$PROXY_IDENTITIES" ] || add_missing "$PROXY_IDENTITIES (create it with: make stack-setup)"
   for key in CF_ENFORCEMENT_ADDRESS CF_ENFORCEMENT_ALLOW_PLAINTEXT MAX_MEDIATED_BODY_BYTES AUDIT_CAPTURE_MAX_BYTES AUDIT_REDACT_PATTERNS; do
@@ -339,12 +354,14 @@ check_proxy() {
   [ -z "$missing" ] || die "the enforcement proxy is enabled (IOCCE_ENFORCEMENT_PROXY=true in $PROXY_SETTINGS) but:$missing"
 }
 
-# The vendored launcher with this stack as the application context. It never builds an image here.
+# The launcher of the proxy submodule with this stack as the application context. It never builds an image here.
 run_proxy() { # up|down
   (
     export RUNTIME_ENV="$ROOT/$PROXY_SETTINGS" COMPOSE_FILE="$ROOT/docker-compose.yml" \
       COMPOSE_PROJECT_NAME="$STACK_PROJECT" COMPOSE_ENV_FILES="$ROOT/.env"
     unset DEV_BUILD GITHUB_TOKEN
+    # The launcher's Python must not write bytecode into the submodule's working tree.
+    export PYTHONDONTWRITEBYTECODE=1
     "$ROOT/$PROXY_LAUNCHER" "$1"
   )
 }
@@ -404,28 +421,63 @@ EOF_RES
   rm -rf "$PROXY_STATE"
 }
 
+# The proxy settings: the template with the marker line replaced by the proxy submodule's own sample, so this
+# stack's values come last and win (the last assignment wins).
+create_proxy_settings() {
+  if [ -f "$PROXY_SAMPLE" ]; then
+    (umask 077 && awk -v f="$PROXY_SAMPLE" -v m="$PROXY_SAMPLE_MARKER" \
+      '$0 == m { while ((getline l < f) > 0) print l; next } { print }' "$PROXY_TEMPLATE" >"$PROXY_SETTINGS")
+    echo "created  $PROXY_SETTINGS (from $PROXY_TEMPLATE and $PROXY_SAMPLE)"
+  else
+    (umask 077 && grep -v -x -F "$PROXY_SAMPLE_MARKER" "$PROXY_TEMPLATE" >"$PROXY_SETTINGS")
+    echo "created  $PROXY_SETTINGS (from $PROXY_TEMPLATE only: $PROXY_SAMPLE is missing; fetch the proxy submodule with: git submodule update --init, remove $PROXY_SETTINGS and run setup again)"
+  fi
+}
+
+# The .env: this repository's keys, then the platform's own template (never an upstream copy in git).
+create_env() { # file template
+  [ -f "$2" ] || die "template $2 is missing"
+  [ -f "$PLATFORM_ENV_TEMPLATE" ] || die "the platform's settings template is missing: $PLATFORM_ENV_TEMPLATE
+Fetch the platform submodule with: git submodule update --init"
+  (
+    umask 077
+    {
+      cat "$2"
+      printf '\n%s\n' "$PLATFORM_HEADER"
+      cat "$PLATFORM_ENV_TEMPLATE"
+    } >"$1"
+  )
+}
+
 cmd_setup() {
-  check_vendored
+  check_platform
   local file template keys unfilled
   while IFS='|' read -r file template keys; do
     if [ -f "$file" ]; then
-      echo "kept     $file (already exists)"
+      echo "kept     $file (already exists; keys that a newer platform adds are in $PLATFORM_ENV_TEMPLATE)"
     else
-      [ -f "$template" ] || die "template $template is missing"
-      (umask 077 && cp "$template" "$file")
-      echo "created  $file (from $template)"
+      if [ "$file" = .env ]; then create_env "$file" "$template"; else (umask 077 && cp "$template" "$file"); fi
+      echo "created  $file (from $template${PLATFORM_ENV_TEMPLATE:+ and $PLATFORM_ENV_TEMPLATE})"
     fi
   done <<EOF
 $SETTINGS_FILES
 EOF
+  # The platform's own `../.env` is this repository's .env. A regular file in its place is the developer's.
+  if [ -L "$PLATFORM_ENV_LINK" ]; then
+    echo "kept     $PLATFORM_ENV_LINK (link to the root .env)"
+  elif [ -e "$PLATFORM_ENV_LINK" ]; then
+    echo "warning: $PLATFORM_ENV_LINK is a regular file; the platform reads it, not .env. Remove it so setup can link it to .env." >&2
+  else
+    ln -s ../../.env "$PLATFORM_ENV_LINK"
+    echo "created  $PLATFORM_ENV_LINK (link to ../../.env)"
+  fi
   # The CF management service mounts this directory read-only; compose would otherwise create it as root.
-  mkdir -p deploy/.secrets
+  mkdir -p "$PLATFORM_SECRETS"
   # The optional enforcement proxy: its settings and its identity file (never overwritten once they exist).
   if [ -f "$PROXY_SETTINGS" ]; then
     echo "kept     $PROXY_SETTINGS (already exists)"
   elif [ -f "$PROXY_TEMPLATE" ]; then
-    (umask 077 && cp "$PROXY_TEMPLATE" "$PROXY_SETTINGS")
-    echo "created  $PROXY_SETTINGS (from $PROXY_TEMPLATE)"
+    create_proxy_settings
   fi
   if [ -f "$PROXY_IDENTITIES" ]; then
     echo "kept     $PROXY_IDENTITIES (already exists)"
@@ -435,12 +487,6 @@ EOF
   fi
   unfilled="$(unfilled_settings)"
   echo
-  # The former submodule directory, if still on disk, is untracked and holds the old .env: only mention it.
-  if [ -d cognition-fabric ]; then
-    echo "Note: cognition-fabric/ is the former submodule and is no longer used; settings now live in .env."
-    echo "Copy any values you changed into .env, then delete it (see docs/migrations/016-vendor-cognition-fabric-compose.md)."
-    echo
-  fi
   if [ -n "$unfilled" ]; then
     echo "Values you still have to fill in (model gateway credentials, UI secret):"
     printf '%s\n' "$unfilled" | sed 's/^/  /'
@@ -454,8 +500,9 @@ EOF
 }
 
 cmd_up() {
-  check_vendored
+  check_platform
   check_settings
+  check_env_link
   check_compose_version
   check_required_services
   local proxy
@@ -817,7 +864,7 @@ $svc
 }
 
 cmd_build_ce() {
-  check_vendored
+  check_platform
   check_compose_version
   compose build ioc-radar
 }

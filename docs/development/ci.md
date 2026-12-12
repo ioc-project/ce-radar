@@ -8,7 +8,7 @@ The workflows are in `.github/workflows/`.
 |----------|--------------|---------------|
 | `ci.yml` | Pull requests that touch the service, `mad_attack_env/`, scripts, YAML, Python or shell files; manually | Any job below |
 | `lint.yml` | Pushes to `main` and pull requests | The super-linter on markdown, YAML, JSON and Python (ruff) |
-| `schema-drift.yml` | Pull requests that touch a copied file or its check; Mondays and Thursdays; manually | A vendored copy differs from its upstream |
+| `schema-drift.yml` | Pull requests that touch the copied schema or its check; Mondays and Thursdays; manually | A vendored copy differs from its upstream |
 | `docs.yml` | Pull requests, and pushes to `main`, that touch `docs/`, `mkdocs.yml`, `overrides/`, the documentation scripts, `interactive-demo/`, `ioc-radar/src/ioc_radar/config.py` or the detector documents; manually | The strict site build, the interactive demo build or the configuration-reference check fails |
 | `stale.yml` | Saturdays; manually | Does not gate changes; marks inactive issues and pull requests stale |
 
@@ -31,15 +31,15 @@ The jobs of `docs.yml`:
 
 A newer run replaces an older one in progress.
 
-The jobs of `schema-drift.yml` are `schema-drift` and `compose-drift`.
+`schema-drift.yml` has one job, `schema-drift`.
 
 ## Header checks
 
-`scripts/bash/check-license-headers.sh` fails if a tracked, non-empty `.py`, `.sh`, `.yml` or `.yaml` file lacks `Copyright (c)` or `SPDX-License-Identifier` in its first four lines. It prints each gap. The vendored platform files are skipped. Its self-test is `scripts/bash/test-check-license-headers.sh`.
+`scripts/bash/check-license-headers.sh` fails if a tracked, non-empty `.py`, `.sh`, `.yml` or `.yaml` file lacks `Copyright (c)` or `SPDX-License-Identifier` in its first four lines. It prints each gap. Its self-test is `scripts/bash/test-check-license-headers.sh`.
 
 ## Drift checks
 
-`scripts/bash/check-schema-drift.sh` compares the vendored event schema with the one in `ioc-project/scope`. `scripts/bash/check-compose-drift.sh` compares the platform files listed in `deploy/cognition-fabric.lock`, and the platform block of `.env.example`, with `ioc-project/cognition-fabric`. Both exit 1 and print a diff when a copy has drifted, and exit 2 when the check could not run. Self-tests: `scripts/bash/test-check-schema-drift.sh` and `scripts/bash/test-check-compose-drift.sh`. To fix a drift, re-copy the files from upstream and, for the platform files, update the commit in the lock file. See [The stack](../operations/stack.md).
+`scripts/bash/check-schema-drift.sh` compares the vendored event schema with the one in `ioc-project/scope`. It exits 1 and prints a diff when the copy has drifted, and exits 2 when the check could not run. Its self-test is `scripts/bash/test-check-schema-drift.sh`. To fix a drift, re-copy the file from upstream. The platform and the enforcement proxy are git submodules pinned by commit, so they have no drift check: Dependabot proposes their updates. See [The stack](../operations/stack.md).
 
 ## make ci
 
@@ -53,10 +53,9 @@ The jobs of `schema-drift.yml` are `schema-drift` and `compose-drift`.
 | `ci-json` | JSON (eslint with jsonc) |
 | `ci-license` | the license-header self-test and check |
 | `ci-schema` | the schema-drift self-test and check |
-| `ci-compose` | the compose-drift self-test and check |
 | `ci-docs` | the configuration-reference self-test and check; see [Writing documentation](writing-docs.md) |
 
-`ci-schema` and `ci-compose` fetch upstream files, so they need the network.
+`ci-schema` fetches an upstream file, so it needs the network.
 
 - `make ci CHANGED=1` limits the file checks to files changed against `origin/main`, which is what the action checks on a pull request.
 - `make ci-fix` auto-fixes what the linters can fix, then re-runs `make ci`.

@@ -18,7 +18,7 @@ On macOS use Docker Desktop. The stack reaches host services through `host.docke
 make stack-setup
 ```
 
-This creates `.env` from `.env.example` if it is missing, and keeps an existing `.env`. It then lists the values you still have to fill in: `OPENAI_API_KEY`, `AI_GATEWAY_API_KEY`, `AI_GATEWAY_BASE_URL` and `NEXTAUTH_SECRET`. Edit `.env` and set them. The file is git-ignored; never commit credentials.
+This creates `.env` if it is missing (this repository's `.env.example` followed by the platform's own template, from the `deploy/cognition-fabric` submodule) and keeps an existing `.env`. It also links the platform to that file. If it says a submodule is missing, run `git submodule update --init` first. It then lists the values you still have to fill in: `OPENAI_API_KEY`, `AI_GATEWAY_API_KEY`, `AI_GATEWAY_BASE_URL` and `NEXTAUTH_SECRET`. Edit `.env` and set them. The file is git-ignored; never commit credentials.
 
 RADAR's own settings (`IOCCE_*`) are in the same file. See [Configuration](../configuration/index.md).
 

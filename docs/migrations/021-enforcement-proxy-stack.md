@@ -39,3 +39,5 @@ Feature spec: [`specs/021-enforcement-proxy-stack/`](../../specs/021-enforcement
 
 The root `docker-compose.yml`, the platform files and the CE. Upstream's recipe is added to this stack's Compose
 project by the launcher at run time, never by `include:`.
+
+> Superseded in part by [022](022-submodule-deploy-files.md): the proxy files now come from a git submodule, and the lock file and drift check are gone.
