@@ -48,3 +48,11 @@ deploy/.secrets/
 
 # Combined documentation site and demo build (scripts/docs/build-site.sh, make site-build)
 /site/
+
+# Enforcement proxy (feature 021): the developer's identity file and the launcher's private state
+identities.yaml
+.env.proxy
+.ioc-runtime/
+
+# Bytecode the vendored launcher leaves when it runs (feature 021)
+deploy/enforcement-proxy/**/__pycache__/

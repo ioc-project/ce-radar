@@ -8,7 +8,7 @@ Run `make help` for the current list of targets. All commands run from the repos
 
 | Target | What it does |
 |--------|--------------|
-| `make stack-setup` | Creates a missing `.env` from `.env.example` and lists the values you must fill in. It never overwrites an existing `.env`. |
+| `make stack-setup` | Creates a missing `.env` from `.env.example` and lists the values you must fill in. It never overwrites an existing `.env`. It also creates `.env.proxy` and `identities.yaml` for the optional enforcement proxy. |
 | `make stack-up` | Checks the settings, ports and Compose version, starts everything, the detection UI included (`http://localhost:3000`), and waits until it is ready. |
 | `make ce-build` | Builds only the `ioc-radar` image with the stack's Compose config. |
 | `make stack-down` | Stops the stack and keeps stored data. |
@@ -17,6 +17,7 @@ Run `make help` for the current list of targets. All commands run from the repos
 | `make stack-store-list` | Lists the sessions that have a non-empty item in the cognition store. |
 | `make stack-experiment` | Runs a traced experiment to generate events. See [Attack experiments](experiments.md). |
 | `make stack-mas-onboard` | Registers a MAS declaration with the management API. See [Attack experiments](experiments.md). |
+| `make stack-proxy-identities` | Writes `identities.yaml` for the optional enforcement proxy. See [Enforcement proxy](#enforcement-proxy-optional). |
 | `make test-stack` | Runs the full-stack environment smoke tests (`scripts/bash/test-stack.sh`). |
 
 `make stack-up` fails fast and names what is missing: the vendored platform file, an unfilled credential in `.env`, or a host port that is already in use. It warns when Docker has less memory than the recommended 8 GiB. The wait time is `STACK_WAIT_TIMEOUT` seconds (default 600).
@@ -38,11 +39,56 @@ make stack-store-list
 make stack-store-query SESSION_ID=<session id> STORE_ITEM=history
 ```
 
+## Enforcement proxy (optional)
+
+The stack can also start the Cognition Fabric's enforcement proxy next to the platform: the Envoy adapter on Docker, from [`ioc-project/enforcement-proxy`](https://github.com/ioc-project/enforcement-proxy). It is off by default. With it off nothing about it is started, built, pulled or required, and the rendered stack is the same as without this feature.
+
+Not supported here: the OpenShell adapter, Kubernetes, building the proxy images, and mediating the agents that `mad_attack_env` runs on the host (the proxy mediates containers of the same Docker daemon).
+
+### Turn it on
+
+1. `make stack-setup` creates `.env.proxy` (from `.env.proxy.example`) and `identities.yaml`. Both are git-ignored.
+2. In `.env.proxy`, set `IOCCE_ENFORCEMENT_PROXY=true`. The file holds upstream's settings, then this stack's values: the enforcement endpoint is the stack's CFN (`ioc-scale-cfn-svc:9003`, plain HTTP on the stack network), and images are pulled (`RUNTIME_IMAGES=pull`).
+3. `make stack-up`. After the platform is ready, the vendored upstream launcher (`deploy/enforcement-proxy/scripts/runtime/run-enforcement-proxy-runtime.sh`) starts the proxy with this stack as its application, and `stack-up` reports ready when the launcher reports it qualified.
+
+The proxy settings are in their own file because every platform service reads all of `.env`: proxy keys there would reach every container.
+
+`make stack-up` checks before it starts anything and names each missing item: a required proxy setting that is empty, the launcher, `python3`, `identities.yaml`, an OpenShell setting, an unknown `RUNTIME_IMAGES`, and, with `RUNTIME_IMAGES=local`, an image that is not built. Pulling needs access to `ghcr.io/ioc-project`. Upstream's launcher also pulls the third-party Envoy image when it is absent.
+
+### Images
+
+| `RUNTIME_IMAGES` | Meaning |
+|------------------|---------|
+| `pull` (default here) | The launcher pulls the published images. |
+| `local` | Uses images you built yourself from a checkout of `ioc-project/enforcement-proxy` (tags `dev`). This stack never builds them. |
+
+### Choose what it mediates
+
+The proxy mediates only the workloads listed in `identities.yaml`, with the canonical IDs of an onboarded MAS. The file `make stack-setup` creates has `mas_id: ioc-ce` and no workloads: `stack-up` does not start the proxy and says so, because upstream's runtime becomes active only with at least one enrolled workload (with an empty list it would wait out its timeout). If a proxy was started earlier, `stack-up` retires it. (Upstream accepts any non-empty `mas_id`; this one is a placeholder the management plane does not know.)
+
+To mediate containers of your own system:
+
+```bash
+make stack-mas-onboard MAS_FILE=<your MAS declaration>
+make stack-proxy-identities WORKLOADS="my-agent=agent_1,my-tools=mcp:server_1"
+make stack-up
+```
+
+`WORKLOADS` maps a Compose service of this stack to an agent ID, or to `mcp:` and an MCP server ID. The command takes the MAS ID from the management API, checks that every service is in the stack's Compose config and every ID is in the MAS, and writes the file only if all checks pass. `MAS_NAME` picks one of several MAS; `FORCE=1` replaces a file you edited by hand; `MGMT_URL` and `WORKSPACE_ID` are as for `stack-mas-onboard`. The MAS declarations of this repository name no Compose service, which is why the mapping is explicit.
+
+### Stop and clean
+
+`make stack-down` retires the proxy through the launcher first, then stops the stack; data is kept. `make stack-clean` also removes the proxy's controller, its volumes and the private state in `.ioc-runtime/`. Both also retire a proxy that was started earlier while the switch is now off.
+
+### Vendored proxy files
+
+Like the platform files, the proxy's files are copied from upstream (`deploy/enforcement-proxy/`, listed with their source commit in `deploy/enforcement-proxy.lock`) and change only by re-copying: the launcher, its Python helper and image-policy library, the runtime Compose file and the two samples. The proxy block of `.env.proxy.example` is upstream's `integration.env.sample`. See [the migration note](https://github.com/ioc-project/ce-radar/blob/main/docs/migrations/021-enforcement-proxy-stack.md).
+
 ## Vendored platform files
 
 The platform's Compose file and its supporting files are copied into `deploy/` from `ioc-project/cognition-fabric`. The file `deploy/cognition-fabric.lock` records the source repository, the source commit and the list of copied files. The platform block of `.env.example` is copied the same way.
 
-These files change only by re-copying from upstream. The license-header, old-name and lint checks skip them. RADAR's own overrides live beside them, for example in `deploy/docker-compose.cf-overrides.yml` and the root `docker-compose.yml`.
+These files change only by re-copying from upstream. The license-header and lint checks skip them. RADAR's own overrides live beside them, for example in `deploy/docker-compose.cf-overrides.yml` and the root `docker-compose.yml`.
 
 ## Drift checks
 
@@ -51,6 +97,7 @@ Two checks compare a copy with the repository that owns it. Both fail when they 
 | Check | Make target | Compares |
 |-------|-------------|----------|
 | `scripts/bash/check-compose-drift.sh` | `make ci-compose` | the files in `deploy/cognition-fabric.lock` and the `.env.example` platform block, against `ioc-project/cognition-fabric` `main` |
+| `scripts/bash/check-compose-drift.sh` (same script) | `make ci-compose` | also the files in `deploy/enforcement-proxy.lock` and the proxy block of `.env.proxy.example`, against `ioc-project/enforcement-proxy` `main` |
 | `scripts/bash/check-schema-drift.sh` | `make ci-schema` | `ioc-radar/schema/realtime-client-event.schema.json`, against `ioc-project/scope` `main` |
 
 Each make target runs the check's self-test first (`scripts/bash/test-check-compose-drift.sh`, `scripts/bash/test-check-schema-drift.sh`). Both need the network. The `schema-drift` workflow runs them twice a week; see [CI and drift checks](../development/ci.md).

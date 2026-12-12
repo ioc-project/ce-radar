@@ -127,7 +127,7 @@ curl -s localhost:9100/metrics | grep '^callback_events_total'       # counts pe
 
 The platform compose file and the files it mounts or builds are copied byte for byte from [`ioc-project/cognition-fabric`](https://github.com/ioc-project/cognition-fabric) (its `deploy/` folder) into this repository's `deploy/` folder: same relative paths, so the platform file's own `env_file: ../.env` is this repo's `.env`. [`deploy/cognition-fabric.lock`](deploy/cognition-fabric.lock) records the source repository, the source commit and every copied file (`deploy/Makefile`, `README.md`, `.gitignore` and `enforcement/` of the upstream folder are not used and not copied). The platform block of `.env.example` (between its BEGIN and END lines) is upstream's `.env.example`, verbatim.
 
-These files change only by re-copying. `scripts/bash/check-compose-drift.sh` (in `make ci` and the `compose-drift` job of `.github/workflows/schema-drift.yml`, which also runs twice a week) fails when a copied file or the template block differs from upstream `main`, and prints how to update. The license-header, old-name and lint checks skip the copied files.
+These files change only by re-copying. `scripts/bash/check-compose-drift.sh` (in `make ci` and the `compose-drift` job of `.github/workflows/schema-drift.yml`, which also runs twice a week) fails when a copied file or the template block differs from upstream `main`, and prints how to update. The license-header and lint checks skip the copied files.
 
 **Migrating from the `cognition-fabric` submodule** (details in [the migration note](docs/migrations/016-vendor-cognition-fabric-compose.md))
 

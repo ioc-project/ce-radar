@@ -55,3 +55,7 @@ make stack-clean
 ```
 
 stops them and also deletes stored data (the named volumes).
+
+## Optional: enforcement proxy
+
+The stack can also start the Cognition Fabric's enforcement proxy next to the platform. It is off by default; see [Enforcement proxy](../operations/stack.md#enforcement-proxy-optional).

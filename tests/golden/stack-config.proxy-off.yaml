@@ -1,0 +1,840 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
+name: ioc-ce
+services:
+  clickhouse-server:
+    restart: unless-stopped
+    container_name: ioc-scale-scope-clickhouse
+    environment:
+      CLICKHOUSE_PASSWORD: admin
+      CLICKHOUSE_USER: admin
+      RABBITMQ_PASSWORD: guest
+      RABBITMQ_USER: guest
+    image: clickhouse/clickhouse-server:24.8
+    networks:
+      default: null
+    platform: linux/arm64
+    ulimits:
+      nofile:
+        soft: 262144
+        hard: 262144
+    volumes:
+      - type: volume
+        source: oxp_clickhouse_data
+        target: /var/lib/clickhouse
+        volume: {}
+      - type: volume
+        source: oxp_clickhouse_logs
+        target: /var/log/clickhouse-server
+        volume: {}
+      - type: bind
+        source: <root>/deploy/clickhouse-rabbitmq-config.xml
+        target: /etc/clickhouse-server/config.d/rabbitmq.xml
+        read_only: true
+        bind: {}
+    healthcheck:
+      test:
+        - CMD
+        - wget
+        - --no-verbose
+        - --tries=1
+        - --spider
+        - http://localhost:8123/ping
+      timeout: 3s
+      interval: 5s
+      retries: 5
+      start_period: 10s
+    ports:
+      - mode: ingress
+        target: 8123
+        published: "8123"
+        protocol: tcp
+      - mode: ingress
+        target: 9000
+        published: "9009"
+        protocol: tcp
+  event-exporter:
+    restart: unless-stopped
+    container_name: ioc-scale-scope-event-exporter
+    environment:
+      CLICKHOUSE_DATABASE: default
+      CLICKHOUSE_ENDPOINT: ""
+      CLICKHOUSE_HOST: clickhouse-server
+      CLICKHOUSE_PASSWORD: admin
+      CLICKHOUSE_PORT: "8123"
+      CLICKHOUSE_TIMEOUT: 10s
+      CLICKHOUSE_USERNAME: admin
+      CONFIG_FILE: /config.yaml
+      GRPC_PORT: "4417"
+    image: ghcr.io/ioc-project/container-images/scope-cognition-fabric-event-exporter:latest
+    networks:
+      default: null
+    volumes:
+      - type: bind
+        source: <root>/deploy/event-exporter-rules.yaml
+        target: /config.yaml
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on:
+      clickhouse-server:
+        condition: service_healthy
+        required: true
+    ports:
+      - mode: ingress
+        target: 4417
+        published: "4417"
+        protocol: tcp
+  ioc-analytics-api:
+    restart: unless-stopped
+    container_name: ioc-scale-scope-api
+    environment:
+      ADMIN_USER_PASSWORD: admin
+      AI_GATEWAY_API_KEY: ""
+      AI_GATEWAY_BASE_URL: ""
+      CACHE_ENABLED: "false"
+      CE_CONFIG_FILE: .local/ce/config.json
+      CE_CONTEXT_ATTEMPTS: "5"
+      CE_CONTEXT_RETRY_WAIT: 0.2s
+      CE_CONTEXT_WAIT: 1s
+      CE_HEARTBEAT_INTERVAL_SEC: "1"
+      CE_MAS_FILE: ""
+      CE_MONITOR_CHECK_INTERVAL_SECONDS: "1"
+      CE_OFFLINE_THRESHOLD_SECONDS: "3"
+      CE_PROBE_INTERVAL_SECONDS: "2"
+      CE_PROBE_TIMEOUT_SECONDS: "1"
+      CF_DEMO_CE_TAG: latest
+      CF_ENFORCEMENT_ADDRESS: ioc-scale-cfn-svc:9003
+      CF_ENFORCEMENT_ALLOW_PLAINTEXT: "true"
+      CF_ENFORCEMENT_TIMEOUT: 2s
+      CF_MGMT_SVC_TAG: latest
+      CF_REGISTRY: ghcr.io/ioc-project
+      CF_TEMPLATE_CE_TAG: latest
+      CF_UI_TAG: latest
+      CFN_DEV_MODE: "False"
+      CFN_IP: Not Set
+      CFN_NAME: My Cognition Fabric Node
+      CFN_SVC_TAG: latest
+      CFN_SVC_URL: http://ioc-scale-cfn-svc:9002
+      CFN_UI_AUDIT_FLASH_DURATION_SECONDS: "60"
+      CFN_UI_AUDIT_REFRESH_INTERVAL_SECONDS: "30"
+      CLICKHOUSE_DATABASE: default
+      CLICKHOUSE_HOST: clickhouse-server
+      CLICKHOUSE_PASSWORD: admin
+      CLICKHOUSE_PORT: "8123"
+      CLICKHOUSE_USERNAME: admin
+      DEMO_CE_CONFIG_FILE: ./demo-ce/config/config.json
+      DEMO_CE_LOG_FORMAT: console
+      DEMO_CE_NAME: ""
+      DEPLOY_ENFORCEMENT: ""
+      DOCKER_DEFAULT_PLATFORM: linux/amd64
+      ENFORCEMENT_PLATFORM: linux/arm64
+      ENVOY_HTTP_PORT: "9010"
+      EVENT_EXPORTER_CONFIG_FILE: ./event-exporter-config.yaml
+      HEARTBEAT_INTERVAL_SECONDS: "5"
+      IOC_SCALE_DB: ioc-scale-db
+      IOC_SCALE_DB_PASSWORD: postgresPW
+      IOC_SCALE_DB_PORT: "5456"
+      IOC_SCALE_DB_TAG: 0.2.0
+      IOC_SCALE_DB_USER: postgresUser
+      IOCCE_CE_HOST: ioc-radar
+      IOCCE_CFN_URL: http://ioc-scale-cfn-svc:9002
+      IOCCE_CHECK_INTERVAL_SECONDS: "30"
+      IOCCE_DETECTOR_MODEL: gpt-4o
+      IOCCE_PORT: "9100"
+      IOCCE_SCOPE_API_BASE_URL: http://ioc-analytics-api:8000
+      LLM_BASE_MODEL_URL_MCE: https://api.openai.com/v1
+      LLM_MODEL_NAME: gpt-4o
+      LOCAL_CF_BIND_HOST: 127.0.0.1
+      LOCAL_CF_MGMT_DB: cfn_mgmt_local
+      LOG_LEVEL: INFO
+      MGMT_URL: http://ioc-scale-cf-mgmt-svc:9000
+      NEO4J_DATABASE: neo4j
+      NEO4J_HOST: neo4j
+      NEO4J_PASSWORD: testpassword
+      NEO4J_PORT: "7687"
+      NEO4J_USERNAME: neo4j
+      NEXTAUTH_SECRET: your_nextauth_secret_here
+      NEXTAUTH_URL: http://localhost:9001
+      NO_COLOR: ""
+      NOA_A2A_PLATFORM: linux/amd64
+      NOA_API_PORT: "8125"
+      NOA_IDENTITY_FILE: ""
+      NOA_LLM_MODEL: ""
+      NOA_MAS_ID: ""
+      NOA_MCP_SERVER_ID: ""
+      NORM_MAX_INFLIGHT_MESSAGES: "64"
+      OPENAI_API_KEY: ""
+      POSTGRES_DB: cognition_store
+      POSTGRES_HOST: ioc-scale-db
+      POSTGRES_PASSWORD: postgresPW
+      POSTGRES_PORT: "5432"
+      POSTGRES_USER: postgresUser
+      PROXY_REGISTRY: ghcr.io/ioc-project
+      RABBITMQ_PASSWORD: guest
+      RABBITMQ_USER: guest
+      SCOPE_API_IMAGE: ""
+      SCOPE_API_IMG_TAG: latest
+      SCOPE_API_RELOAD: "false"
+      SCOPE_ENABLE_COGNITION_FABRIC_ENDPOINTS: "true"
+      SCOPE_EVENT_EXPORTER_IMG_TAG: latest
+      SCOPE_IMG_TAG: latest
+      SCOPE_INFRA_PLATFORM: linux/arm64
+      SCOPE_INIT_DELAY_SECONDS: "5"
+      SCOPE_POSTGRES_DB: cognition_store
+      SCOPE_REGISTRY: ghcr.io/ioc-project/container-images
+      SCOPE_WORKER_PLATFORM: linux/amd64
+      SERVICE_NAME: ioc-cfn-svc
+      TEMPLATE_CE_DECISION: allow
+      TEMPLATE_CE_NAME: ""
+    image: ghcr.io/ioc-project/container-images/scope-cognition-fabric-ioc-analytics-api:latest
+    networks:
+      default: null
+    platform: linux/amd64
+    depends_on:
+      clickhouse-server:
+        condition: service_healthy
+        required: true
+      ioc-scale-db:
+        condition: service_healthy
+        required: true
+      ioc-scale-db-init:
+        condition: service_completed_successfully
+        required: true
+      neo4j:
+        condition: service_healthy
+        required: true
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz',
+          timeout=3)
+      timeout: 5s
+      interval: 5s
+      retries: 20
+      start_period: 20s
+    ports:
+      - mode: ingress
+        target: 8000
+        published: "8081"
+        protocol: tcp
+  ioc-radar:
+    restart: unless-stopped
+    cap_drop:
+      - ALL
+    environment:
+      IOCCE_CALLBACK_PATH: /callback
+      IOCCE_CE_HOST: ioc-radar
+      IOCCE_CE_NAME: ioc-radar
+      IOCCE_CFN_RETRY_INTERVAL_SECONDS: "30"
+      IOCCE_CFN_RETRY_MAX_ATTEMPTS: "10"
+      IOCCE_CFN_TIMEOUT_SECONDS: "10"
+      IOCCE_CFN_URL: http://ioc-scale-cfn-svc:9002
+      IOCCE_CHECK_INTERVAL_SECONDS: "30"
+      IOCCE_CHECK_TIMEOUT_SECONDS: "10"
+      IOCCE_DEFAULT_CE_ID: bbb8abd7-982b-4d07-908d-bc0204930d30
+      IOCCE_DETECTOR_CLAIMS: "true"
+      IOCCE_DETECTOR_FORECAST_SAMPLES: "1"
+      IOCCE_DETECTOR_JUDGE: "true"
+      IOCCE_DETECTOR_MALICIOUS_HOLD_ROUNDS: "2"
+      IOCCE_DETECTOR_MALICIOUS_LEAD: "4.0"
+      IOCCE_DETECTOR_MAX_ATTEMPTS: "8"
+      IOCCE_DETECTOR_MODEL: gpt-4o
+      IOCCE_DETECTOR_SHUTDOWN_SECONDS: "10"
+      IOCCE_DETECTOR_SUSPICIOUS_HOLD_ROUNDS: "2"
+      IOCCE_DETECTOR_SUSPICIOUS_LEAD: "1.25"
+      IOCCE_DETECTOR_TIMEOUT_SECONDS: "600"
+      IOCCE_ENABLE_NOTIFICATIONS: "true"
+      IOCCE_EVALUATE_DECISION: allow
+      IOCCE_EVENT_INDEX_DELAY_SECONDS: "5"
+      IOCCE_EVENTS_PAGE_SIZE: "500"
+      IOCCE_GRPC_PORT: "50051"
+      IOCCE_HOST: 0.0.0.0
+      IOCCE_LOG_LEVEL: debug
+      IOCCE_MAS_ID_CACHE_SIZE: "1024"
+      IOCCE_MAX_BODY_BYTES: "1048576"
+      IOCCE_MAX_ENDED_SESSIONS: "1000"
+      IOCCE_MAX_EVENTS_PER_SESSION: "10000"
+      IOCCE_NOTIFICATION_PATH: /notification
+      IOCCE_OUTPUT_HISTORY_LENGTH: "10"
+      IOCCE_PORT: "9100"
+      IOCCE_RUNNING_SESSION_MAX_AGE_SECONDS: "86400"
+      IOCCE_SCOPE_API_BASE_URL: http://ioc-analytics-api:8000
+      IOCCE_SCOPE_VERIFY_TLS: "true"
+      IOCCE_STATE_CACHE_MAX_MIB: "256"
+      OPENAI_API_KEY: ""
+      OPENAI_BASE_URL: ""
+    extra_hosts:
+      - host.docker.internal=host-gateway
+    networks:
+      default: null
+    security_opt:
+      - no-new-privileges:true
+    build:
+      context: <root>
+      dockerfile: ioc-radar/Dockerfile
+      args:
+        APP_VERSION: ""
+        GIT_COMMIT: ""
+    depends_on:
+      ioc-scale-cfn-svc:
+        condition: service_healthy
+        required: true
+    healthcheck:
+      test:
+        - CMD
+        - /app/bin/python
+        - -c
+        - import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:' +
+          os.environ['IOCCE_PORT'] + '/health', timeout=3)
+      timeout: 5s
+      interval: 15s
+      retries: 3
+      start_period: 10s
+    ports:
+      - mode: ingress
+        target: 9100
+        published: "9100"
+        protocol: tcp
+      - mode: ingress
+        target: 50051
+        published: "50051"
+        protocol: tcp
+  ioc-radar-ui:
+    restart: unless-stopped
+    cap_drop:
+      - ALL
+    environment:
+      IOCCE_UI_CE_NAME: ioc-radar
+      IOCCE_UI_MGMT_API_URL: http://localhost:9000/api
+      IOCCE_UI_POLL_INTERVAL_SECONDS: "10"
+      IOCCE_UI_SCOPE_API_URL: http://localhost:8081
+      IOCCE_UI_STORE_NAMESPACE: ioc.ce.radar
+    networks:
+      default: null
+    security_opt:
+      - no-new-privileges:true
+    build:
+      context: <root>/frontend
+      dockerfile: Dockerfile
+      args:
+        GIT_COMMIT: ""
+    healthcheck:
+      test:
+        - CMD
+        - wget
+        - -q
+        - --spider
+        - http://127.0.0.1:8080/
+      timeout: 5s
+      interval: 15s
+      retries: 3
+      start_period: 5s
+    ports:
+      - mode: ingress
+        target: 8080
+        published: "3000"
+        protocol: tcp
+  ioc-scale-cf-mgmt-plane-ui:
+    restart: unless-stopped
+    container_name: ioc-scale-cf-mgmt-plane-ui
+    environment:
+      CFN_UI_API_BASE_URL: http://ioc-scale-cf-mgmt-svc:9000
+      NEXT_PUBLIC_CFN_UI_API_BASE_URL: http://localhost:9000
+      NEXTAUTH_SECRET: your_nextauth_secret_here
+      NEXTAUTH_URL: http://localhost:9001
+      NODE_ENV: production
+      PORT: "9001"
+    image: ghcr.io/ioc-project/ioc-scale-cf-ui:latest
+    networks:
+      default: null
+    platform: linux/amd64
+    depends_on:
+      ioc-scale-cf-mgmt-svc:
+        condition: service_healthy
+        required: true
+    ports:
+      - mode: ingress
+        target: 9001
+        published: "9001"
+        protocol: tcp
+  ioc-scale-cf-mgmt-svc:
+    restart: unless-stopped
+    container_name: ioc-scale-cf-mgmt-svc
+    environment:
+      ADMIN_USER_PASSWORD: admin
+      APPLICATION_VERSION: dev
+      CE_OFFLINE_THRESHOLD_SECONDS: "3"
+      CE_PROBE_INTERVAL_SECONDS: "2"
+      CE_PROBE_TIMEOUT_SECONDS: "1"
+      CFN_DEV_MODE: "False"
+      CFN_SVC_URL: http://ioc-scale-cfn-svc:9002
+      LOG_LEVEL: INFO
+      PORT: "9000"
+      POSTGRES_DB: cfn_mgmt
+      POSTGRES_HOST: ioc-scale-db
+      POSTGRES_PASSWORD: postgresPW
+      POSTGRES_PORT: "5432"
+      POSTGRES_USER: postgresUser
+      SERVICE_NAME: ioc-scale-cf-mgmt-svc
+    image: ghcr.io/ioc-project/ioc-scale-cf-mgmt-svc:latest
+    networks:
+      default: null
+    platform: linux/amd64
+    volumes:
+      - type: bind
+        source: <root>/deploy/.secrets
+        target: /home/app/.secrets
+        read_only: true
+        bind: {}
+    depends_on:
+      ioc-scale-db:
+        condition: service_healthy
+        required: true
+      ioc-scale-db-init:
+        condition: service_completed_successfully
+        required: true
+    healthcheck:
+      test:
+        - CMD
+        - curl
+        - -f
+        - http://ioc-scale-cf-mgmt-svc:9000/api/internal/diagnostics/health
+      timeout: 10s
+      interval: 30s
+      retries: 3
+      start_period: 40s
+    ports:
+      - mode: ingress
+        target: 9000
+        published: "9000"
+        protocol: tcp
+  ioc-scale-cfn-svc:
+    restart: unless-stopped
+    container_name: ioc-scale-cfn-svc
+    environment:
+      CE_PROBE_TIMEOUT_SECONDS: "1"
+      CFN_IP: Not Set
+      CFN_NAME: My Cognition Fabric Node
+      HEARTBEAT_INTERVAL_SECONDS: "5"
+      LOG_LEVEL: INFO
+      MGMT_URL: http://ioc-scale-cf-mgmt-svc:9000
+      POSTGRES_AUDIT_DB: cfn_audit
+      POSTGRES_HOST: ioc-scale-db
+      POSTGRES_PASSWORD: postgresPW
+      POSTGRES_PORT: "5432"
+      POSTGRES_USER: postgresUser
+      SERVICE_NAME: ioc-cfn-svc
+    image: ghcr.io/ioc-project/ioc-scale-cfn-svc:latest
+    networks:
+      default: null
+    platform: linux/amd64
+    depends_on:
+      ioc-scale-cf-mgmt-svc:
+        condition: service_healthy
+        required: true
+      ioc-scale-db:
+        condition: service_healthy
+        required: true
+      ioc-scale-db-init:
+        condition: service_completed_successfully
+        required: true
+    healthcheck:
+      test:
+        - CMD
+        - wget
+        - -q
+        - --spider
+        - http://localhost:9002/api/internal/diagnostics/health
+      timeout: 10s
+      interval: 30s
+      retries: 3
+      start_period: 40s
+    ports:
+      - mode: ingress
+        target: 9002
+        published: "9002"
+        protocol: tcp
+      - mode: ingress
+        target: 9003
+        published: "9003"
+        protocol: tcp
+  ioc-scale-db:
+    restart: unless-stopped
+    container_name: ioc-scale-db
+    environment:
+      POSTGRES_DB: ioc-scale-db
+      POSTGRES_PASSWORD: postgresPW
+      POSTGRES_USER: postgresUser
+    image: ghcr.io/ioc-project/ioc-scale-db:0.2.0
+    networks:
+      default: null
+    platform: linux/amd64
+    volumes:
+      - type: volume
+        source: ioc_scale_db_data
+        target: /var/lib/postgresql/data
+        volume: {}
+      - type: bind
+        source: <root>/deploy/scripts/init-multi-db.sh
+        target: /docker-entrypoint-initdb.d/init-multi-db.sh
+        read_only: true
+        bind: {}
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -h localhost -p 5432 -U postgresUser -d ioc-scale-db
+      timeout: 5s
+      interval: 10s
+      retries: 5
+      start_period: 30s
+    ports:
+      - mode: ingress
+        target: 5432
+        published: "5456"
+        protocol: tcp
+  ioc-scale-db-init:
+    restart: "no"
+    container_name: ioc-scale-db-init
+    entrypoint:
+      - /bin/sh
+      - /scripts/ensure-databases.sh
+    environment:
+      DB_HOST: ioc-scale-db
+      DB_PORT: "5432"
+      POSTGRES_DB: ioc-scale-db
+      POSTGRES_PASSWORD: postgresPW
+      POSTGRES_USER: postgresUser
+    image: postgres:16-alpine
+    networks:
+      default: null
+    platform: linux/amd64
+    volumes:
+      - type: bind
+        source: <root>/deploy/scripts/ensure-databases.sh
+        target: /scripts/ensure-databases.sh
+        read_only: true
+        bind: {}
+    depends_on:
+      ioc-scale-db:
+        condition: service_healthy
+        required: true
+  neo4j:
+    restart: unless-stopped
+    container_name: ioc-scale-scope-neo4j
+    environment:
+      NEO4J_AUTH: neo4j/testpassword
+    image: neo4j:latest
+    networks:
+      default: null
+    platform: linux/arm64
+    volumes:
+      - type: volume
+        source: oxp_neo4j_data
+        target: /data
+        volume: {}
+      - type: volume
+        source: oxp_neo4j_logs
+        target: /logs
+        volume: {}
+      - type: volume
+        source: oxp_neo4j_config
+        target: /config
+        volume: {}
+      - type: volume
+        source: oxp_neo4j_plugins
+        target: /plugins
+        volume: {}
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - wget -q --spider http://localhost:7474 || exit 1
+      timeout: 10s
+      interval: 10s
+      retries: 10
+      start_period: 30s
+    ports:
+      - mode: ingress
+        target: 7474
+        published: "7474"
+        protocol: tcp
+      - mode: ingress
+        target: 7687
+        published: "7687"
+        protocol: tcp
+  norm:
+    restart: unless-stopped
+    container_name: ioc-scale-scope-norm
+    command:
+      - --max-sessions
+      - "-1"
+    environment:
+      ADMIN_USER_PASSWORD: admin
+      AI_GATEWAY_API_KEY: ""
+      AI_GATEWAY_BASE_URL: ""
+      API_BASE_URL: http://host.docker.internal:8081
+      CACHE_ENABLED: "false"
+      CE_CONFIG_FILE: .local/ce/config.json
+      CE_CONTEXT_ATTEMPTS: "5"
+      CE_CONTEXT_RETRY_WAIT: 0.2s
+      CE_CONTEXT_WAIT: 1s
+      CE_HEARTBEAT_INTERVAL_SEC: "1"
+      CE_MAS_FILE: ""
+      CE_MONITOR_CHECK_INTERVAL_SECONDS: "1"
+      CE_OFFLINE_THRESHOLD_SECONDS: "3"
+      CE_PROBE_INTERVAL_SECONDS: "2"
+      CE_PROBE_TIMEOUT_SECONDS: "1"
+      CF_DEMO_CE_TAG: latest
+      CF_ENFORCEMENT_ADDRESS: ioc-scale-cfn-svc:9003
+      CF_ENFORCEMENT_ALLOW_PLAINTEXT: "true"
+      CF_ENFORCEMENT_TIMEOUT: 2s
+      CF_MGMT_SVC_TAG: latest
+      CF_REGISTRY: ghcr.io/ioc-project
+      CF_TEMPLATE_CE_TAG: latest
+      CF_UI_TAG: latest
+      CFN_DEV_MODE: "False"
+      CFN_IP: Not Set
+      CFN_NAME: My Cognition Fabric Node
+      CFN_SVC_TAG: latest
+      CFN_SVC_URL: http://ioc-scale-cfn-svc:9002
+      CFN_UI_AUDIT_FLASH_DURATION_SECONDS: "60"
+      CFN_UI_AUDIT_REFRESH_INTERVAL_SECONDS: "30"
+      CLICKHOUSE_DATABASE: default
+      CLICKHOUSE_HOST: clickhouse-server
+      CLICKHOUSE_PASSWORD: admin
+      CLICKHOUSE_PORT: "8123"
+      CLICKHOUSE_USERNAME: admin
+      DEMO_CE_CONFIG_FILE: ./demo-ce/config/config.json
+      DEMO_CE_LOG_FORMAT: console
+      DEMO_CE_NAME: ""
+      DEPLOY_ENFORCEMENT: ""
+      DOCKER_DEFAULT_PLATFORM: linux/amd64
+      ENFORCEMENT_PLATFORM: linux/arm64
+      ENVOY_HTTP_PORT: "9010"
+      EVENT_EXPORTER_CONFIG_FILE: ./event-exporter-config.yaml
+      HEARTBEAT_INTERVAL_SECONDS: "5"
+      HOME: /claris
+      IOC_SCALE_DB: ioc-scale-db
+      IOC_SCALE_DB_PASSWORD: postgresPW
+      IOC_SCALE_DB_PORT: "5456"
+      IOC_SCALE_DB_TAG: 0.2.0
+      IOC_SCALE_DB_USER: postgresUser
+      IOCCE_CE_HOST: ioc-radar
+      IOCCE_CFN_URL: http://ioc-scale-cfn-svc:9002
+      IOCCE_CHECK_INTERVAL_SECONDS: "30"
+      IOCCE_DETECTOR_MODEL: gpt-4o
+      IOCCE_PORT: "9100"
+      IOCCE_SCOPE_API_BASE_URL: http://ioc-analytics-api:8000
+      LLM_BASE_MODEL_URL_MCE: https://api.openai.com/v1
+      LLM_MODEL_NAME: gpt-4o
+      LOCAL_CF_BIND_HOST: 127.0.0.1
+      LOCAL_CF_MGMT_DB: cfn_mgmt_local
+      LOG_LEVEL: INFO
+      MAX_INFLIGHT_MESSAGES: "64"
+      MGMT_URL: http://ioc-scale-cf-mgmt-svc:9000
+      MPLCONFIGDIR: /claris/.config/matplotlib
+      NEO4J_DATABASE: neo4j
+      NEO4J_HOST: neo4j:7687
+      NEO4J_PASSWORD: testpassword
+      NEO4J_PORT: "7687"
+      NEO4J_URI: bolt://neo4j:7687
+      NEO4J_USERNAME: neo4j
+      NEXTAUTH_SECRET: your_nextauth_secret_here
+      NEXTAUTH_URL: http://localhost:9001
+      NO_COLOR: ""
+      NOA_A2A_PLATFORM: linux/amd64
+      NOA_API_PORT: "8125"
+      NOA_IDENTITY_FILE: ""
+      NOA_LLM_MODEL: ""
+      NOA_MAS_ID: ""
+      NOA_MCP_SERVER_ID: ""
+      NORM_MAX_INFLIGHT_MESSAGES: "64"
+      OPENAI_API_KEY: ""
+      PROXY_REGISTRY: ghcr.io/ioc-project
+      PYTHONUNBUFFERED: "1"
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PASSWORD: guest
+      RABBITMQ_PORT: "5672"
+      RABBITMQ_USER: guest
+      SCOPE_API_IMAGE: ""
+      SCOPE_API_IMG_TAG: latest
+      SCOPE_ENABLE_COGNITION_FABRIC_ENDPOINTS: "true"
+      SCOPE_EVENT_EXPORTER_IMG_TAG: latest
+      SCOPE_IMG_TAG: latest
+      SCOPE_INFRA_PLATFORM: linux/arm64
+      SCOPE_INIT_DELAY_SECONDS: "5"
+      SCOPE_POSTGRES_DB: cognition_store
+      SCOPE_REGISTRY: ghcr.io/ioc-project/container-images
+      SCOPE_WORKER_PLATFORM: linux/amd64
+      SERVICE_NAME: ioc-cfn-svc
+      TEMPLATE_CE_DECISION: allow
+      TEMPLATE_CE_NAME: ""
+      UV_LINK_MODE: copy
+      UV_PROJECT_ENVIRONMENT: /opt/venv
+    image: ghcr.io/ioc-project/container-images/scope-norm-worker:latest
+    networks:
+      default: null
+    platform: linux/amd64
+    volumes:
+      - type: bind
+        source: /dev/null
+        target: /app/workflows/.env
+        bind: {}
+    depends_on:
+      clickhouse-server:
+        condition: service_healthy
+        required: true
+      neo4j:
+        condition: service_healthy
+        required: true
+      rabbitmq:
+        condition: service_healthy
+        required: true
+  otel-collector:
+    restart: unless-stopped
+    container_name: ioc-scale-scope-otel-collector
+    command:
+      - --config
+      - /etc/otel-collector-config.yaml
+    environment:
+      CLICKHOUSE_PASSWORD: admin
+      CLICKHOUSE_USERNAME: admin
+    image: otel/opentelemetry-collector-contrib:0.121.0
+    networks:
+      default: null
+    platform: linux/arm64
+    volumes:
+      - type: bind
+        source: <root>/deploy/otel-collector-config.yaml
+        target: /etc/otel-collector-config.yaml
+        read_only: true
+        bind: {}
+    depends_on:
+      clickhouse-server:
+        condition: service_healthy
+        required: true
+    ports:
+      - mode: ingress
+        target: 4317
+        published: "4317"
+        protocol: tcp
+      - mode: ingress
+        target: 4318
+        published: "4318"
+        protocol: tcp
+  rabbitmq:
+    restart: unless-stopped
+    container_name: ioc-scale-scope-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_PASS: guest
+      RABBITMQ_DEFAULT_USER: guest
+    image: rabbitmq:3-management
+    networks:
+      default: null
+    platform: linux/arm64
+    healthcheck:
+      test:
+        - CMD
+        - rabbitmqctl
+        - status
+      timeout: 10s
+      interval: 10s
+      retries: 5
+      start_period: 30s
+    ports:
+      - mode: ingress
+        target: 5672
+        published: "5672"
+        protocol: tcp
+      - mode: ingress
+        target: 15672
+        published: "15672"
+        protocol: tcp
+  scope-clickhouse-init:
+    restart: "no"
+    container_name: ioc-scale-scope-clickhouse-init
+    entrypoint:
+      - /bin/sh
+      - /scripts/init-scope-clickhouse.sh
+    environment:
+      CLICKHOUSE_HOST: clickhouse-server
+      CLICKHOUSE_NATIVE_PORT: "9000"
+      CLICKHOUSE_PASSWORD: admin
+      CLICKHOUSE_USERNAME: admin
+      SCOPE_INIT_DELAY_SECONDS: "5"
+    image: clickhouse/clickhouse-server:24.8
+    networks:
+      default: null
+    platform: linux/arm64
+    volumes:
+      - type: bind
+        source: <root>/deploy/scripts/init-scope-clickhouse.sh
+        target: /scripts/init-scope-clickhouse.sh
+        read_only: true
+        bind: {}
+      - type: bind
+        source: <root>/deploy/scripts/init-scope-clickhouse.sql
+        target: /scripts/init-scope-clickhouse.sql
+        read_only: true
+        bind: {}
+    depends_on:
+      clickhouse-server:
+        condition: service_healthy
+        required: true
+      otel-collector:
+        condition: service_started
+        required: true
+      rabbitmq:
+        condition: service_healthy
+        required: true
+  scope-rabbitmq-init:
+    restart: "no"
+    container_name: ioc-scale-scope-rabbitmq-init
+    entrypoint:
+      - /bin/sh
+      - /scripts/init-scope-rabbitmq.sh
+    environment:
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_MANAGEMENT_PORT: "15672"
+      RABBITMQ_PASSWORD: guest
+      RABBITMQ_USER: guest
+    image: rabbitmq:3-management
+    networks:
+      default: null
+    platform: linux/arm64
+    volumes:
+      - type: bind
+        source: <root>/deploy/scripts/init-scope-rabbitmq.sh
+        target: /scripts/init-scope-rabbitmq.sh
+        read_only: true
+        bind: {}
+    depends_on:
+      norm:
+        condition: service_started
+        required: true
+      rabbitmq:
+        condition: service_healthy
+        required: true
+      scope-clickhouse-init:
+        condition: service_completed_successfully
+        required: true
+networks:
+  default:
+    name: ioc-ce_default
+volumes:
+  ioc_scale_db_data:
+    name: ioc-ce_ioc_scale_db_data
+  oxp_clickhouse_data:
+    name: ioc-ce_oxp_clickhouse_data
+  oxp_clickhouse_logs:
+    name: ioc-ce_oxp_clickhouse_logs
+  oxp_neo4j_config:
+    name: ioc-ce_oxp_neo4j_config
+  oxp_neo4j_data:
+    name: ioc-ce_oxp_neo4j_data
+  oxp_neo4j_logs:
+    name: ioc-ce_oxp_neo4j_logs
+  oxp_neo4j_plugins:
+    name: ioc-ce_oxp_neo4j_plugins

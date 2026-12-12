@@ -12,7 +12,7 @@ FAIL=0
 FAILED_NAMES=""
 
 # The retired private-registry names, spelled in parts so this file does not contain them
-# (scripts/bash/check-no-old-name.sh). The tests below prove the stack neither needs nor reads them.
+# (the old-name check, now removed). The tests below prove the stack neither needs nor reads them.
 OLD_REG_USER="ARTIFACTORY""_USERNAME"
 OLD_REG_PASS="ARTIFACTORY""_PASSWORD"
 OLD_REG_WORD="ARTIFACTORY"
@@ -278,6 +278,7 @@ echo "$*" >>"$STUB_LOG"
 esac
 case " $* " in
   *" ps -q --filter "*label=com.docker.compose.service=ioc-radar*) printf '%s' "${STUB_CE_CONTAINER-ce-container}"; exit 0 ;;
+  *" image inspect "*) [ -n "${STUB_IMAGE_MISSING:-}" ] && { echo "Error: No such image: ${*: -1}" >&2; exit 1; }; exit 0 ;;
   *" compose version "*) echo "${STUB_COMPOSE_VERSION:-2.30.0}"; exit 0 ;;
   *" config --services"*) for s in ${STUB_SERVICES}; do echo "$s"; done; exit 0 ;;
   *" info "*) echo "${STUB_MEM_BYTES:-17179869184}"; exit 0 ;;
@@ -994,6 +995,460 @@ test_61_mas_onboard() {
   run_stack mas-onboard "FIXTURE_LOG=$FIXTURE/tool.log" MAS_FILE=bad.json
   assert_nonzero "invalid JSON fails" "$RC"
   assert_contains "says it is not valid JSON" "$OUT" "not valid JSON"
+  cleanup_fixture
+}
+
+
+# --- enforcement proxy (feature 021) ---
+
+PROXY_REL="deploy/enforcement-proxy/scripts/runtime/run-enforcement-proxy-runtime.sh"
+
+# The stack fixture plus a stub launcher (records its arguments and the context it is given) and the
+# vendored image-policy library; the proxy switch on, the default identity file in place.
+new_proxy_fixture() {
+  new_stack_fixture
+  mkdir -p "$FIXTURE/deploy/enforcement-proxy/scripts/runtime" "$FIXTURE/deploy/enforcement-proxy/scripts/lib"
+  cp "$ROOT/deploy/enforcement-proxy/scripts/lib/"* "$FIXTURE/deploy/enforcement-proxy/scripts/lib/"
+  cat >"$FIXTURE/$PROXY_REL" <<'LAUNCHER'
+#!/usr/bin/env bash
+echo "$1 RUNTIME_ENV=${RUNTIME_ENV:-} COMPOSE_FILE=${COMPOSE_FILE:-} COMPOSE_PROJECT_NAME=${COMPOSE_PROJECT_NAME:-} COMPOSE_ENV_FILES=${COMPOSE_ENV_FILES:-} DEV_BUILD=${DEV_BUILD:-unset}" >>"$STUB_LAUNCHER_LOG"
+[ "$1" = up ] && [ -n "${STUB_LAUNCHER_FAIL:-}" ] && { echo "launcher: $STUB_LAUNCHER_FAIL" >&2; exit 1; }
+[ "$1" = down ] && [ -n "${STUB_LAUNCHER_DOWN_FAIL:-}" ] && { echo "launcher: down failed" >&2; exit 1; }
+exit 0
+LAUNCHER
+  chmod +x "$FIXTURE/$PROXY_REL"
+  printf 'workspace: default\nmas_id: m1\nworkloads:\n  - workload_ref: compose:ioc-ce/service:a\n    kind: agent\n    agent_id: a1\n' >"$FIXTURE/identities.yaml"
+  cp "$ROOT/.env.proxy.example" "$FIXTURE/.env.proxy.example"
+  cp "$ROOT/deploy/enforcement-proxy-identities.default.yaml" "$FIXTURE/deploy/"
+  sed 's|^IOCCE_ENFORCEMENT_PROXY=.*|IOCCE_ENFORCEMENT_PROXY=true|' "$ROOT/.env.proxy.example" >"$FIXTURE/.env.proxy"
+  : >"$FIXTURE/launcher.log"
+}
+
+# run_proxy_stack <subcommand> [VAR=value ...]
+run_proxy_stack() {
+  local sub="$1"
+  shift
+  run_stack "$sub" STACK_PORTS=59999:x STUB_LAUNCHER_LOG="$FIXTURE/launcher.log" "$@"
+}
+
+launcher_calls() { cat "$FIXTURE/launcher.log"; }
+
+# Sets one key in the fixture's .env.proxy (appended, so it is the last assignment).
+fixture_set() { printf '%s=%s\n' "$1" "$2" >>"$FIXTURE/.env.proxy"; }
+
+# The vendored set is complete and recorded (FR-003).
+test_p30_proxy_vendored_set() {
+  local lock="$ROOT/deploy/enforcement-proxy.lock" prefix f missing=""
+  assert_file "proxy lock file exists" "$lock"
+  [ -f "$lock" ] || return
+  prefix="$(sed -n 's/^prefix=//p' "$lock")"
+  assert_eq "lock prefix" "deploy/enforcement-proxy/" "$prefix"
+  assert_contains "lock names its source" "$(cat "$lock")" "source=https://github.com/ioc-project/enforcement-proxy"
+  assert_contains "lock has a commit" "$(cat "$lock")" "commit="
+  while IFS= read -r f; do
+    [ -f "$ROOT/$prefix$f" ] || missing="$missing $f"
+  done <<EOF_LOCK
+$(awk 'f && NF {print} /^files:/ {f=1}' "$lock")
+EOF_LOCK
+  assert_eq "every locked file exists" "" "$missing"
+  if [ -x "$ROOT/$PROXY_REL" ]; then pass "the launcher is executable"; else fail "the launcher is executable"; fi
+}
+
+# The vendored Python modules import each other, some inside functions (adapter_controller imports
+# native_storage only when it runs): every imported module must be the standard library or a vendored file.
+test_p30b_proxy_imports_resolve() {
+  local out
+  out="$(python3 -I - "$ROOT/deploy/enforcement-proxy/scripts" <<'PYCHECK'
+import ast, importlib.util, pathlib, sys
+base = pathlib.Path(sys.argv[1])
+dirs = [str(base / "runtime"), str(base / "lib")]
+missing = []
+for path in sorted(base.rglob("*.py")):
+    tree = ast.parse(path.read_text())
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            names = [a.name for a in node.names]
+        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+            names = [node.module]
+        else:
+            continue
+        for name in names:
+            top = name.split(".")[0]
+            if top in sys.stdlib_module_names:
+                continue
+            if any((pathlib.Path(d) / (top + ".py")).is_file() for d in dirs):
+                continue
+            missing.append(path.name + " imports " + top)
+print("\n".join(sorted(set(missing))))
+PYCHECK
+)"
+  assert_eq "every module the vendored Python imports is stdlib or vendored" "" "$out"
+}
+
+# The proxy settings template: switch off by default, upstream's block verbatim, this stack's values after it
+# (the last assignment wins), nothing of it in .env.example (every platform service reads all of .env).
+test_p31_proxy_settings_template() {
+  local t="$ROOT/.env.proxy.example"
+  assert_file "the proxy settings template exists" "$t"
+  [ -f "$t" ] || return
+  assert_eq "the switch is off by default" "false" "$(sed -n 's/^IOCCE_ENFORCEMENT_PROXY=//p' "$t")"
+  assert_contains "proxy block begins" "$(cat "$t")" "# BEGIN enforcement-proxy integration.env.sample"
+  assert_contains "proxy block ends" "$(cat "$t")" "# END enforcement-proxy integration.env.sample"
+  assert_eq "the stack default image policy is pull" "pull" "$(grep '^RUNTIME_IMAGES=' "$t" | tail -n 1 | sed 's/^RUNTIME_IMAGES=//')"
+  assert_eq "the stack's enforcement address wins" "ioc-scale-cfn-svc:9003" "$(grep '^CF_ENFORCEMENT_ADDRESS=' "$t" | tail -n 1 | sed 's/^CF_ENFORCEMENT_ADDRESS=//')"
+  assert_eq "plaintext on the stack network" "true" "$(grep '^CF_ENFORCEMENT_ALLOW_PLAINTEXT=' "$t" | tail -n 1 | sed 's/^CF_ENFORCEMENT_ALLOW_PLAINTEXT=//')"
+  assert_eq "the adapter is envoy" "envoy" "$(grep '^RUNTIME_ADAPTER=' "$t" | tail -n 1 | sed 's/^RUNTIME_ADAPTER=//')"
+  assert_not_contains ".env.example carries no proxy key" "$(cat "$ROOT/.env.example")" "IOCCE_ENFORCEMENT_PROXY"
+  assert_not_contains ".env.example carries no runtime key" "$(cat "$ROOT/.env.example")" "RUNTIME_ADAPTER"
+}
+
+# FR-002, SC-001: the stack renders as before this feature (a golden rendering of main). Rendered in a copy with a
+# template .env so a developer's values never show.
+render_stack_config() {
+  local d
+  d="$(mktemp -d "${TMPDIR:-/tmp}/stack-render.XXXXXX")"
+  d="$(cd "$d" && pwd -P)"
+  (cd "$ROOT" && git ls-files -z -- docker-compose.yml ioc-radar/docker-compose.yml frontend/docker-compose.yml .env.example deploy |
+    while IFS= read -r -d '' f; do mkdir -p "$d/$(dirname "$f")" && cp "$f" "$d/$f"; done)
+  cp "$d/.env.example" "$d/.env"
+  (cd "$d" && EVENT_EXPORTER_CONFIG_FILE="$d/deploy/event-exporter-rules.yaml" docker compose --env-file .env.example config 2>&1 | sed "s|$d|<root>|g")
+  rm -rf "$d"
+}
+
+test_p32_proxy_off_config_unchanged() {
+  local out golden="$ROOT/tests/golden/stack-config.proxy-off.yaml"
+  assert_file "golden rendering exists" "$golden"
+  out="$(render_stack_config)"
+  assert_eq "the stack renders as before this feature" "$(grep -v '^#' "$golden")" "$out"
+  assert_not_contains "no proxy setting reaches a service" "$out" "IOCCE_ENFORCEMENT_PROXY"
+  assert_not_contains "no runtime setting reaches a service" "$out" "RUNTIME_ADAPTER"
+}
+
+test_p33_proxy_off_calls_nothing() {
+  new_proxy_fixture
+  sed -i.bak 's|^IOCCE_ENFORCEMENT_PROXY=.*|IOCCE_ENFORCEMENT_PROXY=false|' "$FIXTURE/.env.proxy" && rm -f "$FIXTURE/.env.proxy.bak"
+  run_proxy_stack up
+  assert_eq "up succeeds with the proxy off" "0" "$RC"
+  assert_eq "the launcher is not called" "" "$(launcher_calls)"
+  assert_not_contains "no proxy in the endpoint table" "$OUT" "nforcement"
+  run_proxy_stack down
+  assert_eq "down succeeds with the proxy off" "0" "$RC"
+  assert_eq "the launcher is not called by down either" "" "$(launcher_calls)"
+  # no .env.proxy at all (an existing clone that never ran the new setup)
+  rm -f "$FIXTURE/.env.proxy"
+  run_proxy_stack up
+  assert_eq "no .env.proxy behaves as off" "0" "$RC"
+  assert_eq "and calls no launcher" "" "$(launcher_calls)"
+  cleanup_fixture
+}
+
+test_p34_proxy_bad_switch_value() {
+  new_proxy_fixture
+  fixture_set IOCCE_ENFORCEMENT_PROXY yes
+  run_proxy_stack up
+  assert_nonzero "a switch value other than true/false fails" "$RC"
+  assert_contains "names the key" "$OUT" "IOCCE_ENFORCEMENT_PROXY"
+  assert_not_contains "nothing started" "$(docker_calls)" " up "
+  cleanup_fixture
+}
+
+# FR-001, FR-009, FR-015: the platform comes up, then the vendored launcher, never a build.
+test_p35_proxy_up_calls_launcher() {
+  new_proxy_fixture
+  run_proxy_stack up
+  assert_eq "up succeeds with the proxy on" "0" "$RC"
+  local call fx
+  fx="$(cd "$FIXTURE" && pwd)"
+  call="$(launcher_calls)"
+  assert_contains "launcher up" "$call" "up RUNTIME_ENV=$fx/.env.proxy"
+  assert_contains "the root compose file is the application" "$call" "COMPOSE_FILE=$fx/docker-compose.yml"
+  assert_contains "the stack's project name" "$call" "COMPOSE_PROJECT_NAME=ioc-ce"
+  assert_contains "the stack settings file is the compose env file" "$call" "COMPOSE_ENV_FILES=$fx/.env DEV_BUILD"
+  assert_contains "no image is ever built here" "$call" "DEV_BUILD=unset"
+  assert_eq "the launcher runs once" "1" "$(printf '%s\n' "$call" | grep -c .)"
+  assert_contains "the platform is started first" "$(docker_calls)" "up -d --build --wait"
+  cleanup_fixture
+}
+
+test_p36_proxy_up_failure_reported() {
+  new_proxy_fixture
+  run_proxy_stack up STUB_LAUNCHER_FAIL="proxy not qualified within RUNTIME_WAIT_TIMEOUT"
+  assert_nonzero "a launcher failure fails stack-up" "$RC"
+  assert_contains "the launcher's reason is shown" "$OUT" "proxy not qualified within RUNTIME_WAIT_TIMEOUT"
+  assert_contains "the stack says which part failed" "$OUT" "enforcement proxy"
+  assert_not_contains "no ready table" "$OUT" "Stack is ready"
+  cleanup_fixture
+}
+
+# FR-008, SC-003: every missing prerequisite is named before anything starts.
+proxy_preflight_case() { # name needle [setup command...]
+  local name="$1" needle="$2"
+  shift 2
+  new_proxy_fixture
+  "$@"
+  run_proxy_stack up
+  assert_nonzero "$name fails" "$RC"
+  assert_contains "$name names the item" "$OUT" "$needle"
+  assert_not_contains "$name starts no container" "$(docker_calls)" " up "
+  assert_eq "$name does not call the launcher" "" "$(launcher_calls)"
+  cleanup_fixture
+}
+
+test_p37_proxy_preflight() {
+  local key
+  for key in MAX_MEDIATED_BODY_BYTES AUDIT_CAPTURE_MAX_BYTES AUDIT_REDACT_PATTERNS CF_ENFORCEMENT_ADDRESS; do
+    proxy_preflight_case "empty $key" "$key" fixture_set "$key" ""
+  done
+  proxy_preflight_case "missing identity file" "identities.yaml" fixture_rm identities.yaml
+  proxy_preflight_case "missing launcher" "run-enforcement-proxy-runtime.sh" fixture_rm "$PROXY_REL"
+  proxy_preflight_case "an OpenShell adapter" "OpenShell" fixture_set RUNTIME_ADAPTER openshell
+  proxy_preflight_case "an OpenShell setting" "OPENSHELL_GATEWAY" fixture_set OPENSHELL_GATEWAY noa-demo
+  proxy_preflight_case "an unknown image policy" "RUNTIME_IMAGES" fixture_set RUNTIME_IMAGES maybe
+  # local images that are not built (the stub docker reports every image missing)
+  new_proxy_fixture
+  fixture_set RUNTIME_IMAGES local
+  run_proxy_stack up STUB_IMAGE_MISSING=1
+  assert_nonzero "unbuilt local images fail" "$RC"
+  assert_contains "the sidecar image is named" "$OUT" "ioc-enforcement-sidecar:dev"
+  assert_contains "the operator image is named" "$OUT" "ioc-operator-docker:dev"
+  assert_contains "says how to get them" "$OUT" "RUNTIME_IMAGES=pull"
+  assert_not_contains "starts no container" "$(docker_calls)" " up "
+  cleanup_fixture
+}
+
+fixture_rm() { rm -f "$FIXTURE/$1"; }
+
+test_p38_proxy_preflight_all_items_at_once() {
+  new_proxy_fixture
+  fixture_rm identities.yaml
+  fixture_set MAX_MEDIATED_BODY_BYTES ""
+  run_proxy_stack up
+  assert_contains "the identity file is named" "$OUT" "identities.yaml"
+  assert_contains "the setting is named too" "$OUT" "MAX_MEDIATED_BODY_BYTES"
+  cleanup_fixture
+}
+
+# The Envoy image is pulled by upstream's launcher when absent, even for local images (FR-006); nothing else is.
+test_p39_proxy_pull_policy_not_checked_locally() {
+  new_proxy_fixture
+  run_proxy_stack up STUB_IMAGE_MISSING=1
+  assert_eq "pull policy does not need local images" "0" "$RC"
+  cleanup_fixture
+}
+
+# US4, FR-010: down retires the proxy first and keeps data; clean also removes its state.
+test_p40_proxy_down_and_clean() {
+  new_proxy_fixture
+  run_proxy_stack down
+  assert_eq "down succeeds" "0" "$RC"
+  assert_contains "the launcher retires the proxy" "$(launcher_calls)" "down RUNTIME_ENV="
+  assert_not_contains "down keeps the volumes" "$(docker_calls)" "--volumes"
+  assert_not_contains "down removes no volume" "$(docker_calls)" "volume rm"
+  : >"$FIXTURE/launcher.log"
+  : >"$FIXTURE/docker.log"
+  mkdir -p "$FIXTURE/.ioc-runtime"
+  run_proxy_stack clean
+  assert_eq "clean succeeds" "0" "$RC"
+  assert_contains "clean retires the proxy first" "$(launcher_calls)" "down RUNTIME_ENV="
+  assert_contains "clean removes the recipe volumes" "$(docker_calls)" "volume rm ioc-ce_sidecar-plugin ioc-ce_traceparent-wasm"
+  if [ ! -e "$FIXTURE/.ioc-runtime" ]; then pass "clean removes the private state"; else fail "clean removes the private state"; fi
+  cleanup_fixture
+}
+
+test_p41_proxy_down_runs_after_switch_turned_off() {
+  new_proxy_fixture
+  sed -i.bak 's|^IOCCE_ENFORCEMENT_PROXY=.*|IOCCE_ENFORCEMENT_PROXY=false|' "$FIXTURE/.env.proxy" && rm -f "$FIXTURE/.env.proxy.bak"
+  mkdir -p "$FIXTURE/.ioc-runtime"
+  run_proxy_stack down
+  assert_eq "down succeeds" "0" "$RC"
+  assert_contains "a proxy enrolled earlier is retired although the switch is now off" "$(launcher_calls)" "down RUNTIME_ENV="
+  cleanup_fixture
+}
+
+test_p42_proxy_down_failure_does_not_skip_stack_down() {
+  new_proxy_fixture
+  run_proxy_stack down STUB_LAUNCHER_DOWN_FAIL=1
+  assert_nonzero "a failing proxy retirement is reported by a non-zero exit" "$RC"
+  assert_contains "the stack itself is still taken down" "$(docker_calls)" "down --remove-orphans"
+  cleanup_fixture
+}
+
+# US3, FR-016: stack-setup creates identities.yaml from the committed default, never overwrites it.
+test_p43_identities_default() {
+  local f="$ROOT/deploy/enforcement-proxy-identities.default.yaml"
+  assert_file "the default identity file is committed" "$f"
+  [ -f "$f" ] || return
+  assert_contains "workspace default" "$(cat "$f")" "workspace: default"
+  assert_contains "a non-empty placeholder MAS id" "$(cat "$f")" "mas_id: ioc-ce"
+  assert_contains "no workloads" "$(cat "$f")" "workloads: []"
+  assert_not_contains "no REPLACE_ placeholder" "$(cat "$f")" "REPLACE_"
+  new_proxy_fixture
+  rm -f "$FIXTURE/identities.yaml"
+  mkdir -p "$FIXTURE/deploy"
+  cp "$f" "$FIXTURE/deploy/enforcement-proxy-identities.default.yaml"
+  rm -f "$FIXTURE/.env.proxy"
+  run_proxy_stack setup
+  assert_file "setup creates .env.proxy from its template" "$FIXTURE/.env.proxy"
+  assert_mode_600 "and keeps it private" "$FIXTURE/.env.proxy"
+  assert_file "setup creates identities.yaml" "$FIXTURE/identities.yaml"
+  printf 'mine: true\n' >"$FIXTURE/identities.yaml"
+  run_proxy_stack setup
+  assert_eq "setup keeps an existing identities.yaml" "mine: true" "$(cat "$FIXTURE/identities.yaml")"
+  cleanup_fixture
+}
+
+test_p44_no_workload_does_not_start_proxy() {
+  new_proxy_fixture
+  printf 'workspace: default\nmas_id: ioc-ce\nworkloads: []\n' >"$FIXTURE/identities.yaml"
+  run_proxy_stack up
+  assert_eq "up succeeds with no workload" "0" "$RC"
+  assert_eq "the launcher is not started (upstream is Active only with a workload)" "" "$(launcher_calls)"
+  assert_contains "says nothing is started" "$OUT" "lists no workload"
+  assert_contains "points at the MAS onboarding" "$OUT" "make stack-mas-onboard"
+  assert_contains "points at the identity generator" "$OUT" "make stack-proxy-identities"
+  assert_contains "the endpoint table says it is not started" "$OUT" "not started"
+  # an enrollment from an earlier run is retired when the list became empty
+  mkdir -p "$FIXTURE/.ioc-runtime"
+  run_proxy_stack up
+  assert_eq "up still succeeds" "0" "$RC"
+  assert_contains "the earlier enrollment is retired" "$(launcher_calls)" "down RUNTIME_ENV="
+  assert_not_contains "and nothing is started" "$(launcher_calls)" "up RUNTIME_ENV="
+  # with a workload the launcher is started and there is no notice
+  printf 'workspace: default\nmas_id: m1\nworkloads:\n  - workload_ref: compose:ioc-ce/service:a\n    kind: agent\n    agent_id: a1\n' >"$FIXTURE/identities.yaml"
+  : >"$FIXTURE/launcher.log"
+  run_proxy_stack up
+  assert_contains "the launcher is started once a workload is listed" "$(launcher_calls)" "up RUNTIME_ENV="
+  assert_not_contains "no notice" "$OUT" "lists no workload"
+  assert_contains "the endpoint table says it is running" "$OUT" "Enforcement proxy running"
+  cleanup_fixture
+}
+
+test_p45_setup_lists_proxy_values() {
+  new_proxy_fixture
+  run_proxy_stack setup
+  assert_contains "setup mentions the proxy when it is on" "$OUT" "enforcement proxy"
+  assert_contains "setup says where identities go" "$OUT" "identities.yaml"
+  assert_not_contains "setup never prints a secret value" "$OUT" "test-key"
+  cleanup_fixture
+}
+
+# FR-014: the proxy functions of stack.sh never touch the CE's callbacks, notifications or stored items.
+test_p46_proxy_scripts_do_not_log_content() {
+  local block hits
+  block="$(sed -n '/^# ---- Enforcement proxy/,/^cmd_setup()/p' "$ROOT/scripts/bash/stack.sh")"
+  hits="$(printf '%s\n' "$block" | grep -nE 'callback|/notification|ioc\.ce\.radar|store-query|store-list' || true)"
+  assert_eq "no content path in the proxy functions" "" "$hits"
+}
+
+# --- make stack-proxy-identities (FR-017) ---
+
+# curl stub for the management API: STUB_MAS_COUNT (default 1), STUB_API_DOWN.
+write_proxy_curl_stub() {
+  cat >"$FIXTURE/bin/curl" <<'STUB'
+#!/usr/bin/env bash
+[ -z "${STUB_API_DOWN:-}" ] || exit 7
+method=GET url=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -X) method="$2"; shift ;;
+    http*) url="$1" ;;
+  esac
+  shift
+done
+echo "$method $url" >>"$FIXTURE_LOG"
+case "$method $url" in
+  "GET "*/api/workspaces) printf '{"workspaces":[{"id":"ws-1"}]}\n200' ;;
+  "GET "*/multi-agentic-systems/mas-9) printf '{"id":"mas-9","name":"Alpha","agents":[{"agent_id":"agent_1"},{"agent_id":"agent_2"}],"mcp_servers":[{"id":"srv-1"}]}\n200' ;;
+  "GET "*/multi-agentic-systems)
+    case "${STUB_MAS_COUNT:-1}" in
+      0) printf '{"systems":[]}\n200' ;;
+      2) printf '{"systems":[{"id":"mas-9","name":"Alpha"},{"id":"mas-8","name":"Beta"}]}\n200' ;;
+      *) printf '{"systems":[{"id":"mas-9","name":"Alpha"}]}\n200' ;;
+    esac ;;
+esac
+STUB
+  chmod +x "$FIXTURE/bin/curl"
+}
+
+new_identities_fixture() {
+  new_proxy_fixture
+  cp "$ROOT/deploy/enforcement-proxy-identities.default.yaml" "$FIXTURE/identities.yaml"
+  write_proxy_curl_stub
+  : >"$FIXTURE/tool.log"
+}
+
+run_identities() { run_stack proxy-identities "FIXTURE_LOG=$FIXTURE/tool.log" "$@"; }
+
+test_p50_identities_generator() {
+  new_identities_fixture
+  run_identities WORKLOADS="agent_one=agent_1,agent_two=agent_2,tools=mcp:srv-1" "STUB_SERVICES=agent_one agent_two tools $ALL_SERVICES"
+  assert_eq "a valid mapping succeeds" "0" "$RC"
+  local f
+  f="$(cat "$FIXTURE/identities.yaml")"
+  assert_contains "the real MAS id" "$f" 'mas_id: "mas-9"'
+  assert_contains "workspace default" "$f" "workspace: default"
+  assert_contains "an agent workload" "$f" 'workload_ref: "compose:ioc-ce/service:agent_one"'
+  assert_contains "its agent id, quoted" "$f" 'agent_id: "agent_1"'
+  assert_contains "an MCP server workload" "$f" 'mcp_server_id: "srv-1"'
+  assert_contains "its kind" "$f" "kind: mcp_server"
+  assert_not_contains "no placeholder" "$f" "REPLACE_"
+  assert_contains "the launcher can enroll it: up works" "$(printf '%s' "$f")" "agent_2"
+  cleanup_fixture
+}
+
+test_p51_identities_without_mapping() {
+  new_identities_fixture
+  run_identities
+  assert_eq "no mapping still succeeds" "0" "$RC"
+  assert_contains "the real MAS id replaces the placeholder" "$(cat "$FIXTURE/identities.yaml")" 'mas_id: "mas-9"'
+  assert_contains "no workloads" "$(cat "$FIXTURE/identities.yaml")" "workloads: []"
+  assert_contains "says how to add workloads" "$OUT" "WORKLOADS="
+  cleanup_fixture
+}
+
+test_p52_identities_refusals() {
+  new_identities_fixture
+  printf 'untouched: true\n' >"$FIXTURE/identities.yaml"
+  run_identities
+  assert_nonzero "a hand-edited file is not overwritten" "$RC"
+  assert_contains "says how to force" "$OUT" "FORCE=1"
+  assert_eq "the file is untouched" "untouched: true" "$(cat "$FIXTURE/identities.yaml")"
+  run_identities FORCE=1
+  assert_eq "FORCE=1 overwrites it" "0" "$RC"
+  cp "$ROOT/deploy/enforcement-proxy-identities.default.yaml" "$FIXTURE/identities.yaml"
+  run_identities
+  assert_eq "the unmodified default is replaced without FORCE" "0" "$RC"
+
+  cp "$ROOT/deploy/enforcement-proxy-identities.default.yaml" "$FIXTURE/identities.yaml"
+  run_identities STUB_MAS_COUNT=0
+  assert_nonzero "no onboarded MAS fails" "$RC"
+  assert_contains "points at the onboarding" "$OUT" "make stack-mas-onboard"
+  run_identities STUB_MAS_COUNT=2
+  assert_nonzero "several MAS without a name fail" "$RC"
+  assert_contains "lists the names" "$OUT" "Beta"
+  run_identities STUB_MAS_COUNT=2 MAS_NAME=Beta
+  assert_nonzero "an unknown MAS name fails (the stub only has details for mas-9)" "$RC"
+  run_identities STUB_MAS_COUNT=2 MAS_NAME=Alpha
+  assert_eq "a MAS name picks one" "0" "$RC"
+
+  cp "$ROOT/deploy/enforcement-proxy-identities.default.yaml" "$FIXTURE/identities.yaml"
+  run_identities WORKLOADS="nope=agent_1" "STUB_SERVICES=$ALL_SERVICES"
+  assert_nonzero "a service that is not in the stack fails" "$RC"
+  assert_contains "names the service" "$OUT" "nope"
+  run_identities WORKLOADS="ioc-radar=agent_99"
+  assert_nonzero "an ID the MAS does not contain fails" "$RC"
+  assert_contains "names the ID" "$OUT" "agent_99"
+  run_identities WORKLOADS="ioc-radar=agent_1,ioc-radar=agent_2"
+  assert_nonzero "one service twice fails" "$RC"
+  run_identities WORKLOADS='ioc-radar=agent_1"; evil: 1'
+  assert_nonzero "an ID with unsafe characters fails" "$RC"
+  run_identities WORKLOADS="ioc-radar"
+  assert_nonzero "a malformed mapping fails" "$RC"
+  assert_eq "the file is still the default after every refusal" "$(cat "$ROOT/deploy/enforcement-proxy-identities.default.yaml")" "$(cat "$FIXTURE/identities.yaml")"
+
+  run_identities STUB_API_DOWN=1
+  assert_nonzero "an unreachable API fails" "$RC"
+  assert_contains "names the URL" "$OUT" "http://localhost:9000"
   cleanup_fixture
 }
 

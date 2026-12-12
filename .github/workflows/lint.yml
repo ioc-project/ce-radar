@@ -37,7 +37,7 @@ jobs:
           # Not linted (keep in sync with the Makefile and .github/linters/.ruff.toml):
           # invalid JSON test inputs, generated protobuf code, generated skill files,
           # upstream spec-kit command templates, the specs directory and the verbatim platform copies
-          # listed in deploy/cognition-fabric.lock
+          # listed in deploy/cognition-fabric.lock and the proxy tree deploy/enforcement-proxy/ (feature 021)
           FILTER_REGEX_EXCLUDE: ".*/(\
             tests/fixtures/events/invalid/invalid_json__(empty|not-json)\\.json|\
             generated/.*|\
@@ -45,6 +45,7 @@ jobs:
             deploy/docker-compose\\.yml|\
             deploy/demo-ce/config/config\\.json|\
             deploy/(docker-db|scripts)/.*|\
+            deploy/enforcement-proxy/.*|\
             specs/.*|\
             \\.genreleases/.*|\
             \\.claude/skills/.*|\

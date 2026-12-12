@@ -1,0 +1,17 @@
+# Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+# SPDX-License-Identifier: Apache-2.0
+
+# Replace every REPLACE_* selector and supply the existing canonical IDs.
+# Empty IDs intentionally keep the unmodified template inactive.
+workspace: default
+mas_id: ""
+workloads:
+  - workload_ref: compose:REPLACE_PROJECT/service:REPLACE_AGENT_SERVICE
+    kind: agent
+    agent_id: ""
+  - workload_ref: compose:REPLACE_PROJECT/service:REPLACE_MCP_SERVICE
+    kind: mcp_server
+    mcp_server_id: ""
+external_destinations:
+  - setting: AI_GATEWAY_BASE_URL
+    agent_id: ""

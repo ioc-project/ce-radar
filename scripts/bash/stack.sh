@@ -14,6 +14,8 @@
 #                        (runs the mad_attack_env project of this repo)
 #   stack.sh mas-onboard  send a MAS declaration to the management API (MAS_FILE, MGMT_URL, WORKSPACE_ID,
 #                        MAS_UPDATE=1 updates an existing MAS of the same name)
+#   stack.sh proxy-identities  write identities.yaml for the optional enforcement proxy (MAS id from the management API,
+#                        workloads from WORKLOADS="service=agent_id[,service=mcp:server_id]", FORCE=1 overwrites)
 #   stack.sh store-query  show the CE's stored item for SESSION_ID from the SCOPE cognition store
 #                        (STORE_ITEM=input|state|output|history, default output)
 #                        (SCOPE_URL, IOCCE_CE_ID optional: default is the id CFN issued to the running CE)
@@ -255,6 +257,151 @@ Stack is ready. Endpoints:
   Neo4j browser     http://localhost:7474
   ClickHouse HTTP   http://localhost:8123
 ENDPOINTS
+  if [ "$(proxy_switch)" = true ]; then
+    if grep -q 'workload_ref:' "$PROXY_IDENTITIES" 2>/dev/null; then
+      echo "  Enforcement proxy running (make stack-down retires it, make stack-clean deletes its state)"
+    else
+      echo "  Enforcement proxy enabled, not started: $PROXY_IDENTITIES lists no workload"
+    fi
+  fi
+}
+
+
+# ---- Enforcement proxy (feature 021, optional) ----
+# Off unless .env.proxy says IOCCE_ENFORCEMENT_PROXY=true (a missing file is off). Its settings stay out of
+# .env on purpose: every platform service reads all of .env. It is started, stopped and cleaned by the
+# vendored upstream launcher (deploy/enforcement-proxy.lock); the root compose project is its application.
+PROXY_SETTINGS=".env.proxy"
+PROXY_TEMPLATE=".env.proxy.example"
+PROXY_IDENTITIES="identities.yaml"
+PROXY_DEFAULT_IDENTITIES="deploy/enforcement-proxy-identities.default.yaml"
+PROXY_LAUNCHER="deploy/enforcement-proxy/scripts/runtime/run-enforcement-proxy-runtime.sh"
+PROXY_STATE=".ioc-runtime"
+
+# The switch: prints true or false; a value other than those stops with a message.
+proxy_switch() {
+  local v=""
+  [ -f "$PROXY_SETTINGS" ] && v="$(setting_value "$PROXY_SETTINGS" IOCCE_ENFORCEMENT_PROXY)"
+  case "$v" in
+    true) echo true ;;
+    '' | false) echo false ;;
+    *) die "IOCCE_ENFORCEMENT_PROXY in $PROXY_SETTINGS must be true or false (got '$v')" ;;
+  esac
+}
+
+# The image references the launcher needs, resolved with the vendored image policy (one per line).
+proxy_image_refs() { # policy
+  (
+    # shellcheck disable=SC2034 # read by the sourced image-policy library
+    ENFORCEMENT_ENV_FILES=("$ROOT/$PROXY_SETTINGS")
+    # shellcheck disable=SC2034
+    ENFORCEMENT_LOCAL_ENV_FILES=("$ROOT/$PROXY_SETTINGS")
+    # shellcheck disable=SC2034
+    ENFORCEMENT_DISABLE_LEGACY_IMAGES=true
+    # shellcheck source=/dev/null
+    . "$ROOT/deploy/enforcement-proxy/scripts/lib/enforcement-images.sh"
+    enforcement_resolve_images "$1" >/dev/null || exit 1
+    printf '%s\n' "$SIDECAR_IMAGE" "$TRACEPARENT_WASM_IMAGE" \
+      "$(enforcement_image OPERATOR_DOCKER_IMAGE ENFORCEMENT_OPERATOR_TAG ioc-operator-docker ioc-operator-docker)"
+  )
+}
+
+# Preflight, before anything starts: every missing item is named (FR-008).
+check_proxy() {
+  local missing="" key v policy ref
+  add_missing() { missing="$missing
+  $1"; }
+  [ -x "$PROXY_LAUNCHER" ] ||
+    add_missing "the vendored launcher $PROXY_LAUNCHER (restore it with: git checkout -- deploy/enforcement-proxy)"
+  command -v python3 >/dev/null 2>&1 || add_missing "python3 on PATH (the launcher needs it)"
+  [ -f "$PROXY_IDENTITIES" ] || add_missing "$PROXY_IDENTITIES (create it with: make stack-setup)"
+  for key in CF_ENFORCEMENT_ADDRESS CF_ENFORCEMENT_ALLOW_PLAINTEXT MAX_MEDIATED_BODY_BYTES AUDIT_CAPTURE_MAX_BYTES AUDIT_REDACT_PATTERNS; do
+    [ -n "$(setting_value "$PROXY_SETTINGS" "$key")" ] || add_missing "$key is empty in $PROXY_SETTINGS"
+  done
+  v="$(setting_value "$PROXY_SETTINGS" RUNTIME_ADAPTER)"
+  [ "$v" = envoy ] ||
+    add_missing "RUNTIME_ADAPTER must be envoy in $PROXY_SETTINGS (got '$v'); OpenShell and Kubernetes are not supported in this stack"
+  v="$(grep -E '^[[:space:]]*OPENSHELL_[A-Z_]*=[^[:space:]]' "$PROXY_SETTINGS" 2>/dev/null | head -n 1 | sed 's/=.*//' || true)"
+  [ -z "$v" ] || add_missing "$v is set in $PROXY_SETTINGS: OpenShell is not supported in this stack; remove it"
+  policy="$(setting_value "$PROXY_SETTINGS" RUNTIME_IMAGES)"
+  case "$policy" in
+    pull) ;; # the launcher pulls; a registry or network problem is reported by it
+    local)
+      if [ -f deploy/enforcement-proxy/scripts/lib/enforcement-images.sh ]; then
+        for ref in $(proxy_image_refs local); do
+          docker image inspect "$ref" >/dev/null 2>&1 ||
+            add_missing "image $ref is not built here (RUNTIME_IMAGES=local): build it from an upstream checkout of ioc-project/enforcement-proxy, or set RUNTIME_IMAGES=pull"
+        done
+      fi
+      ;;
+    *) add_missing "RUNTIME_IMAGES must be pull or local in $PROXY_SETTINGS (got '$policy')" ;;
+  esac
+  [ -z "$missing" ] || die "the enforcement proxy is enabled (IOCCE_ENFORCEMENT_PROXY=true in $PROXY_SETTINGS) but:$missing"
+}
+
+# The vendored launcher with this stack as the application context. It never builds an image here.
+run_proxy() { # up|down
+  (
+    export RUNTIME_ENV="$ROOT/$PROXY_SETTINGS" COMPOSE_FILE="$ROOT/docker-compose.yml" \
+      COMPOSE_PROJECT_NAME="$STACK_PROJECT" COMPOSE_ENV_FILES="$ROOT/.env"
+    unset DEV_BUILD GITHUB_TOKEN
+    "$ROOT/$PROXY_LAUNCHER" "$1"
+  )
+}
+
+start_proxy() {
+  # Upstream's runtime becomes Active only with at least one enrolled workload; an empty list is a retirement,
+  # and `up` would wait out its timeout. So nothing is started until a workload is listed (and an earlier
+  # enrollment is retired, since the list is now empty).
+  if ! grep -q 'workload_ref:' "$PROXY_IDENTITIES" 2>/dev/null; then
+    echo "Note: the enforcement proxy is enabled but $PROXY_IDENTITIES lists no workload, so it is not started."
+    echo "      To mediate your system: make stack-mas-onboard, then make stack-proxy-identities, then make stack-up."
+    if [ -d "$PROXY_STATE" ]; then
+      echo "Retiring the enforcement proxy started earlier..."
+      run_proxy down || echo "warning: the enforcement proxy could not be retired (see above)" >&2
+    fi
+    return 0
+  fi
+  echo "Starting the enforcement proxy (Envoy adapter; images by RUNTIME_IMAGES in $PROXY_SETTINGS)..."
+  run_proxy up ||
+    die "the enforcement proxy did not start (the launcher's output is above). The platform is running. Fix it and run make stack-up again, or set IOCCE_ENFORCEMENT_PROXY=false in $PROXY_SETTINGS."
+}
+
+# Retire the proxy on down/clean: when the switch is on, or when a private state exists from an earlier run
+# (the switch may have been turned off since).
+proxy_should_retire() {
+  [ "$([ -f "$PROXY_SETTINGS" ] && setting_value "$PROXY_SETTINGS" IOCCE_ENFORCEMENT_PROXY)" = true ] || [ -d "$PROXY_STATE" ]
+}
+
+# Container and volume of the launcher's controller, from the locator it left in the private state.
+proxy_controller_resources() {
+  [ -d "$PROXY_STATE" ] || return 0
+  find "$PROXY_STATE" -name '*.json' -type f 2>/dev/null | while IFS= read -r f; do
+    python3 -I -c 'import json, sys
+try:
+    d = json.load(open(sys.argv[1]))
+    if d.get("kind") == "docker-volume":
+        print("container", d.get("container", ""))
+        print("volume", d.get("volume", ""))
+except Exception:
+    pass' "$f"
+  done
+}
+
+# Deletes what the proxy keeps: its controller, its volumes, the private state (clean only).
+proxy_clean_state() {
+  local kind name
+  while read -r kind name; do
+    [ -n "${name:-}" ] || continue
+    case "$kind" in
+      container) docker rm -f "$name" >/dev/null 2>&1 || true ;;
+      volume) docker volume rm "$name" >/dev/null 2>&1 || true ;;
+    esac
+  done <<EOF_RES
+$(proxy_controller_resources)
+EOF_RES
+  docker volume rm "${STACK_PROJECT}_sidecar-plugin" "${STACK_PROJECT}_traceparent-wasm" >/dev/null 2>&1 || true
+  rm -rf "$PROXY_STATE"
 }
 
 cmd_setup() {
@@ -273,6 +420,19 @@ $SETTINGS_FILES
 EOF
   # The CF management service mounts this directory read-only; compose would otherwise create it as root.
   mkdir -p deploy/.secrets
+  # The optional enforcement proxy: its settings and its identity file (never overwritten once they exist).
+  if [ -f "$PROXY_SETTINGS" ]; then
+    echo "kept     $PROXY_SETTINGS (already exists)"
+  elif [ -f "$PROXY_TEMPLATE" ]; then
+    (umask 077 && cp "$PROXY_TEMPLATE" "$PROXY_SETTINGS")
+    echo "created  $PROXY_SETTINGS (from $PROXY_TEMPLATE)"
+  fi
+  if [ -f "$PROXY_IDENTITIES" ]; then
+    echo "kept     $PROXY_IDENTITIES (already exists)"
+  elif [ -f "$PROXY_DEFAULT_IDENTITIES" ]; then
+    cp "$PROXY_DEFAULT_IDENTITIES" "$PROXY_IDENTITIES"
+    echo "created  $PROXY_IDENTITIES (from $PROXY_DEFAULT_IDENTITIES)"
+  fi
   unfilled="$(unfilled_settings)"
   echo
   # The former submodule directory, if still on disk, is untracked and holds the old .env: only mention it.
@@ -288,6 +448,9 @@ EOF
   else
     echo "All required values are set. Run: make stack-up"
   fi
+  echo
+  echo "Optional enforcement proxy (off by default): set IOCCE_ENFORCEMENT_PROXY=true in $PROXY_SETTINGS and check the other"
+  echo "values there; $PROXY_IDENTITIES lists the workloads it mediates (make stack-mas-onboard, then make stack-proxy-identities)."
 }
 
 cmd_up() {
@@ -295,6 +458,9 @@ cmd_up() {
   check_settings
   check_compose_version
   check_required_services
+  local proxy
+  proxy="$(proxy_switch)"
+  [ "$proxy" != true ] || check_proxy
   warn_low_docker_memory
   check_ports_free
   local log rc=0
@@ -310,6 +476,7 @@ cmd_up() {
       settle_after_clean_exit; then
       echo "Note: compose stopped waiting at a one-shot container that exited with code 0 (expected); every other service is ready."
       rm -f "$log"
+      [ "$proxy" != true ] || start_proxy
       print_endpoints
       return 0
     fi
@@ -318,6 +485,7 @@ cmd_up() {
     die "the stack did not become ready within ${WAIT_TIMEOUT}s or failed to start"
   fi
   rm -f "$log"
+  [ "$proxy" != true ] || start_proxy
   print_endpoints
 }
 
@@ -504,6 +672,25 @@ except Exception:
     pass' "$1"
 }
 
+# Exit 0 when the JSON on stdin holds the value (any scalar, at any depth); 1 otherwise.
+json_has_value() { # value
+  python3 -I -c 'import json, sys
+def walk(o):
+    if isinstance(o, dict):
+        for v in o.values():
+            yield from walk(v)
+    elif isinstance(o, list):
+        for v in o:
+            yield from walk(v)
+    else:
+        yield o
+try:
+    d = json.load(sys.stdin)
+except Exception:
+    sys.exit(1)
+sys.exit(0 if sys.argv[1] in [str(x) for x in walk(d)] else 1)' "$1"
+}
+
 # curl wrapper: sets HTTP_STATUS and HTTP_BODY. Never prints the request or response.
 http_call() { # method url [curl args...]
   local method="$1" url="$2" out
@@ -554,18 +741,113 @@ cmd_mas_onboard() {
   esac
 }
 
+# Writes identities.yaml for the enforcement proxy: the MAS id comes from the management API, the workloads
+# only from the explicit mapping WORKLOADS="service=agent_id[,service=mcp:server_id]" (the MAS declarations name
+# no Compose service). Every ID is checked against the MAS as the management API returns it, every service
+# against this stack's compose config; nothing is written unless all checks pass. A hand-edited file is only
+# replaced with FORCE=1.
+cmd_proxy_identities() {
+  local mgmt="${MGMT_URL:-http://localhost:9000}" ws="${WORKSPACE_ID:-}" want="${MAS_NAME:-}"
+  local base id name count mas_json services entry svc ref kind target out="" seen=" "
+  if [ -f "$PROXY_IDENTITIES" ] && [ -z "${FORCE:-}" ] && ! cmp -s "$PROXY_IDENTITIES" "$PROXY_DEFAULT_IDENTITIES" 2>/dev/null; then
+    die "$PROXY_IDENTITIES differs from the committed default (hand-edited or generated earlier); rerun with FORCE=1 to replace it"
+  fi
+  if [ -z "$ws" ]; then
+    http_call GET "$mgmt/api/workspaces" ||
+      die "could not reach the management API at $mgmt (not running, or still starting); start the stack with: make stack-up"
+    ws="$(printf '%s' "$HTTP_BODY" | json_get 'd["workspaces"][0]["id"]')"
+    [ -n "$ws" ] || die "no workspace found at $mgmt/api/workspaces (HTTP $HTTP_STATUS); set WORKSPACE_ID"
+  fi
+  base="$mgmt/api/workspaces/$ws/multi-agentic-systems"
+  http_call GET "$base" || die "could not reach the management API at $mgmt (not running, or still starting); start the stack with: make stack-up"
+  count="$(printf '%s' "$HTTP_BODY" | json_get 'len(d["systems"])')"
+  [ -n "$count" ] && [ "$count" != 0 ] || die "no MAS is onboarded in workspace $ws; onboard one first: make stack-mas-onboard"
+  if [ -n "$want" ]; then
+    id="$(printf '%s' "$HTTP_BODY" | NAME="$want" json_get '[s["id"] for s in d["systems"] if s["name"] == __import__("os").environ["NAME"]][0]')"
+    [ -n "$id" ] || die "no MAS named '$want' in workspace $ws"
+  elif [ "$count" = 1 ]; then
+    id="$(printf '%s' "$HTTP_BODY" | json_get 'd["systems"][0]["id"]')"
+  else
+    name="$(printf '%s' "$HTTP_BODY" | json_get '", ".join(s["name"] for s in d["systems"])')"
+    die "several MAS are onboarded in workspace $ws ($name); pick one with MAS_NAME=<name>"
+  fi
+  case "$id" in '' | *[!A-Za-z0-9_.-]*) die "the management API returned an MAS id that is not a plain identifier" ;; esac
+  http_call GET "$base/$id" || die "could not read MAS $id from $mgmt"
+  case "$HTTP_STATUS" in 2??) ;; *) die "reading MAS $id failed with HTTP $HTTP_STATUS" ;; esac
+  mas_json="$HTTP_BODY"
+  services="$(compose config --services 2>/dev/null || true)"
+  out="workspace: default
+mas_id: \"$id\""
+  if [ -z "${WORKLOADS:-}" ]; then
+    out="$out
+workloads: []"
+  else
+    out="$out
+workloads:"
+    for entry in $(printf '%s' "$WORKLOADS" | tr ',' ' '); do
+      case "$entry" in *=*) ;; *) die "WORKLOADS entry '$entry' is not service=agent_id or service=mcp:server_id" ;; esac
+      svc="${entry%%=*}"
+      ref="${entry#*=}"
+      kind=agent
+      case "$ref" in mcp:*) kind=mcp_server; ref="${ref#mcp:}" ;; esac
+      case "$svc" in '' | *[!A-Za-z0-9_.-]*) die "WORKLOADS service '$svc' is not a plain service name" ;; esac
+      case "$ref" in '' | *[!A-Za-z0-9_.-]*) die "WORKLOADS ID '$ref' (service $svc) is not a plain identifier" ;; esac
+      case "$seen" in *" $svc "*) die "WORKLOADS names service $svc more than once" ;; esac
+      seen="$seen$svc "
+      case "
+$services
+" in *"
+$svc
+"*) ;; *) die "service $svc of WORKLOADS is not in this stack's compose config" ;; esac
+      printf '%s' "$mas_json" | json_has_value "$ref" ||
+        die "the ID $ref (service $svc) is not in MAS $id as the management API returns it"
+      if [ "$kind" = agent ]; then target="agent_id"; else target="mcp_server_id"; fi
+      out="$out
+  - workload_ref: \"compose:$STACK_PROJECT/service:$svc\"
+    kind: $kind
+    $target: \"$ref\""
+    done
+  fi
+  printf '# Generated by make stack-proxy-identities from MAS %s; edit freely (rerun needs FORCE=1).\n%s\n' "$id" "$out" >"$PROXY_IDENTITIES"
+  echo "wrote $PROXY_IDENTITIES for MAS $id"
+  if [ -z "${WORKLOADS:-}" ]; then
+    echo "No workload is mapped: pass WORKLOADS=\"service=agent_id[,service=mcp:server_id]\" to enroll Compose services."
+  fi
+  echo "Apply it with: make stack-up (or make stack-down, then make stack-up)"
+}
+
 cmd_build_ce() {
   check_vendored
   check_compose_version
   compose build ioc-radar
 }
 
+# The proxy is retired first (it enrolls into this stack's project) and a failure is reported at the end,
+# after the stack itself is down.
 cmd_down() {
-  compose down --remove-orphans
+  local rc=0
+  if proxy_should_retire; then
+    run_proxy down || {
+      echo "error: the enforcement proxy could not be retired (see above); the stack is still taken down" >&2
+      rc=1
+    }
+  fi
+  compose down --remove-orphans || rc=1
+  return "$rc"
 }
 
 cmd_clean() {
-  compose down --remove-orphans --volumes
+  local rc=0 retire=0
+  if proxy_should_retire; then
+    retire=1
+    run_proxy down || {
+      echo "error: the enforcement proxy could not be retired (see above); the stack is still cleaned" >&2
+      rc=1
+    }
+  fi
+  compose down --remove-orphans --volumes || rc=1
+  [ "$retire" -eq 0 ] || proxy_clean_state
+  return "$rc"
 }
 
 case "${1:-}" in
@@ -578,5 +860,6 @@ case "${1:-}" in
   store-query) cmd_store_query ;;
   store-list) cmd_store_list ;;
   mas-onboard) cmd_mas_onboard ;;
-  *) die "usage: stack.sh {setup|up|build-ce|down|clean|experiment|store-query|store-list|mas-onboard}" ;;
+  proxy-identities) cmd_proxy_identities ;;
+  *) die "usage: stack.sh {setup|up|build-ce|down|clean|experiment|store-query|store-list|mas-onboard|proxy-identities}" ;;
 esac

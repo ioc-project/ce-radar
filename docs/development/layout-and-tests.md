@@ -7,7 +7,7 @@
 | `ioc-radar/` | The service: Python package, tests, Dockerfile, Compose file, event schema, protobuf definitions |
 | `mad_attack_env/` | Standalone project that generates attack and benign debates; see [Attack experiments](../operations/experiments.md) |
 | `deploy/` | The full stack's platform files (vendored), the lock file, RADAR's overrides, experiment configs in `deploy/mad_attack_env/` |
-| `scripts/bash/` | Stack, drift-check, license-header and old-name scripts, with their self-tests |
+| `scripts/bash/` | Stack, drift-check and license-header scripts, with their self-tests |
 | `docs/` | This site's pages; `mkdocs.yml` at the root configures it |
 | `docker-compose.yml` | Root Compose project (`ioc-ce`) that includes the platform and the service |
 | `specs/` | Feature specifications, plans and task lists (Speckit workflow) |
