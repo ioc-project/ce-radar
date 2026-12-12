@@ -17,7 +17,6 @@ The jobs of `ci.yml`:
 | Job | What it runs | Fails when |
 |-----|--------------|------------|
 | `test` | In `ioc-radar/`: `uv sync --frozen`, `ruff check`, `ruff format --check`, `mypy`, `pytest --cov=ioc_radar --cov-fail-under=80` | A lint, format, type or test failure, or coverage below 80 percent |
-| `reference-check` | `scripts/bash/test-check-no-old-name.sh`, then `scripts/bash/check-no-old-name.sh` | A tracked file uses a retired name |
 | `license-headers` | `scripts/bash/test-check-license-headers.sh`, then `scripts/bash/check-license-headers.sh` | A source file lacks the license header |
 | `attack-env` | In `mad_attack_env/`: `uv sync --frozen`, `ruff check`, `pytest` | A lint or test failure |
 | `security` | `pip-audit` over the service's locked dependencies, and `gitleaks` | A known vulnerability or a committed secret |
@@ -34,11 +33,9 @@ A newer run replaces an older one in progress.
 
 The jobs of `schema-drift.yml` are `schema-drift` and `compose-drift`.
 
-## Header and name checks
+## Header checks
 
 `scripts/bash/check-license-headers.sh` fails if a tracked, non-empty `.py`, `.sh`, `.yml` or `.yaml` file lacks `Copyright (c)` or `SPDX-License-Identifier` in its first four lines. It prints each gap. The vendored platform files are skipped. Its self-test is `scripts/bash/test-check-license-headers.sh`.
-
-`scripts/bash/check-no-old-name.sh` fails if a tracked file uses a retired name: the project's previous name, the name of a repository that was absorbed into this one, and the retired private-registry names. Matching is case-insensitive, and it prints `file:line` for each match. It skips `specs/`, `docs/migrations/`, the vendored platform files, and the script and its test. Its self-test is `scripts/bash/test-check-no-old-name.sh`.
 
 ## Drift checks
 
@@ -63,4 +60,4 @@ The jobs of `schema-drift.yml` are `schema-drift` and `compose-drift`.
 
 - `make ci CHANGED=1` limits the file checks to files changed against `origin/main`, which is what the action checks on a pull request.
 - `make ci-fix` auto-fixes what the linters can fix, then re-runs `make ci`.
-- The service tests and the old-name check are not part of `make ci`; run them as shown in [Layout and tests](layout-and-tests.md) and with `scripts/bash/check-no-old-name.sh`.
+- The service tests are not part of `make ci`; run them as shown in [Layout and tests](layout-and-tests.md).

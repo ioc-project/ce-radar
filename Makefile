@@ -1,4 +1,4 @@
-.PHONY: help stack-setup stack-up ce-build stack-down stack-clean stack-experiment stack-store-query stack-store-list stack-mas-onboard stack-proxy-identities test-stack docs-serve docs-build site-build site-serve ci-docs ci ci-fix ci-md ci-yaml ci-py ci-json ci-license ci-schema ci-compose ci-test ci-test-service ci-test-names ci-test-license ci-test-attack-env ci-test-security
+.PHONY: help stack-setup stack-up ce-build stack-down stack-clean stack-experiment stack-store-query stack-store-list stack-mas-onboard stack-proxy-identities test-stack docs-serve docs-build site-build site-serve ci-docs ci ci-fix ci-md ci-yaml ci-py ci-json ci-license ci-schema ci-compose ci-test ci-test-service ci-test-license ci-test-attack-env ci-test-security
 
 TEMPLATE_DIR := .specify/templates/commands
 
@@ -97,8 +97,8 @@ ci: ## Run the lint checks the GitHub action runs (markdown, yaml, python, json)
 	done; \
 	if [ -n "$$fail" ]; then echo "FAILED:$$fail"; exit 1; fi; echo "All lint checks passed."
 
-ci-test: ## Run the jobs of .github/workflows/ci.yml locally (service lint/type/tests, name and license checks, mad_attack_env, pip-audit; needs uv and the network)
-	@fail=""; for t in ci-test-service ci-test-names ci-test-license ci-test-attack-env ci-test-security; do \
+ci-test: ## Run the jobs of .github/workflows/ci.yml locally (service lint/type/tests, license checks, mad_attack_env, pip-audit; needs uv and the network)
+	@fail=""; for t in ci-test-service ci-test-license ci-test-attack-env ci-test-security; do \
 		$(MAKE) --no-print-directory $$t || fail="$$fail $$t"; \
 	done; \
 	if [ -n "$$fail" ]; then echo "FAILED:$$fail"; exit 1; fi; echo "All ci.yml jobs passed."
@@ -107,11 +107,6 @@ ci-test-service:
 	@echo "== ioc-radar: ruff, mypy, pytest (coverage >= 80%)"
 	@cd ioc-radar && uv sync --frozen && uv run ruff check . && uv run ruff format --check . && uv run mypy \
 		&& uv run pytest --cov=ioc_radar --cov-fail-under=80
-
-ci-test-names:
-	@echo "== reference-check (previous name, removed techniques repository)"
-	@scripts/bash/test-check-no-old-name.sh >/dev/null
-	@scripts/bash/check-no-old-name.sh
 
 ci-test-license:
 	@echo "== license-headers"

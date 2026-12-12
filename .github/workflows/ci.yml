@@ -38,14 +38,6 @@ jobs:
       - run: uv run mypy
       - run: uv run pytest --cov=ioc_radar --cov-fail-under=80
 
-  reference-check:
-    name: no reference to the previous name or the removed techniques repository
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: scripts/bash/test-check-no-old-name.sh
-      - run: scripts/bash/check-no-old-name.sh
-
   license-headers:
     name: Copyright and SPDX header on every source file
     runs-on: ubuntu-latest

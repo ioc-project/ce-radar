@@ -88,7 +88,7 @@ Like the platform files, the proxy's files are copied from upstream (`deploy/enf
 
 The platform's Compose file and its supporting files are copied into `deploy/` from `ioc-project/cognition-fabric`. The file `deploy/cognition-fabric.lock` records the source repository, the source commit and the list of copied files. The platform block of `.env.example` is copied the same way.
 
-These files change only by re-copying from upstream. The license-header, old-name and lint checks skip them. RADAR's own overrides live beside them, for example in `deploy/docker-compose.cf-overrides.yml` and the root `docker-compose.yml`.
+These files change only by re-copying from upstream. The license-header and lint checks skip them. RADAR's own overrides live beside them, for example in `deploy/docker-compose.cf-overrides.yml` and the root `docker-compose.yml`.
 
 ## Drift checks
 

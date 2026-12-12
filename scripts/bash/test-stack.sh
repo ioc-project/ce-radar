@@ -12,7 +12,7 @@ FAIL=0
 FAILED_NAMES=""
 
 # The retired private-registry names, spelled in parts so this file does not contain them
-# (scripts/bash/check-no-old-name.sh). The tests below prove the stack neither needs nor reads them.
+# (the old-name check, now removed). The tests below prove the stack neither needs nor reads them.
 OLD_REG_USER="ARTIFACTORY""_USERNAME"
 OLD_REG_PASS="ARTIFACTORY""_PASSWORD"
 OLD_REG_WORD="ARTIFACTORY"
@@ -1119,7 +1119,7 @@ test_p32_proxy_off_config_unchanged() {
   local out golden="$ROOT/tests/golden/stack-config.proxy-off.yaml"
   assert_file "golden rendering exists" "$golden"
   out="$(render_stack_config)"
-  assert_eq "the stack renders as before this feature" "$(cat "$golden")" "$out"
+  assert_eq "the stack renders as before this feature" "$(grep -v '^#' "$golden")" "$out"
   assert_not_contains "no proxy setting reaches a service" "$out" "IOCCE_ENFORCEMENT_PROXY"
   assert_not_contains "no runtime setting reaches a service" "$out" "RUNTIME_ADAPTER"
 }
