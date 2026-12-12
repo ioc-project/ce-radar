@@ -94,13 +94,12 @@ A static web app next to the service. It reads the running stack (cognition stor
 <!-- SPECKIT:BEGIN -->
 ## Tech Stack (auto-generated from plan.md)
 
-- Bash 3.2 compatible (stack scripts); vendored upstream Python 3 and Bash left untouched
-- Docker Compose 2.24+; vendored launcher `run-enforcement-proxy-runtime.sh` → `adapter_controller.py` → `literal_dotenv.py`, `enforcement-images.sh`; the published operator image (`ioc-operator-docker`) and sidecar/WASM images; `envoyproxy/envoy:contrib-v1.38.0`; `python3` on the host (the launcher needs it)
-- files and Docker volumes only: the launcher's private state root and the recipe's two named volumes; no database (no `db-migration.md`)
-- `scripts/bash/test-stack.sh` (config level, no stack needed), `test-check-compose-drift.sh` self-test extended, shellcheck, `docker compose config`
-- Docker Desktop on macOS, Linux Docker
-- deployment tooling in a web-service repository (single project)
-- disabled path adds no measurable time to `stack-up`; enabled path bounded by `RUNTIME_WAIT_TIMEOUT` (default 180 s)
-- vendored files verbatim; no credentials committed; no proxy image built here; the Envoy adapter on Docker only; the OpenShell settings are rejected; `.env` stays git-ignored
-- about 7 vendored files, 1 lock file, 1 `.env.example` block, changes in `stack.sh`, `Makefile`, `check-compose-drift.sh`, `test-stack.sh`, 2 docs pages
+- Bash 3.2-compatible shell (`scripts/bash/stack.sh`), Docker Compose 2.24+ YAML, GitHub Actions YAML
+- git submodules, Docker Compose `include`, GNU Make; no new tool
+- `scripts/bash/test-stack.sh` (stub docker, golden rendering), `make ci`-level lint and license checks
+- macOS developer machines (Docker Desktop) and Linux CI
+- deployment tooling in a web-service repository
+- fail-fast check for a missing submodule in under 5 seconds (SC-004)
+- upstream files are never edited; submodule working tree stays clean; proxy off renders as before, paths aside; existing `.env`/`.env.proxy` kept
+- two submodules; about 30 copied files and 2 lock files removed; one script (`stack.sh`) and its tests, Makefile, three workflows, docs
 <!-- SPECKIT:END -->
