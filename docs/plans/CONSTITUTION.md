@@ -6,7 +6,7 @@
 
 All development begins with a specification. Code serves the specification — not the other way around. The `docs/plans/` directory is the canonical source of intent, architecture, and design. Agents may generate and evolve code freely; they must not contradict a ratified specification without an amendment.
 
-- Every feature starts as a specification in `specs/<###-feature-name>/spec.md`
+- Every feature starts as a specification in `specs/<YYYY-MM-DD-feature-name>/spec.md` (the date the spec is created, no sequential number, so parallel branches never collide)
 - PRD-level decisions are captured in `docs/plans/` and reviewed by engineers
 - Code is regenerated from specifications; outdated code is replaced, not patched
 
@@ -65,9 +65,9 @@ Implement exactly what the specification requires — no more.
 
 ### Spec-Driven Workflow
 
-1. **Specify**: Run `/speckit.specify <description>` to create `specs/<###>/spec.md`
-2. **Plan**: Run `/speckit.plan <tech choices>` to produce `specs/<###>/plan.md`
-3. **Tasks**: Run `/speckit.tasks` to produce `specs/<###>/tasks.md`
+1. **Specify**: Run `/speckit.specify <description>` to create `specs/<YYYY-MM-DD-feature-name>/spec.md`
+2. **Plan**: Run `/speckit.plan <tech choices>` to produce `specs/<YYYY-MM-DD-feature-name>/plan.md`
+3. **Tasks**: Run `/speckit.tasks` to produce `specs/<YYYY-MM-DD-feature-name>/tasks.md`
 4. **Implement**: Run `/speckit.implement` to execute tasks against the plan
 5. **Review**: Engineer reviews generated code against spec acceptance criteria
 
