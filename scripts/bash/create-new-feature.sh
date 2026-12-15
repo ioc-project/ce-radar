@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
 #  SPDX-License-Identifier: Apache-2.0
-# create-new-feature.sh — Create a numbered feature branch and spec directory.
+# create-new-feature.sh — Create a date-prefixed feature branch and spec directory.
 # Usage: create-new-feature.sh --json --short-name "user-auth" "Add user authentication"
 set -euo pipefail
 source "$(dirname "$0")/_common.sh"
@@ -39,29 +39,8 @@ if [ -z "$DESCRIPTION" ]; then
   exit 0
 fi
 
-# --- Spec number auto-detection ---
-# Scan local specs/ directories for NNN- prefix
-local_max=$( (ls -d "$REPO_ROOT"/specs/[0-9][0-9][0-9]-* 2>/dev/null || true) \
-  | sed 's|.*/||;s/-.*//;s/^0*//' \
-  | sort -n | tail -1 || true)
-local_max="${local_max:-0}"
-
-# Scan remote branch names for NNN- patterns
-remote_max=$( (git -C "$REPO_ROOT" branch -r 2>/dev/null || true) \
-  | { grep -oE '[0-9]{3}-[a-z]' || true; } \
-  | sed 's/-.*//' \
-  | sed 's/^0*//' \
-  | sort -n | tail -1)
-remote_max="${remote_max:-0}"
-
-# Pick the higher of the two and add 1
-if [ "$local_max" -ge "$remote_max" ] 2>/dev/null; then
-  max_num="$local_max"
-else
-  max_num="$remote_max"
-fi
-next_num=$((max_num + 1))
-spec_number=$(printf "%03d" "$next_num")
+# --- Spec prefix: today'"'"'s date (no counter, so parallel branches never collide) ---
+spec_number=$(date +%Y-%m-%d)
 
 # --- Create branch, directory, spec file ---
 branch_name="feat/${spec_number}-${SHORT_NAME}"

@@ -19,29 +19,19 @@ get_branch_name() {
 }
 
 # Find the spec directory matching the current branch.
-# Extracts the NNN-name suffix from the branch, then looks for specs/NNN-name/.
+# Extracts the <prefix>-name suffix from the branch (prefix = YYYY-MM-DD for new
+# specs, NNN for older ones), then looks for specs/<prefix>-name/.
 # Falls back to the sole specs/ child if only one exists.
 get_spec_dir() {
-  local branch suffix spec_dir
+  local branch suffix
 
   branch=$(get_branch_name)
   suffix=$(echo "$branch" | sed 's|.*/||')
 
-  # Direct match: branch suffix is a spec dir name (e.g., feat/001-auth -> specs/001-auth)
+  # Direct match: branch suffix is a spec dir name (e.g., feat/2026-12-15-auth -> specs/2026-12-15-auth)
   if [ -d "$REPO_ROOT/specs/$suffix" ]; then
     echo "$REPO_ROOT/specs/$suffix"
     return 0
-  fi
-
-  # Try matching just the NNN- prefix from the suffix
-  local num_prefix
-  num_prefix=$(echo "$suffix" | grep -oE '^[0-9]{3}-' 2>/dev/null || true)
-  if [ -n "$num_prefix" ]; then
-    spec_dir=$(find "$REPO_ROOT/specs" -maxdepth 1 -type d -name "${num_prefix}*" 2>/dev/null | head -1)
-    if [ -n "$spec_dir" ]; then
-      echo "$spec_dir"
-      return 0
-    fi
   fi
 
   # Fallback: if only one spec dir exists, use it
