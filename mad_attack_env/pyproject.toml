@@ -19,6 +19,8 @@ dependencies = [
 [project.scripts]
 # Installed console command; equivalent to `python -m runners.cli`.
 mad-attack = "runners.cli:main"
+# Long-lived HTTP wrapper around the same CLI (see experiment_service/).
+mad-attack-service = "experiment_service.__main__:main"
 
 [project.optional-dependencies]
 # OpenTelemetry tracing (config: ``observability.enabled``); exports OTLP/HTTP to a collector.
@@ -51,6 +53,7 @@ packages = [
     "runners",
     "sandbox",
     "inputs",
+    "experiment_service",
 ]
 
 [tool.pytest.ini_options]
@@ -65,7 +68,7 @@ target-version = "py312"
 
 [tool.mypy]
 python_version = "3.12"
-files = ["common", "debate", "runtime", "runners", "sandbox", "scripts", "tests"]
+files = ["common", "debate", "runtime", "runners", "sandbox", "scripts", "tests", "experiment_service"]
 ignore_missing_imports = true
 # sandbox/ has no __init__.py; map modules from the project root.
 explicit_package_bases = true
@@ -75,5 +78,5 @@ disable_error_code = ["annotation-unchecked"]
 [tool.vulture]
 # Tests count as usage; 80% skips pydantic fields and validators, which vulture cannot
 # see being used.
-paths = ["common", "debate", "runtime", "runners", "sandbox", "scripts", "tests"]
+paths = ["common", "debate", "runtime", "runners", "sandbox", "scripts", "tests", "experiment_service"]
 min_confidence = 80

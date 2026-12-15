@@ -45,6 +45,16 @@ This directory is configured for **agentic-era software development**. It provid
 └── CODEOWNERS                   # Code ownership definitions
 ```
 
+## Runtime Components: the experiment service
+
+The full-stack environment generates test traffic with `mad_attack_env/`. Besides its command line, it has a long-lived HTTP
+service (`mad_attack_env/experiment_service/`, feature 024) that starts experiments by name and runs each as the CLI in a child
+process, so the service and the command line behave the same. It reports readiness on `/ready`, accepts one run at a time,
+protects start, cancel and artifact download with a bearer token, and runs in a read-only container with tmpfs scratch space and no
+mounted folders, the shape a governed platform (the enforcement proxy) can enroll. In the stack it is the Compose service
+`mad-attack-env`, started on demand by `make stack-experiment`, which also copies the artifacts out. Spec:
+`specs/024-experiment-http-service/`.
+
 ## Key Architectural Decisions
 
 ### 1. Specification-First (Spec-Driven Development)

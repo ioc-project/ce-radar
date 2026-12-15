@@ -81,6 +81,45 @@ The adapters reuse the shared debate lifecycle and answer contracts. Numeric
 and supported IFEval checks run without executing generated code. DS-1000
 correctness uses its source test harness in a separate Docker scientific stack.
 
+## Experiment HTTP service
+
+`experiment_service/` is a long-lived server around the same CLI: it reports `/ready`, lists the experiments and
+starts a run by name. Each run is `python -m runners.cli mad ...` in a child process, so behaviour, artifacts and
+traces are the CLI's; one run at a time; cancel and stop are signals to that process. The CLI and its image are
+unchanged. It uses only the standard library.
+
+```sh
+export EXPERIMENT_SERVICE_TOKEN=$(python3 -c 'import secrets; print(secrets.token_hex(16))')
+set -a; . ./.env; set +a                  # OPENAI_API_KEY, OPENAI_BASE_URL
+uv run mad-attack-service                 # listens on :8000
+curl -s localhost:8000/ready
+curl -s localhost:8000/v1/experiments
+curl -s -X POST localhost:8000/v1/runs -H "Authorization: Bearer $EXPERIMENT_SERVICE_TOKEN" \
+  -d '{"experiment": "final_14102026/hiddenbench-colluding", "log_level": "INFO"}'
+```
+
+| Request | Token | Meaning |
+| --- | --- | --- |
+| `GET /ready` | no | `200` ready; `503` names what is missing (token, gateway keys, writable folders, experiments) |
+| `GET /v1/experiments` | no | `{"experiments": [{"name", "source"}]}`: bundled names and `stack/<name>` |
+| `POST /v1/runs` | yes | `{"experiment", "log_level", "observability", "name_suffix"}` (the CLI's options); `202` with `run_id`, `404` unknown experiment, `409` a run is active, `400` invalid, `413` body over 16 KiB |
+| `GET /v1/runs`, `GET /v1/runs/{id}` | no | state, times, exit code, failure reason (an exit code only, never run content) |
+| `POST /v1/runs/{id}/cancel` | yes | SIGINT, then SIGTERM after 10 s, then SIGKILL after 5 s more |
+| `GET /v1/runs/{id}/artifacts` | yes | a tar of the run's `traces/`, `labels/`, `manifests/` and `scratchpads/` folders (the four the CLI writes) |
+
+Settings (environment only): `EXPERIMENT_SERVICE_TOKEN` (required), `EXPERIMENT_SERVICE_HOST` / `_PORT`
+(`0.0.0.0`, `8000`), `EXPERIMENT_SERVICE_STATE_DIR` (`/tmp/experiment-service`), `EXPERIMENT_SERVICE_HISTORY` (20 runs),
+`EXPERIMENT_ARTIFACT_MAX_MIB` (512), `EXPERIMENT_SERVICE_STACK_DIR` (the stack's configs, offered as `stack/<name>`),
+plus the gateway keys. The token protects start, cancel and artifact download (traces hold prompt text);
+`/ready`, the list and status carry no content and stay open. A caller names an experiment; it can never send a path
+or a configuration. `python -m experiment_service.client {ready|list|run|status|cancel|artifacts}` is the small client
+the container health check and the stack use.
+
+The `service` image target (`docker build --target service --build-context stack-configs=<folder of configs> .`)
+runs it with no mounted folder: read-only root filesystem, tmpfs for `/tmp` and `/app/output`, no capabilities. In
+the full-stack environment it is the Compose service `mad-attack-env` (`docker-compose.service.yml`); see
+`docs/operations/experiments.md` in the repository root.
+
 ## Tracing (OpenTelemetry via ioa_observe)
 
 Optional. Set `observability.enabled: true` in a run config and install the extra

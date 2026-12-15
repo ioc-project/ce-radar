@@ -1,6 +1,6 @@
 #  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
 #  SPDX-License-Identifier: Apache-2.0
-# Full-stack local environment: mad_attack_env (run from the host) -> OTel collector -> event exporter -> CE callback.
+# Full-stack local environment: mad_attack_env (the mad-attack-env service, run on demand) -> OTel collector -> event exporter -> CE callback.
 # The platform comes from deploy/cognition-fabric/deploy/docker-compose.yml, in the git submodule deploy/cognition-fabric
 # (ioc-project/cognition-fabric, pinned by commit; CFN, management plane, SCOPE API and workers, Postgres,
 # RabbitMQ, Neo4j, ClickHouse, OTel collector, event exporter); start with `make stack-up`.
@@ -24,3 +24,6 @@ include:
   # Detection UI, read only (http://localhost:3000; port IOCCE_UI_PORT). It reads the CE's results from the
   # SCOPE API and the application from the management API, at their host-published addresses (IOCCE_UI_*).
   - frontend/docker-compose.yml
+  # Experiment service (profile experiment: not started by `make stack-up`; `make stack-experiment` starts it on
+  # demand and runs experiments through it). A long-lived service of the project.
+  - mad_attack_env/docker-compose.service.yml

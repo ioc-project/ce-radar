@@ -156,6 +156,14 @@ def apply_overrides(config, *, observability: bool, name_suffix: str | None):
     return config
 
 
+def run_id_for(config) -> str:
+    """Return the artifact folder name a run of ``config`` writes under (its ``run.name``).
+
+    Public so the HTTP service can tell a caller where a run's artifacts will be.
+    """
+    return _run_id(config)
+
+
 def _format_case_indices(indices: tuple[int, ...]) -> str:
     """Render sorted case indexes compactly for a batch-end summary."""
     if not indices:

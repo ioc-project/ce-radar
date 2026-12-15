@@ -20,7 +20,7 @@ RADAR sees each debate as a session: SCOPE's event exporter delivers the events 
 ## Before you start
 
 - The full stack is running: follow [Run the full stack](full-stack.md) up to a healthy `/health`.
-- `uv` is installed. `make stack-experiment` uses it to install the experiment's dependencies.
+- The experiment's model gateway settings are in `mad_attack_env/.env` (`OPENAI_API_KEY`, `OPENAI_BASE_URL`). `make stack-experiment` runs the experiment in a container, so no `uv` or Python is needed on the host.
 - The model gateway settings in the root `.env` are filled in (`AI_GATEWAY_API_KEY`, `AI_GATEWAY_BASE_URL`, and the detector's `OPENAI_BASE_URL` and `OPENAI_API_KEY`). The agents' models are the ones named in the experiment's YAML, so your gateway must serve them.
 
 ## 1. Optional: register the test app as a MAS

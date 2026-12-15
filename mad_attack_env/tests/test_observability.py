@@ -312,6 +312,8 @@ def test_stack_configs_register_their_declaration(name):
     root = Path(__file__).resolve().parents[2]
     config = load_mad_config(root / "deploy" / "mad_attack_env" / f"{name}-colluding.yaml")
     obs = config.observability
-    assert obs.mgmt_url == "http://localhost:9000" and obs.update_existing is True
+    # The stack's experiment runs in a container on the stack network (feature 023): service names, not localhost.
+    assert obs.mgmt_url == "http://ioc-scale-cf-mgmt-svc:9000" and obs.update_existing is True
+    assert obs.otlp_endpoint == "http://otel-collector:4318"
     assert obs.mas_file is not None and obs.mas_file.is_absolute() and obs.mas_file.is_file()
     assert obs.mas_file.name == f"mad-attack-{name}-colluding-mas.json"

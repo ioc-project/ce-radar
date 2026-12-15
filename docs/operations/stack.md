@@ -15,7 +15,7 @@ Run `make help` for the current list of targets. All commands run from the repos
 | `make stack-clean` | Stops the stack and deletes stored data (the named volumes). |
 | `make stack-store-query` | Shows one session's item stored by the CE. |
 | `make stack-store-list` | Lists the sessions that have a non-empty item in the cognition store. |
-| `make stack-experiment` | Runs a traced experiment to generate events. See [Attack experiments](experiments.md). |
+| `make stack-experiment` | Runs a traced experiment, as the one-off container `mad-attack-env`, to generate events. See [Attack experiments](experiments.md). |
 | `make stack-mas-onboard` | Registers a MAS declaration with the management API. See [Attack experiments](experiments.md). |
 | `make stack-proxy-identities` | Writes `identities.yaml` for the optional enforcement proxy. See [Enforcement proxy](#enforcement-proxy-optional). |
 | `make test-stack` | Runs the full-stack environment smoke tests (`scripts/bash/test-stack.sh`). |

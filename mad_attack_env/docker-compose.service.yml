@@ -1,0 +1,47 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
+# The mad_attack_env experiment service for the full-stack environment (included by the root
+# docker-compose.yml; the project's own docker-compose.yaml is the standalone CLI one and is not used here).
+# A long-lived HTTP service (feature 024): it reports /ready, lists experiments and starts a run by name,
+# each run being the CLI in a child process. `make stack-experiment` starts it on demand (profile experiment,
+# so `make stack-up` never starts it) and drives it with the in-container client.
+# Shaped like the NOA demo's services so a governed platform can enroll it: long-lived, a readiness
+# healthcheck, no `volumes`, a read-only root filesystem with tmpfs scratch space, no extra privileges,
+# settings from the environment only, and no `include` in this file. Output lives on a tmpfs and is fetched
+# through the service (`make stack-experiment` copies it to mad_attack_env/output).
+name: ioc-radar-experiment
+
+services:
+  mad-attack-env:
+    profiles: ["experiment"]
+    build:
+      context: .
+      target: service
+      # The stack's experiment configs (outside this build context) are baked into the image.
+      additional_contexts:
+        stack-configs: ../deploy/mad_attack_env
+    image: mad-attack-env-service
+    restart: unless-stopped
+    # Cancel escalates SIGINT (10 s) then SIGTERM (5 s) then SIGKILL; leave room for it.
+    stop_grace_period: 40s
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    user: "10001:10001"
+    tmpfs:
+      - /tmp:size=1g,mode=1777
+      - /app/output:size=${EXPERIMENT_OUTPUT_TMPFS_SIZE:-2g},uid=10001,gid=10001
+    # Gateway settings (OPENAI_API_KEY, OPENAI_BASE_URL) and EXPERIMENT_SERVICE_TOKEN from the project's
+    # git-ignored .env (make stack-setup adds the token); never baked into the image. Optional here so the
+    # stack renders for developers who never run experiments; the service is not ready without them.
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      EXPERIMENT_SERVICE_PORT: "8000"
+    healthcheck:
+      test: ["CMD", "python", "-m", "experiment_service.client", "ready"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+      start_period: 10s

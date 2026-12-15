@@ -20,9 +20,7 @@ stack-down: ## Stop the full stack and keep stored data
 stack-clean: ## Stop the full stack and delete stored data
 	@scripts/bash/stack.sh clean
 
-stack-experiment: ## Run a traced experiment from deploy/mad_attack_env/ (installs the project's observability extra first) to generate events, with prompt content captured (EXPERIMENT_APP=colluding-hiddenbench[default]|colluding-mmlupro; LOG_LEVEL optional)
-	@command -v uv >/dev/null 2>&1 || { echo "error: uv is required to run the experiments; install it from https://docs.astral.sh/uv/" >&2; exit 1; }
-	@uv sync --project mad_attack_env --frozen --extra observability
+stack-experiment: ## Run a traced experiment as the one-off Compose service mad-attack-env (config from deploy/mad_attack_env/; gateway settings in mad_attack_env/.env) to generate events, with prompt content captured (EXPERIMENT_APP=colluding-hiddenbench[default]|colluding-mmlupro; LOG_LEVEL optional)
 	@scripts/bash/stack.sh experiment
 
 stack-store-query: ## Show a session's item stored by the CE (SESSION_ID=<id> required; STORE_ITEM=output[default]|input|state|history; SCOPE_URL, IOCCE_CE_ID optional: the ce_id to query, default the id CFN issued to the running CE)
