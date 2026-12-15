@@ -97,6 +97,8 @@ None (the former T001, a read-only check, was removed; IDs are not renumbered).
 - [X] T024 [US3] Extend `scripts/bash/check-config-reference.sh` and its self-test `scripts/bash/test-check-config-reference.sh` so the stored subset named in the docs must match `ServerConfig` (a field added to one and not the other fails `make ci-docs`)
 - [X] T025 [US3] Update the store-namespace bullets in `CLAUDE.md` (Detection line: add `config` to the namespaces, the `default` key, precedence) outside the `SPECKIT` block
 
+- [X] T029 [US3] Support `STORE_ITEM=config` in `make stack-store-query` (no `SESSION_ID`, key `STORE_KEY` default `default`, no session filter) and `make stack-store-list` (first column `KEY`, tunables shown) in `scripts/bash/stack.sh`, with `scripts/bash/test-stack.sh` cases, the Makefile help and `README.md` (FR-016)
+
 ---
 
 ## Phase 6: Polish & Cross-Cutting

@@ -895,7 +895,18 @@ test_60_store_query() {
   done
   run_stack store-query "FIXTURE_LOG=$FIXTURE/tool.log" SESSION_ID=x IOCCE_CE_ID=11111111-1111-1111-1111-111111111111 STORE_ITEM=outputs
   assert_nonzero "an unknown STORE_ITEM fails" "$RC"
-  assert_contains "names the valid kinds" "$OUT" "input, state, output or history"
+  assert_contains "names the valid kinds" "$OUT" "input, state, output, history or config"
+
+  # config items belong to no session: no SESSION_ID needed, key default (or STORE_KEY), no session filter.
+  run_stack store-query "FIXTURE_LOG=$FIXTURE/tool.log" IOCCE_CE_ID=11111111-1111-1111-1111-111111111111 STORE_ITEM=config
+  assert_eq "STORE_ITEM=config needs no SESSION_ID" "0" "$RC"
+  assert_contains "config queries its namespace" "$(tail -n 1 "$FIXTURE/tool.log")" "namespace=ioc.ce.radar.config"
+  assert_contains "config defaults to the key default" "$(tail -n 1 "$FIXTURE/tool.log")" "key=default"
+  assert_not_contains "config is not filtered on a session" "$(tail -n 1 "$FIXTURE/tool.log")" "metadata.session_id"
+  assert_contains "an empty config result says what was asked" "$OUT" "nothing stored for key default in ioc.ce.radar.config"
+  run_stack store-query "FIXTURE_LOG=$FIXTURE/tool.log" IOCCE_CE_ID=11111111-1111-1111-1111-111111111111 STORE_ITEM=config STORE_KEY=mas-7 SESSION_ID=ignored
+  assert_contains "STORE_KEY picks the MAS id" "$(tail -n 1 "$FIXTURE/tool.log")" "key=mas-7"
+  assert_not_contains "a SESSION_ID does not filter a config item" "$(tail -n 1 "$FIXTURE/tool.log")" "metadata.session_id"
 
   run_stack store-query "FIXTURE_LOG=$FIXTURE/tool.log" SESSION_ID=x IOCCE_CE_ID=11111111-1111-1111-1111-111111111111 SCOPE_URL=http://scope.test:1
   assert_contains "honours IOCCE_CE_ID" "$(cat "$FIXTURE/tool.log")" "ce_id=11111111-1111-1111-1111-111111111111"
@@ -989,7 +1000,19 @@ test_60b_store_list() {
   assert_contains "the header follows STORE_ITEM" "$(printf '%s\n' "$OUT" | head -n 1)" "VALUE (history)"
   run_stack store-list "FIXTURE_LOG=$FIXTURE/tool.log" "IOCCE_CE_ID=$ce" STORE_ITEM=outputs
   assert_nonzero "an unknown STORE_ITEM fails" "$RC"
-  assert_contains "names the valid kinds" "$OUT" "input, state, output or history"
+  assert_contains "names the valid kinds" "$OUT" "input, state, output, history or config"
+
+  # config items hold only tunables: listed by key with their values.
+  local cfg='[{"ce_id":"'$ce'","namespace":"ioc.ce.radar.config","key":"default","value":{"check_interval_seconds":30,"events_page_size":500,"note":"text"},"timestamp":"2026-01-04T00:00:00Z"},{"ce_id":"'$ce'","namespace":"ioc.ce.radar.config","key":"mas-7","value":{"check_interval_seconds":5},"timestamp":"2026-01-05T00:00:00Z"}]'
+  run_stack store-list "FIXTURE_LOG=$FIXTURE/tool.log" "IOCCE_CE_ID=$ce" STORE_ITEM=config "STUB_BODY=$cfg"
+  assert_eq "the config list succeeds" "0" "$RC"
+  assert_contains "config queries its namespace" "$(grep namespace "$FIXTURE/tool.log" | tail -n 1)" "namespace=ioc.ce.radar.config"
+  assert_contains "the first column is the key" "$(printf '%s\n' "$OUT" | head -n 1)" "KEY"
+  assert_contains "the header follows STORE_ITEM" "$(printf '%s\n' "$OUT" | head -n 1)" "VALUE (config)"
+  assert_contains "shows the default entry's tunables" "$OUT" "check_interval_seconds=30 events_page_size=500"
+  assert_contains "a value that is not a number is not shown" "$OUT" "note=<str>"
+  assert_not_contains "no text value is shown" "$OUT" "text"
+  assert_contains "lists a MAS id entry" "$OUT" "mas-7"
   run_stack store-list "FIXTURE_LOG=$FIXTURE/tool.log" "IOCCE_CE_ID=$ce" LIST_FORMAT=xml
   assert_nonzero "an unknown LIST_FORMAT fails" "$RC"
   assert_contains "names the valid formats" "$OUT" "LIST_FORMAT must be table or json"

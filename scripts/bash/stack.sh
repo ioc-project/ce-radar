@@ -612,8 +612,8 @@ resolve_ce_id() {
 store_namespace() {
   local item="${STORE_ITEM:-output}"
   case "$item" in
-    input | state | output | history) ;;
-    *) die "STORE_ITEM must be input, state, output or history (got '$item')" ;;
+    input | state | output | history | config) ;;
+    *) die "STORE_ITEM must be input, state, output, history or config (got '$item')" ;;
   esac
   printf 'ioc.ce.radar.%s' "$item"
 }
@@ -635,21 +635,34 @@ store_get() { # scope_url curl-args...
 }
 
 cmd_store_query() {
-  [ -n "${SESSION_ID:-}" ] || die "SESSION_ID is required, e.g.: make stack-store-query SESSION_ID=<session id>"
   # The store identifies an item by namespace and key: the kind of item is in the namespace
-  # (ioc.ce.radar.<kind>) and the key is the session id.
-  local namespace scope_url="${SCOPE_URL:-http://localhost:8081}" ce_id
+  # (ioc.ce.radar.<kind>) and the key is the session id. The config items belong to no session:
+  # their key is "default" or a MAS id (STORE_KEY, default "default") and they are not filtered on one.
+  local namespace scope_url="${SCOPE_URL:-http://localhost:8081}" ce_id key filter=()
   namespace="$(store_namespace)"
+  if [ "$namespace" = "ioc.ce.radar.config" ]; then
+    key="${STORE_KEY:-default}"
+  else
+    [ -n "${SESSION_ID:-}" ] || die "SESSION_ID is required, e.g.: make stack-store-query SESSION_ID=<session id>"
+    key="$SESSION_ID"
+    filter=(--data-urlencode "metadata.session_id=$SESSION_ID")
+  fi
   ce_id="$(resolve_ce_id)"
   [ -n "$ce_id" ] || die "no CFN-issued ce_id found in the CE log (not registered yet?); wait and retry, or set IOCCE_CE_ID"
   store_get "$scope_url" \
-    --data-urlencode "key=$SESSION_ID" \
+    --data-urlencode "key=$key" \
     --data-urlencode "namespace=$namespace" \
     --data-urlencode "ce_id=$ce_id" \
-    --data-urlencode "metadata.session_id=$SESSION_ID"
+    ${filter[@]+"${filter[@]}"}
   local body="$STORE_BODY"
   case "$body" in
-    "" | "[]") echo "nothing stored for session $SESSION_ID in $namespace (the CE writes after the session's events were collected; every session has its own items)" >&2 ;;
+    "" | "[]")
+      if [ "$namespace" = "ioc.ce.radar.config" ]; then
+        echo "nothing stored for key $key in $namespace (the CE writes default at start, and a MAS id's item when a detection run first sees it)" >&2
+      else
+        echo "nothing stored for session $SESSION_ID in $namespace (the CE writes after the session's events were collected; every session has its own items)" >&2
+      fi
+      ;;
   esac
   if command -v python3 >/dev/null 2>&1 && printf '%s' "$body" | python3 -m json.tool 2>/dev/null; then
     return 0
@@ -659,6 +672,8 @@ cmd_store_query() {
 
 # Lists the non-empty items of one namespace (default ioc.ce.radar.output), one line per session, or as
 # JSON with LIST_FORMAT=json. The values are never printed in the table: they hold model-derived text.
+# The exception is STORE_ITEM=config: its items hold only tunables (numbers), listed by key
+# (default or a MAS id) with their values.
 cmd_store_list() {
   local format="${LIST_FORMAT:-table}"
   case "$format" in
@@ -700,8 +715,17 @@ elif full:
             return "%d chars" % len(v)
         return type(v).__name__
     item = namespace.rsplit(".", 1)[-1]
-    rows = [("SESSION", "TIMESTAMP", "VALUE (%s)" % item)] + [
-        (str(i.get("key", "")), str(i.get("timestamp", "")), size(i["value"])) for i in full
+    def show(v):
+        if item != "config":
+            return size(v)
+        if not isinstance(v, dict):
+            return size(v)
+        return " ".join(
+            "%s=%s" % (k, x) if isinstance(x, (int, float)) and not isinstance(x, bool) else "%s=<%s>" % (k, type(x).__name__)
+            for k, x in v.items()
+        )
+    rows = [("KEY" if item == "config" else "SESSION", "TIMESTAMP", "VALUE (%s)" % item)] + [
+        (str(i.get("key", "")), str(i.get("timestamp", "")), show(i["value"])) for i in full
     ]
     widths = [max(len(r[c]) for r in rows) for c in range(3)]
     for r in rows:

@@ -25,10 +25,10 @@ stack-experiment: ## Run a traced experiment from deploy/mad_attack_env/ (instal
 	@uv sync --project mad_attack_env --frozen --extra observability
 	@scripts/bash/stack.sh experiment
 
-stack-store-query: ## Show a session's item stored by the CE (SESSION_ID=<id> required; STORE_ITEM=output[default]|input|state|history; SCOPE_URL, IOCCE_CE_ID optional: the ce_id to query, default the id CFN issued to the running CE)
+stack-store-query: ## Show a session's item stored by the CE (SESSION_ID=<id> required except for STORE_ITEM=config, which takes STORE_KEY=default[default]|<mas_id>; STORE_ITEM=output[default]|input|state|history|config; SCOPE_URL, IOCCE_CE_ID optional: the ce_id to query, default the id CFN issued to the running CE)
 	@scripts/bash/stack.sh store-query
 
-stack-store-list: ## List the sessions with a non-empty item in the cognition store (STORE_ITEM=output[default]|input|state|history; LIST_FORMAT=table[default]|json to print the values; SCOPE_URL, IOCCE_CE_ID optional)
+stack-store-list: ## List the sessions with a non-empty item in the cognition store (STORE_ITEM=output[default]|input|state|history|config; LIST_FORMAT=table[default]|json to print the values; SCOPE_URL, IOCCE_CE_ID optional)
 	@scripts/bash/stack.sh store-list
 
 stack-mas-onboard: ## Register a MAS declaration with the management API (MAS_FILE default: HiddenBench colluding; MGMT_URL, WORKSPACE_ID optional; MAS_UPDATE=1 updates an existing MAS)

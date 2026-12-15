@@ -83,6 +83,7 @@ An operator can learn from the documentation which tunables are in the store, th
 - **FR-013**: Configuration items MUST contain only the tunables listed above: no credentials, URLs, model names, event content or other session data.
 - **FR-014**: The system MUST NOT log configuration values' surrounding content beyond tunable names and non-sensitive values, consistent with the existing logging rules.
 - **FR-015**: The configuration reference documentation MUST describe the namespace, the `default` and per-application keys, the stored tunables and the precedence rule.
+- **FR-016**: The stack's store inspection commands (`make stack-store-query`, `make stack-store-list`) MUST support the configuration namespace: no session id needed, the key `default` or a MAS id, and no session filter.
 
 ### Key Entities
 
