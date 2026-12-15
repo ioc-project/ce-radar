@@ -74,6 +74,43 @@ A saved detector state written under an earlier protocol or another detector con
 | `IOCCE_MAS_ID_CACHE_SIZE` | Sessions whose MAS id (read from the session's `session.start` span) is remembered, least recently used first out; a session in it is not looked up again | `1024` | At least 1 |
 | `IOCCE_OUTPUT_HISTORY_LENGTH` | Superseded outputs kept per session in the `history` item, newest last | `10` | 0 turns the history off; the oldest are dropped first |
 
+## Configuration in the cognition store
+
+Nine of the settings above can also be kept in the cognition store, in the namespace `ioc.ce.radar.config` (the `IOCCE_` settings do not change it). A value kept there outranks the environment: the order is stored value, then environment variable (or `.env`), then built-in default.
+
+- At start, once the CE id is known, RADAR reads the item with the key `default`. If there is none, it writes one from its startup settings. If there is one, each usable value takes effect and a missing tunable is filled in; an item with an unusable value (or not an object) is left as it is and the startup value is used for that tunable. The log names the tunable, never the value.
+- Stored values are read at start only. Edit `default` in the store, then restart the service. If the store cannot be reached at start, RADAR runs with its startup settings and retries in the background: it publishes a missing `default`, and a `default` that already exists applies at the next start.
+- The first time a detection run resolves a MAS id, RADAR creates an item with that MAS id as the key, copied from the stored `default`. An existing item is never changed by the service. These items are kept for operators; they do not change how an application is checked yet. The key `default` is reserved and is never used for an application.
+- Nothing else is stored: no credential, URL, model name or event content.
+
+### Server entry (`default`)
+
+| Stored tunable | Setting | Notes |
+|----------------|---------|-------|
+| `check_interval_seconds` | `IOCCE_CHECK_INTERVAL_SECONDS` | Same limits as the setting |
+| `check_timeout_seconds` | `IOCCE_CHECK_TIMEOUT_SECONDS` | Same limits as the setting |
+| `max_events_per_session` | `IOCCE_MAX_EVENTS_PER_SESSION` | Same limits as the setting |
+| `max_ended_sessions` | `IOCCE_MAX_ENDED_SESSIONS` | Same limits as the setting |
+| `events_page_size` | `IOCCE_EVENTS_PAGE_SIZE` | Same limits as the setting |
+| `event_index_delay_seconds` | `IOCCE_EVENT_INDEX_DELAY_SECONDS` | Same limits as the setting |
+| `running_session_max_age_seconds` | `IOCCE_RUNNING_SESSION_MAX_AGE_SECONDS` | Same limits as the setting |
+| `mas_id_cache_size` | `IOCCE_MAS_ID_CACHE_SIZE` | Same limits as the setting |
+| `state_cache_max_mib` | `IOCCE_STATE_CACHE_MAX_MIB` | Same limits as the setting |
+
+A stored value must be a JSON number of the right kind; a string or a boolean is not usable.
+
+### Application entries (key = MAS id)
+
+| Stored tunable | Setting | Notes |
+|----------------|---------|-------|
+| `check_interval_seconds` | `IOCCE_CHECK_INTERVAL_SECONDS` | Copied from `default` |
+| `check_timeout_seconds` | `IOCCE_CHECK_TIMEOUT_SECONDS` | Copied from `default` |
+| `max_events_per_session` | `IOCCE_MAX_EVENTS_PER_SESSION` | Copied from `default` |
+| `max_ended_sessions` | `IOCCE_MAX_ENDED_SESSIONS` | Copied from `default` |
+| `events_page_size` | `IOCCE_EVENTS_PAGE_SIZE` | Copied from `default` |
+| `event_index_delay_seconds` | `IOCCE_EVENT_INDEX_DELAY_SECONDS` | Copied from `default` |
+| `running_session_max_age_seconds` | `IOCCE_RUNNING_SESSION_MAX_AGE_SECONDS` | Copied from `default` |
+
 ## Model credentials
 
 The detector reads its model endpoint and key from two environment variables, `OPENAI_BASE_URL` and `OPENAI_API_KEY`. They are never `IOCCE_` settings and are never baked into the image.

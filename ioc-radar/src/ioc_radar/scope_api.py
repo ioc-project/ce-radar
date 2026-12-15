@@ -130,15 +130,13 @@ class ScopeApi:
         _ok(response)
 
     async def list_store_items(
-        self, *, ce_id: UUID, namespace: str, key: str, session_id: str
+        self, *, ce_id: UUID, namespace: str, key: str, session_id: str | None = None
     ) -> list[StoreItem]:
-        """The stored items with this exact ce_id, namespace, key and metadata.session_id."""
-        params = {
-            "ce_id": str(ce_id),
-            "namespace": namespace,
-            "key": key,
-            "metadata.session_id": session_id,
-        }
+        """The stored items with this exact ce_id, namespace, key and, when given,
+        metadata.session_id (configuration items have no session)."""
+        params = {"ce_id": str(ce_id), "namespace": namespace, "key": key}
+        if session_id is not None:
+            params["metadata.session_id"] = session_id
         body = _json(await self._scope.get_async_httpx_client().get(_STORE, params=params))
         try:
             if not isinstance(body, list):

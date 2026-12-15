@@ -255,3 +255,69 @@ async def test_a_successful_run_counts_the_debate_verdict_once_and_stores_the_re
     await run(service, client, debate(["a", "b"], 2))
     assert 'detector_verdicts_total{verdict="malicious"} 1.0' in metrics.render().decode()
     assert store.by_kind("output")[0]["value"] == {"verdict": "ok", "round": 2}
+
+
+class _Registrar:
+    """Records ``ensure`` calls; ``error`` makes it raise."""
+
+    def __init__(self, error: Exception | None = None) -> None:
+        self.calls: list[tuple[str, str | None]] = []
+        self.error = error
+
+    async def ensure(self, client, ce_id, mas_id):
+        self.calls.append((ce_id, mas_id))
+        if self.error:
+            raise self.error
+        return True
+
+
+def make_with_registrar(registrar, store=None):
+    store = store or FakeStore()
+    client = ScopeApi("http://scope.test:8000", 10.0, transport=httpx.MockTransport(store))
+    settings = Settings(_env_file=None, scope_api_base_url="http://scope.test:8000")
+    service = DetectionService(
+        FakeDetector(),
+        settings,
+        Metrics(),
+        StateCache(1_000_000),
+        lambda: CE_ID,
+        app_config=registrar,
+    )
+    return service, store, client
+
+
+async def test_the_application_entry_is_ensured_after_the_mas_id_is_resolved():
+    registrar = _Registrar()
+    service, store, client = make_with_registrar(registrar)
+    store.application_ids[SESSION] = "mas-9"
+    assert await run(service, client, debate(["a", "b"], 2)) == "ok"
+    assert registrar.calls == [(CE_ID, "mas-9")]
+
+
+async def test_no_mas_id_means_no_application_entry():
+    registrar = _Registrar()
+    service, _, client = make_with_registrar(registrar)
+    assert await run(service, client, debate(["a", "b"], 2)) == "ok"
+    assert registrar.calls == []
+
+
+async def test_a_failing_registrar_never_fails_the_detection_run(caplog):
+    registrar = _Registrar(RuntimeError("secret detail"))
+    service, store, client = make_with_registrar(registrar)
+    store.application_ids[SESSION] = "mas-9"
+    assert await run(service, client, debate(["a", "b"], 2)) == "ok"
+    assert store.by_kind("output")
+    assert "secret detail" not in caplog.text
+
+
+async def test_a_run_with_the_config_store_down_gives_the_same_output():
+    from ioc_radar.store_config import ApplicationConfigRegistrar
+
+    store = FakeStore()
+    store.fail_read = {"config": httpx.Response(503)}
+    store.fail_write = {"config": httpx.Response(503)}
+    store.application_ids[SESSION] = "mas-9"
+    settings = Settings(_env_file=None, scope_api_base_url="http://scope.test:8000")
+    service, _, client = make_with_registrar(ApplicationConfigRegistrar(settings), store)
+    assert await run(service, client, debate(["a", "b"], 2)) == "ok"
+    assert store.by_kind("output")[0]["value"] == {"verdict": "ok", "round": 2}

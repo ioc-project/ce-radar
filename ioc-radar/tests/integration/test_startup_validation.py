@@ -126,3 +126,39 @@ def test_invalid_output_history_length_exits_2_and_names_the_setting(monkeypatch
     assert exc.value.code == 2
     assert "IOCCE_OUTPUT_HISTORY_LENGTH" in capsys.readouterr().err
     assert served == []
+
+
+def test_the_stored_default_outranks_the_environment_in_run(monkeypatch, served):
+    from ioc_radar.store_config import LoadResult
+
+    monkeypatch.setenv("IOCCE_SCOPE_API_BASE_URL", "http://scope.internal:9000")
+    monkeypatch.setenv("IOCCE_CHECK_INTERVAL_SECONDS", "12")
+    monkeypatch.setenv("IOCCE_GRPC_PORT", "50999")
+    seen = {}
+
+    async def stored(settings, ce_id, **_kw):
+        seen["ce_id"] = ce_id
+        return LoadResult(settings.model_copy(update={"check_interval_seconds": 2}), "stored")
+
+    monkeypatch.setattr(main, "resolve_startup_settings", stored)
+    built = []
+
+    class SpyChecker:
+        def __init__(self, settings, state, **kw):
+            built.append(settings)
+
+        def start(self):
+            pass
+
+        async def stop(self):
+            pass
+
+    monkeypatch.setattr(main, "ScopeChecker", SpyChecker)
+    main.run()
+    ((app, _),) = served
+    from fastapi.testclient import TestClient
+
+    with TestClient(app):
+        pass
+    assert built[0].check_interval_seconds == 2  # not the environment's 12
+    assert seen["ce_id"]  # the configured test id: registration is off

@@ -36,6 +36,7 @@ from ioc_radar.store import (
     trace_id_from,
     write_item,
 )
+from ioc_radar.store_config import ApplicationConfigRegistrar
 
 logger = logging.getLogger(__name__)
 
@@ -66,6 +67,7 @@ class DetectionService:
         cache: StateCache,
         ce_id: Callable[[], str | None],
         mas_ids: MasIdCache | None = None,
+        app_config: ApplicationConfigRegistrar | None = None,
     ) -> None:
         self._detector = detector
         self._settings = settings
@@ -76,6 +78,7 @@ class DetectionService:
         )
         # Read at each run, so an id obtained later takes effect at once.
         self._ce_id = ce_id
+        self._app_config = app_config
         self._warned_no_ce_id = False
         self._running: asyncio.Future[Any] | None = None
 
@@ -121,6 +124,7 @@ class DetectionService:
         )
         trace_id = trace_id_from(events)
         start_span = await self._mas_ids.resolve(client, session_id, events)
+        await self._ensure_application_config(client, ce_id, start_span)
 
         state = self._cache.get(session_id)
         source = "cache"
@@ -346,6 +350,17 @@ class DetectionService:
             return True
         self._failed(session_id, f"store_{kind}", reason)
         return False
+
+    async def _ensure_application_config(
+        self, client: ScopeApi, ce_id: str, start_span: StartSpan
+    ) -> None:
+        """Create the application's configuration item on first sight. Never fails the run."""
+        if self._app_config is None or not start_span.mas_id:
+            return
+        try:
+            await self._app_config.ensure(client, ce_id, start_span.mas_id)
+        except Exception as exc:
+            logger.warning("Application configuration skipped: %s", type(exc).__name__)
 
     def _failed(self, session_id: str, stage: str, reason: str) -> Outcome:
         self._metrics.record_detection_failure(stage)

@@ -11,6 +11,7 @@ import os
 import sys
 from collections.abc import AsyncIterator, Mapping
 from contextlib import AsyncExitStack, asynccontextmanager
+from typing import Any
 
 import httpx
 import uvicorn
@@ -31,6 +32,13 @@ from ioc_radar.registration import CeIdentity, register_ce, reregister_loop
 from ioc_radar.routes import register_routes
 from ioc_radar.sessions import SessionStore
 from ioc_radar.state import HealthState
+from ioc_radar.store_config import (
+    SERVER_FIELDS,
+    ApplicationConfigRegistrar,
+    LoadResult,
+    resolve_startup_settings,
+    retry_default,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -48,6 +56,7 @@ def create_app(
     cfn_transport: httpx.AsyncBaseTransport | None = None,
     cfn_sleep: Sleep = asyncio.sleep,
     detector: Detect | None = None,
+    config_retry: bool = False,
 ) -> FastAPI:
     """Build the app. ``run_checker``, ``run_grpc``, ``transport``, ``sleep``,
     ``cfn_transport``, ``cfn_sleep`` and ``detector`` exist for tests; ``run()`` turns
@@ -55,6 +64,8 @@ def create_app(
 
     The callback route is registered only when a ``validator`` is given. ``ce_identity`` is what
     CFN returned at registration (None when unregistered); a background retry may replace it.
+    ``config_retry`` starts the background retry of the stored configuration (``run()`` sets it
+    when the first read at start-up failed).
     """
     state = state if state is not None else HealthState()
     metrics = Metrics()
@@ -87,6 +98,7 @@ def create_app(
                         metrics,
                         state_cache,
                         app.state.ce_id_provider,
+                        app_config=ApplicationConfigRegistrar(settings),
                     ),
                 )
                 app.state.checker = checker
@@ -106,6 +118,14 @@ def create_app(
                     name="cfn-reregister",
                 )
                 stack.push_async_callback(_cancel, retry)
+            if config_retry:
+                config_task = asyncio.create_task(
+                    retry_default(
+                        settings, app.state.ce_id_provider, transport=transport, sleep=sleep
+                    ),
+                    name="config-retry",
+                )
+                stack.push_async_callback(_cancel, config_task)
             stack.push_async_callback(_cancel_all, app.state.notification_tasks)
             yield
 
@@ -212,7 +232,7 @@ def build_detector(settings: Settings) -> Detector:
     return Detector(config, llm=llm)
 
 
-async def _cancel(task: asyncio.Task[None]) -> None:
+async def _cancel(task: asyncio.Task[Any]) -> None:
     task.cancel()
     with contextlib.suppress(asyncio.CancelledError):
         await task
@@ -274,6 +294,29 @@ def log_startup(settings: Settings) -> None:
         )
 
 
+def log_stored_config(settings: Settings, result: LoadResult) -> None:
+    """What the stored ``default`` did at start-up. Only the nine numbers, never other content."""
+    if result.status == "unreachable":
+        logger.warning(
+            "Stored configuration not read (%s); running with the startup values and retrying",
+            result.reason,
+        )
+        return
+    logger.info(
+        "Stored configuration: status=%s from_store=%s %s",
+        result.status,
+        ",".join(result.applied) or "none",
+        " ".join(f"{name}={getattr(settings, name):g}" for name in SERVER_FIELDS),
+    )
+    if settings.check_timeout_seconds > settings.check_interval_seconds:
+        logger.warning(
+            "Check timeout (%gs) is longer than the collection interval (%gs); "
+            "rounds will run back to back after a slow response",
+            settings.check_timeout_seconds,
+            settings.check_interval_seconds,
+        )
+
+
 def run() -> None:
     try:
         settings = Settings()  # type: ignore[call-arg]
@@ -307,9 +350,22 @@ def run() -> None:
         # Registered before the app is built: the app needs the ids CFN issues. CFN is expected
         # to retry its health probe until the server below is listening.
         identity = asyncio.run(register_ce(settings))
+    # The cognition store holds the tunables that outrank the environment (specs/2026-12-15).
+    if identity is not None:
+        ce_id: str | None = identity.ce_id
+    else:
+        ce_id = str(settings.default_ce_id) if settings.cfn_url is None else None
+    loaded = asyncio.run(resolve_startup_settings(settings, ce_id))
+    settings = loaded.settings
+    log_stored_config(settings, loaded)
     uvicorn.run(
         create_app(
-            settings, validator=validator, ce_identity=identity, run_grpc=True, detector=detector
+            settings,
+            validator=validator,
+            ce_identity=identity,
+            run_grpc=True,
+            detector=detector,
+            config_retry=loaded.status == "unreachable",
         ),
         host=settings.host,
         port=settings.port,

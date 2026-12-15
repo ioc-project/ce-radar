@@ -60,3 +60,16 @@ def callback_app(settings: Settings, state: HealthState, validator: EventValidat
 def client(callback_app) -> Iterator[TestClient]:  # type: ignore[no-untyped-def]
     with TestClient(callback_app) as c:
         yield c
+
+
+@pytest.fixture(autouse=True)
+def _no_stored_configuration(monkeypatch: pytest.MonkeyPatch) -> None:
+    """``main.run()`` reads the stored ``default`` at start; tests of it never reach a network.
+    The store behaviour itself is tested through ``ioc_radar.store_config`` directly."""
+    from ioc_radar import main
+    from ioc_radar.store_config import LoadResult
+
+    async def unchanged(settings, ce_id, **_kw):  # type: ignore[no-untyped-def]
+        return LoadResult(settings, "stored")
+
+    monkeypatch.setattr(main, "resolve_startup_settings", unchanged)

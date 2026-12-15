@@ -38,6 +38,7 @@ class FakeScope:
         self.store_reads = 0
         self.store_read_namespaces: list[str] = []
         self.store_response: httpx.Response | Exception | None = None
+        self.fail_store: httpx.Response | Exception | None = None  # store reads (GET)
 
     def stored_by_kind(self, kind: str) -> list[dict]:
         """The stored items of one kind (one per session)."""
@@ -78,6 +79,10 @@ class FakeScope:
             self.store_reads += 1
             wanted = dict(request.url.params)
             self.store_read_namespaces.append(wanted.get("namespace", ""))
+            if isinstance(self.fail_store, Exception):
+                raise self.fail_store
+            if self.fail_store is not None:
+                return self.fail_store
             # Exact-match filters, ANDed; an absent filter does not restrict.
             found = [
                 item

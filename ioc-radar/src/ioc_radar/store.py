@@ -1,7 +1,7 @@
 #  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
 #  SPDX-License-Identifier: Apache-2.0
-"""Writes and reads the CE's items (``input``, ``state``, ``output``, ``history``) in the SCOPE
-cognition store.
+"""Writes and reads the CE's items (``input``, ``state``, ``output``, ``history``, ``config``) in
+the SCOPE cognition store.
 
 The requests go through ``scope_api``, which owns the base URL, TLS settings and redirect
 policy. Failure reasons are status codes or class names only; payloads are never logged.
@@ -29,15 +29,15 @@ STORE_KEY = "output"
 INPUT_KEY = "input"
 STATE_KEY = "state"
 HISTORY_KEY = "history"
-ITEM_KINDS = (INPUT_KEY, STATE_KEY, STORE_KEY, HISTORY_KEY)
+CONFIG_KEY = "config"
+ITEM_KINDS = (INPUT_KEY, STATE_KEY, STORE_KEY, HISTORY_KEY, CONFIG_KEY)
 
 
 def item_namespace(kind: str) -> str:
     """The namespace of one kind of item: ``ioc.ce.radar.<kind>``.
 
-    Raises ``ValueError`` for a kind other than ``input``, ``state``, ``output`` and ``history``,
-    so a typo
-    can never write to a namespace of its own.
+    Raises ``ValueError`` for a kind other than ``input``, ``state``, ``output``, ``history`` and
+    ``config``, so a typo can never write to a namespace of its own.
     """
     if kind not in ITEM_KINDS:
         raise ValueError(f"unknown store item kind: {kind!r}")
@@ -85,6 +85,23 @@ def build_item(
     )
 
 
+def build_config_item(
+    ce_id: str, key: str, value: Any, mas_id: str | None = None
+) -> StoreItemRequest:
+    """One ``config`` item: key ``default`` or a MAS id; no session, so no ``session_id`` metadata.
+
+    ``mas_id`` is set on a per-application item only. Raises ``ValueError`` when ``ce_id`` is not
+    a UUID.
+    """
+    return StoreItemRequest(
+        ce_id=UUID(ce_id),
+        namespace=item_namespace(CONFIG_KEY),
+        key=key,
+        value=value,
+        metadata=StoreMetadata(mas_id=mas_id) if mas_id else UNSET,
+    )
+
+
 @dataclass(frozen=True)
 class ItemRead:
     """``found`` is False for "nothing stored"; a non-None ``reason`` means the read failed."""
@@ -125,6 +142,29 @@ async def read_item(
                 namespace=item_namespace(kind),
                 key=session_id,
                 session_id=session_id,
+            )
+    except ScopeStatusError as exc:
+        return ItemRead(reason=f"HTTP {exc.status_code}")
+    except (TimeoutError, httpx.TimeoutException):
+        return ItemRead(reason=f"timeout after {settings.check_timeout_seconds:g}s")
+    except httpx.HTTPError as exc:
+        return ItemRead(reason=f"connection error: {type(exc).__name__}")
+    except Exception as exc:
+        return ItemRead(reason=f"unexpected error: {type(exc).__name__}")
+    if not items:
+        return ItemRead()
+    return ItemRead(value=_newest(items).value, found=True)
+
+
+async def read_config_item(client: ScopeApi, settings: Settings, ce_id: str, key: str) -> ItemRead:
+    """The ``config`` item with this key (``default`` or a MAS id).
+
+    Reasons are status codes or class names only.
+    """
+    try:
+        async with asyncio.timeout(settings.check_timeout_seconds):
+            items = await client.list_store_items(
+                ce_id=UUID(ce_id), namespace=item_namespace(CONFIG_KEY), key=key
             )
     except ScopeStatusError as exc:
         return ItemRead(reason=f"HTTP {exc.status_code}")

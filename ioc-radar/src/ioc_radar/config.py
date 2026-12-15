@@ -5,7 +5,7 @@
 from __future__ import annotations
 
 from importlib import metadata
-from typing import Final, Literal, Self
+from typing import Annotated, Final, Literal, Self
 from urllib.parse import urlsplit
 from uuid import UUID
 
@@ -18,6 +18,21 @@ RESERVED_PATHS = ("/health", "/metrics")
 CE_TYPE: Final = "DETECTIVE"
 DEFAULT_CE_NAME = "ioc-radar"
 DEFAULT_SCHEMA_PATH = "schema/realtime-client-event.schema.json"
+
+
+# Constraints of the tunables that can also be stored in the cognition store
+# (``ioc_radar.store_config``): one definition, used by ``Settings`` and by the stored values.
+CheckIntervalSeconds = Annotated[float, Field(gt=0)]
+CheckTimeoutSeconds = Annotated[float, Field(gt=0)]
+MaxEventsPerSession = Annotated[int, Field(gt=0)]
+MaxEndedSessions = Annotated[int, Field(gt=0)]
+# 1000 is the largest page the SCOPE events endpoint accepts. The bound is inclusive, so a
+# resumed request returns the last stored event again: a page of 1 could never advance.
+EventsPageSize = Annotated[int, Field(ge=2, le=1000)]
+EventIndexDelaySeconds = Annotated[float, Field(ge=0)]
+RunningSessionMaxAgeSeconds = Annotated[float, Field(gt=0)]
+MasIdCacheSize = Annotated[int, Field(ge=1)]
+StateCacheMaxMib = Annotated[float, Field(gt=0)]
 
 
 def _package_version() -> str:
@@ -48,22 +63,20 @@ class Settings(BaseSettings):
 
     host: str = Field(default="0.0.0.0", min_length=1)
     port: int = Field(default=8080, ge=1, le=65535)
-    check_interval_seconds: float = Field(default=30, gt=0)
-    check_timeout_seconds: float = Field(default=10, gt=0)
+    check_interval_seconds: CheckIntervalSeconds = 30
+    check_timeout_seconds: CheckTimeoutSeconds = 10
     scope_api_base_url: str
     scope_verify_tls: bool = True
     event_schema_path: str = Field(default=DEFAULT_SCHEMA_PATH, min_length=1)
     callback_path: str = "/callback"
     max_body_bytes: int = Field(default=1_048_576, gt=0)
-    max_events_per_session: int = Field(default=10_000, gt=0)
-    max_ended_sessions: int = Field(default=1_000, gt=0)
-    # 1000 is the largest page the SCOPE events endpoint accepts. The bound is inclusive, so a
-    # resumed request returns the last stored event again: a page of 1 could never advance.
-    events_page_size: int = Field(default=500, ge=2, le=1000)
-    running_session_max_age_seconds: float = Field(default=86_400, gt=0)
+    max_events_per_session: MaxEventsPerSession = 10_000
+    max_ended_sessions: MaxEndedSessions = 1_000
+    events_page_size: EventsPageSize = 500
+    running_session_max_age_seconds: RunningSessionMaxAgeSeconds = 86_400
     # Longest time SCOPE is assumed to need to index an event after it happens. The last request
     # for a completed session is sent only this long after the completion was received.
-    event_index_delay_seconds: float = Field(default=5, ge=0)
+    event_index_delay_seconds: EventIndexDelaySeconds = 5
     log_level: Literal["debug", "info", "warning", "error", "critical"] = "info"
     # Cognition Fabric (CFN) integration. Without cfn_url the CE runs unregistered.
     cfn_url: str | None = None
@@ -81,10 +94,10 @@ class Settings(BaseSettings):
     enable_notifications: bool = True
     notification_path: str = "/notification"
     # Memory the cached session states may use, as the size of their stored (JSON) form.
-    state_cache_max_mib: float = Field(default=256, gt=0)
+    state_cache_max_mib: StateCacheMaxMib = 256
     # Sessions whose MAS id (read from the session.start span) is remembered, least recently
     # used first out; a session found here is not looked up again.
-    mas_id_cache_size: int = Field(default=1024, ge=1)
+    mas_id_cache_size: MasIdCacheSize = 1024
     # Superseded detection results kept per session in the ``history`` store item (newest last);
     # the oldest are dropped first. 0 turns the history off (nothing is read or written).
     output_history_length: int = Field(default=10, ge=0)

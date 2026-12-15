@@ -32,6 +32,15 @@ from ioc_radar.config import ENV_PREFIX, Settings
 print("# Configuration\n\n## Service\n\n| Setting | Meaning | Default | Notes |\n|---|---|---|---|")
 for name in Settings.model_fields:
     print(f"| `{ENV_PREFIX}{name.upper()}` | test | x | |")
+from ioc_radar.store_config import APPLICATION_FIELDS, SERVER_FIELDS
+
+for heading, fields in (
+    ("Server entry (`default`)", SERVER_FIELDS),
+    ("Application entries (key = MAS id)", APPLICATION_FIELDS),
+):
+    print(f"\n## {heading}\n\n| Stored tunable | Setting | Notes |\n|---|---|---|")
+    for field in fields:
+        print(f"| `{field}` | x | |")
 print("\n## Retired settings\n\n| Setting | Meaning | Default | Notes |\n|---|---|---|---|")
 print("| `IOCCE_RETIRED_EXAMPLE` | ignored | none | |")
 PY
@@ -71,6 +80,17 @@ assert_out_contains "$FIRST" "the missing setting is named"
 run_check "$TMP/extra.md"
 assert_rc 1 "page listing an unknown setting fails"
 assert_out_contains "IOCCE_INVENTED_SETTING" "the unknown setting is named"
+
+# (e) a stored tunable removed from the page, or one that is not stored, is named
+grep -v '^| `max_ended_sessions`' "$BASE" > "$TMP/stored-missing.md"
+run_check "$TMP/stored-missing.md"
+assert_rc 1 "page missing a stored tunable fails"
+assert_out_contains "max_ended_sessions" "the missing stored tunable is named"
+
+sed 's/^## Retired settings$/## Server entry (`default`)\n\n| `invented_tunable` | x | |\n\n## Retired settings/' "$BASE" > "$TMP/stored-extra.md"
+run_check "$TMP/stored-extra.md"
+assert_rc 1 "page listing a tunable that is not stored fails"
+assert_out_contains "invented_tunable" "the unknown stored tunable is named"
 
 # (d) a page that does not exist is an error of its own
 run_check "$TMP/does-not-exist.md"
