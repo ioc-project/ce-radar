@@ -27,9 +27,11 @@ from ioc_radar.detection.cache import StateCache
 from ioc_radar.detection.service import Detect, DetectionService
 from ioc_radar.events import EventValidator, SchemaLoadError
 from ioc_radar.grpc_server import GrpcServer
+from ioc_radar.mas_id import MasIdCache
 from ioc_radar.metrics import Metrics
 from ioc_radar.registration import CeIdentity, register_ce, reregister_loop
 from ioc_radar.routes import register_routes
+from ioc_radar.session_settings import SessionSettingsResolver
 from ioc_radar.sessions import SessionStore
 from ioc_radar.state import HealthState
 from ioc_radar.store_config import (
@@ -85,6 +87,8 @@ def create_app(
         # Each part starts only when enabled and stops in reverse order, whatever the others do.
         async with AsyncExitStack() as stack:
             if run_checker:
+                # One cache of start-span facts: the session settings and detection both ask it.
+                mas_ids = MasIdCache(settings.mas_id_cache_size, settings.check_timeout_seconds)
                 checker = ScopeChecker(
                     settings,
                     state,
@@ -98,7 +102,11 @@ def create_app(
                         metrics,
                         state_cache,
                         app.state.ce_id_provider,
+                        mas_ids=mas_ids,
                         app_config=ApplicationConfigRegistrar(settings),
+                    ),
+                    session_settings=SessionSettingsResolver(
+                        settings, app.state.ce_id_provider, mas_ids, metrics
                     ),
                 )
                 app.state.checker = checker

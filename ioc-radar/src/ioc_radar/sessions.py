@@ -22,6 +22,20 @@ DropKind = Literal["events", "sessions", "stale"]
 DropHandler = Callable[[DropKind, int], None]
 
 
+@dataclass(frozen=True)
+class SessionLimits:
+    """The limits one session runs with, fixed when its application's settings are chosen.
+
+    ``source`` and ``reason`` say where they came from (see ``ioc_radar.session_settings``)."""
+
+    max_events: int
+    events_page_size: int
+    index_delay_seconds: float
+    max_running_age_seconds: float
+    source: str = "server"
+    reason: str = "no_application"
+
+
 @dataclass
 class Session:
     id: str
@@ -41,6 +55,10 @@ class Session:
     # True once the retention limit evicted an event: the session can no longer be detected.
     events_dropped: bool = False
     drop_reported: bool = False
+    # Chosen once, from the session's application; None until then (the store's values apply).
+    limits: SessionLimits | None = None
+    # Our own receipt time of the end, so a late ``set_limits`` can recompute the final request.
+    ended_received_at: datetime | None = None
     events: deque[dict[str, Any]] = field(init=False)
 
     def __post_init__(self) -> None:
@@ -114,12 +132,34 @@ class SessionStore:
             self._end(session, event_time or now)
         return True
 
+    def set_limits(self, session_id: str, limits: SessionLimits) -> bool:
+        """Fix the session's limits, once. Returns False when it is unknown or already has them.
+
+        The event cap replaces the session's own; a cap below the events already held drops the
+        oldest, as an overflow does. An ended session whose final request is still pending has
+        the time of that request recomputed from its end with its own delay."""
+        session = self._sessions.get(session_id)
+        if session is None or session.limits is not None:
+            return False
+        session.limits = limits
+        session.max_events = limits.max_events
+        overflow = max(0, len(session.events) - limits.max_events)
+        session.events = deque(session.events, maxlen=limits.max_events)
+        if overflow:
+            session.events_dropped = True
+            self._dropped("events", overflow)
+        if session.final_pending and session.ended_received_at is not None:
+            session.final_ready_at = session.ended_received_at + timedelta(
+                seconds=limits.index_delay_seconds
+            )
+        return True
+
     def add_events(self, session_id: str, events: list[dict[str, Any]]) -> int:
         """Append already validated events; returns how many were stored."""
         session = self._sessions.get(session_id)
         if session is None or not events:
             return 0
-        overflow = max(0, len(session.events) + len(events) - self._max_events)
+        overflow = max(0, len(session.events) + len(events) - session.max_events)
         session.events.extend(events)
         session.cursor = str(events[-1]["event_id"])
         session.last_activity_at = self._clock()
@@ -168,13 +208,22 @@ class SessionStore:
         stale = [
             s
             for s in self._sessions.values()
-            if s.state == "running" and (now - s.last_activity_at).total_seconds() > self._max_age
+            if s.state == "running"
+            and (now - s.last_activity_at).total_seconds() > self._max_age_of(s)
         ]
         for session in stale:
             self._end(session, now)
         if stale:
             self._dropped("stale", len(stale))
         return len(stale)
+
+    def _max_age_of(self, session: Session) -> float:
+        return session.limits.max_running_age_seconds if session.limits else self._max_age
+
+    def _index_delay_of(self, session: Session) -> timedelta:
+        if session.limits is not None:
+            return timedelta(seconds=session.limits.index_delay_seconds)
+        return self._index_delay
 
     def _final_ready(self, session: Session, now: datetime | None = None) -> bool:
         return session.final_ready_at is None or session.final_ready_at <= (now or self._clock())
@@ -184,7 +233,8 @@ class SessionStore:
         session.ended_at = ended_at
         session.final_pending = True
         # Our own receipt time, not the event's: it does not depend on the sender's clock.
-        session.final_ready_at = self._clock() + self._index_delay
+        session.ended_received_at = self._clock()
+        session.final_ready_at = session.ended_received_at + self._index_delay_of(session)
         self._ended[session.id] = None
         evicted = 0
         while len(self._ended) > self._max_ended:

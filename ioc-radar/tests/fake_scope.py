@@ -39,6 +39,12 @@ class FakeScope:
         self.store_read_namespaces: list[str] = []
         self.store_response: httpx.Response | Exception | None = None
         self.fail_store: httpx.Response | Exception | None = None  # store reads (GET)
+        # Off by default (the lookup then fails, as before). When on, the session.start span of a
+        # session: bare session id -> its application id; a session not listed has a span without
+        # one. ``span_requests`` counts the lookups.
+        self.serve_spans = False
+        self.application_ids: dict[str, str] = {}
+        self.span_requests: list[httpx.Request] = []
 
     def stored_by_kind(self, kind: str) -> list[dict]:
         """The stored items of one kind (one per session)."""
@@ -74,7 +80,25 @@ class FakeScope:
     def queries(self) -> list[dict[str, str]]:
         return [dict(r.url.params) for r in self.requests]
 
+    def _spans(self, request: httpx.Request) -> httpx.Response:
+        self.span_requests.append(request)
+        session = request.url.path.split("/")[-2]
+        attributes = {"session.id": session}
+        if session in self.application_ids:
+            attributes["application_id"] = self.application_ids[session]
+        span = {
+            "span_id": f"span-{session}",
+            "session_id": session,
+            "span_name": "session.start",
+            "span_type": "start",
+            "timestamp": "2026-12-11 16:11:12.168247000",
+            "span_attributes": attributes,
+        }
+        return httpx.Response(200, json={"spans": [span]})
+
     def __call__(self, request: httpx.Request) -> httpx.Response:
+        if self.serve_spans and request.url.path.endswith("/spans"):
+            return self._spans(request)
         if request.method == "GET" and request.url.path == "/api/v1/cognition-store/store":
             self.store_reads += 1
             wanted = dict(request.url.params)

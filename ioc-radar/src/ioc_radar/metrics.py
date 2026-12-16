@@ -94,6 +94,19 @@ DETECTION_STAGES = (
     "store_history",
 )
 
+# The (source, reason) pairs of ``session_settings``: where a session's limits came from.
+SESSION_SETTINGS_OUTCOMES = frozenset(
+    {
+        ("application", "item"),
+        ("mixed", "invalid_value"),
+        ("server", "no_application"),
+        ("server", "no_ce_id"),
+        ("server", "no_item"),
+        ("server", "invalid_item"),
+        ("server", "store_unreachable"),
+    }
+)
+
 REJECTION_REASONS = (
     "unsupported_media_type",
     "payload_too_large",
@@ -186,6 +199,14 @@ class Metrics:
         )
         for stage in DETECTION_STAGES:
             self._detection_failures.labels(stage=stage)
+        self._session_settings = Counter(
+            "session_settings",
+            "Sessions by where their limits came from (the application's item or the server)",
+            ["source", "reason"],
+            registry=self.registry,
+        )
+        for source, reason in sorted(SESSION_SETTINGS_OUTCOMES):
+            self._session_settings.labels(source=source, reason=reason)
         self._evaluations = Counter(
             "evaluate_decisions",
             "Evaluate decisions returned over gRPC, by outcome",
@@ -243,6 +264,11 @@ class Metrics:
     def record_state_discard(self, reason: str) -> None:
         if reason in DISCARD_REASONS:
             self._state_discards.labels(reason=reason).inc()
+
+    def record_session_settings(self, source: str, reason: str) -> None:
+        # Labels stay bounded: a pair that is not listed creates no series.
+        if (source, reason) in SESSION_SETTINGS_OUTCOMES:
+            self._session_settings.labels(source=source, reason=reason).inc()
 
     def record_detection_failure(self, stage: str) -> None:
         if stage in DETECTION_STAGES:

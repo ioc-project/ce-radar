@@ -77,6 +77,11 @@ class MasIdCache:
             evicted, _ = self._items.popitem(last=False)
             logger.debug("MAS id evicted: session=%r", evicted)
 
+    def known(self, session_id: str) -> bool:
+        """True when the session has an answer, including "no application id". False before a
+        lookup and after a failed one."""
+        return session_id in self._items
+
     async def resolve(
         self, client: ScopeApi, session_id: str, events: Sequence[Mapping[str, Any]]
     ) -> StartSpan:

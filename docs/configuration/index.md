@@ -80,7 +80,7 @@ Nine of the settings above can also be kept in the cognition store, in the names
 
 - At start, once the CE id is known, RADAR reads the item with the key `default`. If there is none, it writes one from its startup settings. If there is one, each usable value takes effect and a missing tunable is filled in; an item with an unusable value (or not an object) is left as it is and the startup value is used for that tunable. The log names the tunable, never the value.
 - Stored values are read at start only. Edit `default` in the store, then restart the service. If the store cannot be reached at start, RADAR runs with its startup settings and retries in the background: it publishes a missing `default`, and a `default` that already exists applies at the next start.
-- The first time a detection run resolves a MAS id, RADAR creates an item with that MAS id as the key, copied from the stored `default`. An existing item is never changed by the service. These items are kept for operators; they do not change how an application is checked yet. The key `default` is reserved and is never used for an application.
+- The first time a detection run resolves a MAS id, RADAR creates an item with that MAS id as the key, copied from the stored `default`. An existing item is never changed by the service. A new session of that application is then collected with four of the item's values (see below). The key `default` is reserved and is never used for an application.
 - Nothing else is stored: no credential, URL, model name or event content.
 
 ### Server entry (`default`)
@@ -103,13 +103,20 @@ A stored value must be a JSON number of the right kind; a string or a boolean is
 
 | Stored tunable | Setting | Notes |
 |----------------|---------|-------|
-| `check_interval_seconds` | `IOCCE_CHECK_INTERVAL_SECONDS` | Copied from `default` |
-| `check_timeout_seconds` | `IOCCE_CHECK_TIMEOUT_SECONDS` | Copied from `default` |
-| `max_events_per_session` | `IOCCE_MAX_EVENTS_PER_SESSION` | Copied from `default` |
-| `max_ended_sessions` | `IOCCE_MAX_ENDED_SESSIONS` | Copied from `default` |
-| `events_page_size` | `IOCCE_EVENTS_PAGE_SIZE` | Copied from `default` |
-| `event_index_delay_seconds` | `IOCCE_EVENT_INDEX_DELAY_SECONDS` | Copied from `default` |
-| `running_session_max_age_seconds` | `IOCCE_RUNNING_SESSION_MAX_AGE_SECONDS` | Copied from `default` |
+| `check_interval_seconds` | `IOCCE_CHECK_INTERVAL_SECONDS` | Copied from `default`; the server as a whole uses the `default` value, so this one is not read per application |
+| `check_timeout_seconds` | `IOCCE_CHECK_TIMEOUT_SECONDS` | Copied from `default`; the server as a whole uses the `default` value, so this one is not read per application |
+| `max_events_per_session` | `IOCCE_MAX_EVENTS_PER_SESSION` | Copied from `default`; used by each new session of the application |
+| `max_ended_sessions` | `IOCCE_MAX_ENDED_SESSIONS` | Copied from `default`; the server as a whole uses the `default` value, so this one is not read per application |
+| `events_page_size` | `IOCCE_EVENTS_PAGE_SIZE` | Copied from `default`; used by each new session of the application |
+| `event_index_delay_seconds` | `IOCCE_EVENT_INDEX_DELAY_SECONDS` | Copied from `default`; used by each new session of the application |
+| `running_session_max_age_seconds` | `IOCCE_RUNNING_SESSION_MAX_AGE_SECONDS` | Copied from `default`; used by each new session of the application |
+
+#### How a new session uses its application's entry
+
+- When a session is first collected, RADAR learns its MAS id from the session's start span, reads the entry for that id and fixes the four settings marked "used by each new session" for that session. Edits to an entry apply to sessions first collected afterwards; a running session keeps the values it started with. The first page of a session is requested with the server-wide page size, because the id is only known once its first events are in.
+- For each of the four settings the entry's value is used when it is usable, otherwise the server-wide value. A field the entry lacks takes the server-wide value; an unusable one does too, and the entry's other fields still apply. The entry is only read: RADAR never rewrites it.
+- A session whose application is unknown, whose id is `default`, whose application has no entry yet (its first session), or when the store cannot be read, uses the server-wide values and is collected and detected as usual. A failed lookup of the application is retried in the next collection round.
+- The metric `session_settings_total{source,reason}` counts sessions by where their values came from: `source` is `application`, `mixed` or `server`; `reason` is `item`, `invalid_value`, `no_application`, `no_ce_id`, `no_item`, `invalid_item` or `store_unreachable`. Every session that does not use all four values of its entry also logs one line, `Session settings: session=… application=… source=… reason=…`, with the names of unusable fields and never their values.
 
 ## Model credentials
 

@@ -136,3 +136,18 @@ async def test_a_failing_lookup_does_not_fail_the_run():
     assert all(
         "mas_id" not in i["metadata"] and "span_id" not in i["metadata"] for i in store.items
     )
+
+
+async def test_known_is_false_before_a_lookup_and_after_a_failed_one_and_true_after_an_answer():
+    store = FakeStore()
+    cache, client = cache_and_client(store)
+    assert cache.known("s1") is False
+    store.fail_spans = httpx.Response(500)
+    await cache.resolve(client, "s1", [])
+    assert cache.known("s1") is False
+    store.fail_spans = None
+    await cache.resolve(client, "s1", [])  # the span exists, without an application id
+    assert cache.known("s1") is True
+    store.application_ids["s2"] = MAS
+    await cache.resolve(client, "s2", [])
+    assert cache.known("s2") is True

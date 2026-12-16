@@ -8,7 +8,7 @@ import pytest
 from ioc_radar.checker import ScopeChecker
 from ioc_radar.config import Settings
 from ioc_radar.scope_api import ScopeApi
-from ioc_radar.sessions import STARTED, SessionStore
+from ioc_radar.sessions import STARTED, SessionLimits, SessionStore
 from ioc_radar.state import HealthState
 from tests.fake_scope import FakeScope
 
@@ -96,3 +96,23 @@ async def test_an_unparseable_200_is_a_failure(closer):
     assert summary.outcome == "failed"
     assert checker._state.scope_status == "unreachable"
     assert len(store.get("s1").events) == 0
+
+
+async def test_a_session_with_limits_asks_for_its_own_page_size(closer):
+    scope = FakeScope()
+    scope.add("s1", 1, 6)
+    checker, store = build(scope, events_page_size=500)
+    closer(checker)
+    store.set_limits("s1", SessionLimits(100, 2, 0.0, 86_400.0, "application", "item"))
+    await checker.run_round()
+    assert {q["limit"] for q in scope.queries()} == {"2"}
+    assert len(store.get("s1").events) == 6
+
+
+async def test_a_session_without_limits_asks_for_the_server_wide_page_size(closer):
+    scope = FakeScope()
+    scope.add("s1", 1, 3)
+    checker, store = build(scope, events_page_size=7)
+    closer(checker)
+    await checker.run_round()
+    assert {q["limit"] for q in scope.queries()} == {"7"}

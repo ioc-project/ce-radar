@@ -7,6 +7,7 @@ import pytest
 from ioc_radar.sessions import (
     COMPLETED,
     STARTED,
+    SessionLimits,
     SessionStore,
 )
 
@@ -386,3 +387,121 @@ def test_a_dropped_session_is_never_due_and_is_reported_once(store):
     assert store.report_dropped("s1") is True
     assert store.report_dropped("s1") is False
     assert store.report_dropped("nope") is False
+
+
+# ---- per-session limits (feature 2026-12-16-app-config-per-session) ----
+
+
+def limits(**changes):
+    values = {
+        "max_events": 5,
+        "events_page_size": 500,
+        "index_delay_seconds": 0.0,
+        "max_running_age_seconds": 100.0,
+        "source": "application",
+        "reason": "item",
+    }
+    values.update(changes)
+    return SessionLimits(**values)
+
+
+def test_a_session_without_limits_uses_the_store_values(store):
+    store.apply_event(STARTED, "s1")
+    assert store.get("s1").limits is None
+    assert store.get("s1").max_events == 5
+
+
+def test_the_sessions_own_event_cap_applies_and_other_sessions_keep_the_store_cap(store):
+    store.apply_event(STARTED, "a")
+    store.apply_event(STARTED, "b")
+    assert store.set_limits("a", limits(max_events=2)) is True
+    store.add_events("a", [event(n) for n in range(1, 5)])
+    store.add_events("b", [event(n) for n in range(1, 5)])
+    assert [e["event_id"] for e in store.get("a").events] == ["e0003", "e0004"]
+    assert len(store.get("b").events) == 4
+    assert store.get("a").events_dropped is True and store.get("b").events_dropped is False
+
+
+def test_limits_are_fixed_for_the_life_of_the_session(store):
+    store.apply_event(STARTED, "s1")
+    assert store.set_limits("s1", limits(max_events=2)) is True
+    assert store.set_limits("s1", limits(max_events=4)) is False
+    assert store.get("s1").limits.max_events == 2
+    assert store.set_limits("missing", limits()) is False
+
+
+def test_lowering_the_cap_below_the_stored_events_drops_the_oldest_like_an_overflow(store, drops):
+    store.apply_event(STARTED, "s1")
+    store.add_events("s1", [event(n) for n in range(1, 5)])
+    store.set_limits("s1", limits(max_events=2))
+    assert [e["event_id"] for e in store.get("s1").events] == ["e0003", "e0004"]
+    assert store.get("s1").events_dropped is True
+    assert drops == [("events", 2)]
+    assert store.report_dropped("s1") is True
+
+
+def test_raising_the_cap_keeps_every_event_and_marks_nothing(store, drops):
+    store.apply_event(STARTED, "s1")
+    store.add_events("s1", [event(n) for n in range(1, 4)])
+    store.set_limits("s1", limits(max_events=50))
+    store.add_events("s1", [event(n) for n in range(4, 20)])
+    assert len(store.get("s1").events) == 19
+    assert store.get("s1").events_dropped is False and drops == []
+
+
+def test_the_sessions_own_age_decides_when_it_expires(store, clock):
+    store.apply_event(STARTED, "short")
+    store.apply_event(STARTED, "long")
+    store.set_limits("short", limits(max_running_age_seconds=10))
+    store.set_limits("long", limits(max_running_age_seconds=1000))
+    clock.advance(50)
+    assert store.expire_stale() == 1
+    assert store.get("short").state == "ended" and store.get("long").state == "running"
+    clock.advance(100)  # the store's own 100 s age would have ended "long" by now
+    assert store.expire_stale() == 0
+
+
+def test_the_sessions_own_delay_sets_when_its_final_request_is_ready(store, clock):
+    store.apply_event(STARTED, "s1")
+    store.set_limits("s1", limits(index_delay_seconds=30))
+    store.apply_event(COMPLETED, "s1")
+    assert store.final_ready("s1") is False
+    clock.advance(29)
+    assert store.final_ready("s1") is False
+    clock.advance(1)
+    assert store.final_ready("s1") is True
+
+
+def test_a_session_without_limits_keeps_the_store_delay(clock):
+    store = SessionStore(index_delay_seconds=7, clock=clock)
+    store.apply_event(STARTED, "s1")
+    store.apply_event(COMPLETED, "s1")
+    clock.advance(6)
+    assert store.final_ready("s1") is False
+    clock.advance(1)
+    assert store.final_ready("s1") is True
+
+
+def test_limits_set_after_the_end_recompute_the_final_request_time_from_the_end(clock):
+    store = SessionStore(index_delay_seconds=0, clock=clock)
+    store.apply_event(STARTED, "s1")
+    store.apply_event(COMPLETED, "s1")
+    assert store.final_ready("s1") is True  # the store's delay of 0 has passed
+    clock.advance(10)
+    store.set_limits("s1", limits(index_delay_seconds=30))
+    assert store.final_ready("s1") is False  # counted from the end, 20 s still to wait
+    clock.advance(19)
+    assert store.final_ready("s1") is False
+    clock.advance(1)
+    assert store.final_ready("s1") is True
+
+
+def test_limits_set_after_the_final_collection_change_nothing_about_it(clock):
+    store = SessionStore(index_delay_seconds=0, clock=clock)
+    store.apply_event(STARTED, "s1")
+    store.apply_event(COMPLETED, "s1")
+    store.mark_collected("s1")
+    before = store.get("s1").final_ready_at
+    store.set_limits("s1", limits(index_delay_seconds=30))
+    assert store.get("s1").final_ready_at == before
+    assert store.get("s1").final_pending is False

@@ -26,7 +26,8 @@ from ioc_radar.config import Settings
 from ioc_radar.detection.service import DetectionService
 from ioc_radar.metrics import Metrics
 from ioc_radar.scope_api import ScopeApi, ScopeStatusError
-from ioc_radar.sessions import SessionStore
+from ioc_radar.session_settings import SessionSettingsResolver
+from ioc_radar.sessions import Session, SessionStore
 from ioc_radar.state import CheckResult, HealthState
 
 logger = logging.getLogger(__name__)
@@ -63,8 +64,10 @@ class ScopeChecker:
         transport: httpx.AsyncBaseTransport | None = None,
         sleep: Sleep = asyncio.sleep,
         detection: DetectionService | None = None,
+        session_settings: SessionSettingsResolver | None = None,
     ) -> None:
         self._settings = settings
+        self._session_settings = session_settings
         self._detection = detection
         self._detection_failed = False
         self._stopping = False
@@ -126,11 +129,13 @@ class ScopeChecker:
             if session is None:  # evicted while a request was in flight
                 return stored_total
             sent_after_end = self._sessions.final_ready(session_id)
-            page = await self._fetch(session_id, session.cursor)
+            page = await self._fetch(session_id, session.cursor, self._page_size(session))
             if page is not None:  # None: SCOPE has nothing for this session yet
                 events, skipped = _usable_events(page, session_id, session.cursor)
                 stored = self._sessions.add_events(session_id, events)
                 stored_total += stored
+                if events and session.limits is None:
+                    await self._choose_limits(session_id, events)
                 _log_collected(session_id, events)
                 if self._metrics is not None:
                     self._metrics.record_collected(stored)
@@ -185,7 +190,24 @@ class ScopeChecker:
         elif outcome == "failed":
             self._detection_failed = True
 
-    async def _fetch(self, session_id: str, cursor: str | None) -> RealtimeEventPage | None:
+    async def _choose_limits(self, session_id: str, events: list[dict[str, Any]]) -> None:
+        """Fix the session's limits from its application, once; a lookup that failed leaves them
+        unset, so the next round asks again. Never raises."""
+        if self._session_settings is None:
+            return
+        limits = await self._session_settings.resolve(self.client, session_id, events)
+        if limits is not None:
+            self._sessions.set_limits(session_id, limits)
+
+    def _page_size(self, session: Session) -> int:
+        """The session's own page size once its limits are chosen, else the server-wide one."""
+        if session.limits is not None:
+            return session.limits.events_page_size
+        return self._settings.events_page_size
+
+    async def _fetch(
+        self, session_id: str, cursor: str | None, page_size: int
+    ) -> RealtimeEventPage | None:
         """One request to SCOPE. Returns None for "nothing yet", raises ``_SessionFailed``."""
         started = time.monotonic()
         page: RealtimeEventPage | None = None
@@ -195,7 +217,7 @@ class ScopeChecker:
             # httpx timeouts are per phase; this enforces a total deadline.
             async with asyncio.timeout(self._timeout):
                 page = await self.client.get_session_events(
-                    session_id, limit=self._settings.events_page_size, start_event_id=cursor
+                    session_id, limit=page_size, start_event_id=cursor
                 )
         except ScopeStatusError as exc:
             if exc.status_code == 404 and cursor is None:
