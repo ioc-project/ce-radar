@@ -1,0 +1,37 @@
+# Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+# SPDX-License-Identifier: Apache-2.0
+# OpenShell v0.1.6 gateway. `make openshell-install` replaces @OPENSHELL@ (.local/openshell).
+[openshell]
+version = 2
+[openshell.gateway]
+compute_driver = "docker"
+[openshell.gateway.auth]
+allow_unauthenticated_users = false
+[openshell.gateway.mtls_auth]
+enabled = true
+operator_enabled = false
+[openshell.gateway.gateway_jwt]
+signing_key_path = "@OPENSHELL@/state/tls/jwt/signing.pem"
+public_key_path = "@OPENSHELL@/state/tls/jwt/public.pem"
+kid_path = "@OPENSHELL@/state/tls/jwt/kid"
+gateway_id = "mad-debate"
+# The IoC enforcement middleware, started by the proxy controller (ioc-proxy-cli). Its TLS
+# certificate is the gateway's own (see make openshell-gateway). The payload limit must not be
+# below MAX_MEDIATED_BODY_BYTES: an agent request holds the whole debate history.
+[[openshell.supervisor.middleware]]
+name = "ioc-mediation"
+grpc_endpoint = "https://host.docker.internal:15091"
+tls_ca_cert_path = "@OPENSHELL@/state/tls/ca.crt"
+audience = "urn:ioc:openshell:mediation"
+binding_policy = "exact"
+bindings = ["http_request_pre_credentials", "http_response_pre_return"]
+timeout = "4s"
+max_payload_bytes = 262144
+[openshell.drivers.docker]
+sandbox_runtime_image = "ghcr.io/nvidia/openshell/sandbox:0.1.6"
+supervisor_image = "ghcr.io/nvidia/openshell/supervisor:0.1.6"
+image_pull_policy = "if_not_present"
+supervisor_network_mode = "bridge"
+grpc_endpoint = "https://host.docker.internal:18850"
+sandbox_label = "mad-debate"
+app_armor_profile = "Unconfined"
