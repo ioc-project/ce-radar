@@ -14,7 +14,7 @@ RADAR ships as a [Cognition Engine](https://ioc-project.github.io/cognition-engi
 - **Collects the events.** On a fixed interval RADAR asks the SCOPE API for each running session's new events and keeps them in memory.
 - **Detects.** For every session that is due, the detector reads all of the session's events and produces a verdict.
 - **Writes the verdict back.** The result goes to the SCOPE cognition store under the CE id that CF issued, one set of items per session, where the rest of the fabric can read it.
-- **Takes part in the fabric.** RADAR registers with CF as a CE of type `DETECTIVE`, answers CF's gRPC `Evaluate` and `GetInfo` calls, and accepts MAS lifecycle notifications.
+- **Takes part in the fabric.** RADAR registers with CF as a CE of type `CASA`, answers CF's gRPC `Evaluate` and `GetInfo` calls, and accepts MAS lifecycle notifications.
 
 ## How it fits
 

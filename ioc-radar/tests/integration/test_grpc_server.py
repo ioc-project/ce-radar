@@ -41,7 +41,7 @@ async def test_both_operations_over_a_real_channel():
         async with grpc.aio.insecure_channel(f"127.0.0.1:{server.port}") as channel:
             stub = ce_pb2_grpc.CognitionEngineStub(channel)
             info = await stub.GetInfo(ce_pb2.GetInfoRequest())
-            assert info.ce_type == "DETECTIVE"
+            assert info.ce_type == "CASA"
             response = await stub.Evaluate(request())
             assert response.outcome == ce_pb2.DECISION_DENY
             assert response.trace_id == "t" * 32

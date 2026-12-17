@@ -43,7 +43,7 @@ async def test_payload_content():
     assert body == {
         "name": "detect-ce",
         "version": "1.2.3",
-        "ce_type": "DETECTIVE",
+        "ce_type": "CASA",
         "enforcing_url": "ce.test:50051",
         "enforcing_endpoint": "ioc.ce.v1.CognitionEngine",
         "health_url": "http://ce.test:8080",

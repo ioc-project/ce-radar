@@ -24,4 +24,4 @@ Only identifiers and enum names are logged for a request. The intent, task, dele
 
 ## GetInfo
 
-`GetInfo` returns the CE type `DETECTIVE` and the CE version (`IOCCE_CE_VERSION`, by default the installed package version).
+`GetInfo` returns the CE type `CASA` and the CE version (`IOCCE_CE_VERSION`, by default the installed package version).

@@ -7,7 +7,7 @@ When `IOCCE_CFN_URL` is set, RADAR registers itself with the Cognition Fabric (C
 RADAR sends `POST {IOCCE_CFN_URL}/api/cognition-engine` with:
 
 - the name (`IOCCE_CE_NAME`, default `ioc-radar`) and version (`IOCCE_CE_VERSION`);
-- the CE type, always `DETECTIVE`; it is not configurable;
+- the CE type, always `CASA` (CFN sends enforcement checks only to a CASA CE); it is not configurable;
 - the gRPC address `IOCCE_CE_HOST:IOCCE_GRPC_PORT` and the endpoint `ioc.ce.v1.CognitionEngine` (see [gRPC service](grpc.md));
 - the health address `http://IOCCE_CE_HOST:IOCCE_PORT` and the path `/health`;
 - unless `IOCCE_ENABLE_NOTIFICATIONS` is `false`, the notification address and path (see [HTTP endpoints](http.md)).

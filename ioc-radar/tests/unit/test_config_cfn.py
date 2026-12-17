@@ -35,9 +35,9 @@ def test_defaults():
 
 
 def test_ce_type_is_a_constant_and_not_configurable(monkeypatch):
-    monkeypatch.setenv("IOCCE_CE_TYPE", "CASA")
+    monkeypatch.setenv("IOCCE_CE_TYPE", "DETECTIVE")
     s = Settings(**BASE)
-    assert CE_TYPE == "DETECTIVE"
+    assert CE_TYPE == "CASA"
     assert not hasattr(s, "ce_type")
 
 

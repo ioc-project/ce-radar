@@ -14,8 +14,9 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ENV_PREFIX = "IOCCE_"
 RESERVED_PATHS = ("/health", "/metrics")
-# This CE detects; the type is announced at registration and returned by GetInfo, never configured.
-CE_TYPE: Final = "DETECTIVE"
+# CFN sends enforcement checks only to a CASA CE; the type is announced at registration and
+# returned by GetInfo, never configured.
+CE_TYPE: Final = "CASA"
 DEFAULT_CE_NAME = "ioc-radar"
 DEFAULT_SCHEMA_PATH = "schema/realtime-client-event.schema.json"
 

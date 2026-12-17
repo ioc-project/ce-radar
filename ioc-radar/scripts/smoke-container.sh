@@ -83,7 +83,7 @@ with grpc.insecure_channel('127.0.0.1:$GRPC_PORT') as channel:
     print(stub.GetInfo(ce_pb2.GetInfoRequest(), timeout=5).ce_type)
     print(ce_pb2.Decision.Name(stub.Evaluate(ce_pb2.EvaluateRequest(trace_id='t'), timeout=5).outcome))
 ")" || fail "gRPC calls failed inside the container"
-[ "$info" = "$(printf 'DETECTIVE\nDECISION_ALLOW')" ] || fail "unexpected gRPC answers: $info"
+[ "$info" = "$(printf 'CASA\nDECISION_ALLOW')" ] || fail "unexpected gRPC answers: $info"
 (echo > "/dev/tcp/127.0.0.1/$GRPC_PORT") 2>/dev/null || fail "gRPC port $GRPC_PORT is not published"
 pass "gRPC GetInfo and Evaluate answer inside the container and the port is published"
 

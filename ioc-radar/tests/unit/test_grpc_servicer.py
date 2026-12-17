@@ -87,10 +87,10 @@ async def test_decisions_are_counted():
     assert val(samples(metrics), "evaluate_decisions_total", outcome="deny") == 1
 
 
-async def test_get_info_reports_detective_and_the_version():
+async def test_get_info_reports_casa_and_the_version():
     servicer = CognitionEngineServicer(make_settings(ce_version="9.8.7"), Metrics())
     info = await servicer.GetInfo(ce_pb2.GetInfoRequest(), Context())
-    assert info.ce_type == "DETECTIVE"
+    assert info.ce_type == "CASA"
     assert info.version == "9.8.7"
 
 

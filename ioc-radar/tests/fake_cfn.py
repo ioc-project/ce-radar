@@ -18,7 +18,7 @@ def created(ce_id: str = CE_ID, cfn_id: str = CFN_ID) -> httpx.Response:
             "cfn_id": cfn_id,
             "name": "n",
             "version": "v",
-            "ce_type": "DETECTIVE",
+            "ce_type": "CASA",
             "enforcing_url": "u",
             "enforcing_endpoint": "e",
             "enabled": True,
