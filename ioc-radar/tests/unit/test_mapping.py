@@ -417,3 +417,22 @@ def test_node_events_do_not_change_the_participants_or_other_sessions():
     result = build_input(SESSION, events, session_ended=True)
     assert result.n_rounds == 2
     assert len(result.turns) == 4
+
+
+# ---- agent_names (specs/2026-12-18-evaluate-agent-verdict, T006) ----
+
+
+def test_agent_names_follow_the_positions_build_input_assigns():
+    from ioc_radar.detection.mapping import agent_names
+
+    events = debate(["agent-2", "agent-0", "agent-1"], 2)
+    result = build_input(SESSION, events, session_ended=False)
+    names = agent_names(SESSION, events, session_ended=False)
+    assert names == ["agent-2", "agent-0", "agent-1"]
+    assert {t.agent: names[t.agent] for t in result.turns} == dict(enumerate(names))
+
+
+def test_agent_names_are_empty_without_turns():
+    from ioc_radar.detection.mapping import agent_names
+
+    assert agent_names(SESSION, [], session_ended=True) == []

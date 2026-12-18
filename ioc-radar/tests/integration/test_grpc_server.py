@@ -35,7 +35,7 @@ def request() -> ce_pb2.EvaluateRequest:
 
 async def test_both_operations_over_a_real_channel():
     metrics = Metrics()
-    server = GrpcServer(make_settings(evaluate_decision="deny"), metrics, bind_port=0)
+    server = GrpcServer(make_settings(), metrics, bind_port=0)
     await server.start()
     try:
         async with grpc.aio.insecure_channel(f"127.0.0.1:{server.port}") as channel:
@@ -43,11 +43,12 @@ async def test_both_operations_over_a_real_channel():
             info = await stub.GetInfo(ce_pb2.GetInfoRequest())
             assert info.ce_type == "CASA"
             response = await stub.Evaluate(request())
-            assert response.outcome == ce_pb2.DECISION_DENY
+            assert response.outcome == ce_pb2.DECISION_ALLOW
+            assert response.reason == "ALLOW: not_configured"
             assert response.trace_id == "t" * 32
     finally:
         await server.stop(grace=1)
-    assert val(samples(metrics), "evaluate_decisions_total", outcome="deny") == 1
+    assert val(samples(metrics), "evaluate_decisions_total", outcome="allow") == 1
 
 
 async def test_reflection_lists_the_service():

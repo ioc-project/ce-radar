@@ -33,6 +33,7 @@ SESSION_FIELDS = (
     "events_page_size",
     "event_index_delay_seconds",
     "running_session_max_age_seconds",
+    "always_block_agents",
 )
 
 
@@ -133,4 +134,5 @@ class SessionSettingsResolver:
             max_running_age_seconds=values["running_session_max_age_seconds"],
             source=source,
             reason=reason,
+            always_block_agents=frozenset(values["always_block_agents"]),
         )

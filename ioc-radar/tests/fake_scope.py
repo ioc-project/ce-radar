@@ -13,6 +13,7 @@ import httpx
 from ioc_radar.store import item_namespace
 
 PATH = re.compile(r"^/api/v1/realtime/sessions/(?P<sid>[^/]+)/events$")
+SPAN_PATH = re.compile(r"^/api/v1/realtime/spans/(?P<span>[^/]+)/events$")
 
 
 def make_event(session_id: str, n: int) -> dict:
@@ -45,6 +46,11 @@ class FakeScope:
         self.serve_spans = False
         self.application_ids: dict[str, str] = {}
         self.span_requests: list[httpx.Request] = []
+        # The events-of-a-span endpoint: span id -> the session it belongs to. A span not listed
+        # gets a 404; ``span_event_failures`` answers a span with the given failure instead.
+        self.span_sessions: dict[str, str] = {}
+        self.span_event_requests: list[httpx.Request] = []
+        self.span_event_failures: dict[str, httpx.Response | Exception] = {}
 
     def stored_by_kind(self, kind: str) -> list[dict]:
         """The stored items of one kind (one per session)."""
@@ -96,6 +102,21 @@ class FakeScope:
         }
         return httpx.Response(200, json={"spans": [span]})
 
+    def _span_events(self, request: httpx.Request, span_id: str) -> httpx.Response:
+        self.span_event_requests.append(request)
+        failure = self.span_event_failures.get(span_id)
+        if isinstance(failure, Exception):
+            raise failure
+        if failure is not None:
+            return failure
+        session_id = self.span_sessions.get(span_id)
+        if session_id is None:
+            return httpx.Response(404, json={"detail": "not found"})
+        events = [make_event(session_id, 1)][: int(request.url.params.get("limit", "1"))]
+        return httpx.Response(
+            200, json={"session_id": session_id, "events": events, "has_more": False}
+        )
+
     def __call__(self, request: httpx.Request) -> httpx.Response:
         if self.serve_spans and request.url.path.endswith("/spans"):
             return self._spans(request)
@@ -125,8 +146,11 @@ class FakeScope:
                 raise self.store_response
             item = self.stored_write(json.loads(request.content))
             return self.store_response or httpx.Response(200, json=item)
-        self.requests.append(request)
         raw_path = request.url.raw_path.split(b"?")[0].decode()
+        span_match = SPAN_PATH.match(raw_path)
+        if span_match:
+            return self._span_events(request, unquote(span_match["span"]))
+        self.requests.append(request)
         match = PATH.match(raw_path)
         assert match, f"unexpected path {raw_path}"
         session_id = unquote(match["sid"])

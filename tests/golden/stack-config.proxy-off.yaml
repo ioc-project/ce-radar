@@ -225,6 +225,7 @@ services:
     cap_drop:
       - ALL
     environment:
+      IOCCE_ALWAYS_BLOCK_AGENTS: ""
       IOCCE_CALLBACK_PATH: /callback
       IOCCE_CE_HOST: ioc-radar
       IOCCE_CE_NAME: ioc-radar
@@ -247,7 +248,6 @@ services:
       IOCCE_DETECTOR_SUSPICIOUS_LEAD: "1.25"
       IOCCE_DETECTOR_TIMEOUT_SECONDS: "600"
       IOCCE_ENABLE_NOTIFICATIONS: "true"
-      IOCCE_EVALUATE_DECISION: allow
       IOCCE_EVENT_INDEX_DELAY_SECONDS: "5"
       IOCCE_EVENTS_PAGE_SIZE: "500"
       IOCCE_GRPC_PORT: "50051"
@@ -263,6 +263,7 @@ services:
       IOCCE_RUNNING_SESSION_MAX_AGE_SECONDS: "86400"
       IOCCE_SCOPE_API_BASE_URL: http://ioc-analytics-api:8000
       IOCCE_SCOPE_VERIFY_TLS: "true"
+      IOCCE_SPAN_SESSION_CACHE_SIZE: "10000"
       IOCCE_STATE_CACHE_MAX_MIB: "256"
       OPENAI_API_KEY: ""
       OPENAI_BASE_URL: ""

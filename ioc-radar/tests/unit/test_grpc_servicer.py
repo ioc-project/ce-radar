@@ -11,6 +11,7 @@ from ioc_radar.config import Settings
 from ioc_radar.generated import ce_pb2
 from ioc_radar.grpc_server import CognitionEngineServicer
 from ioc_radar.metrics import Metrics
+from tests.unit.test_disposition import SESSION, Env
 from tests.unit.test_metrics import samples, val
 
 MARKER = "MARKER-7f3a9c"
@@ -57,33 +58,79 @@ def make_request() -> ce_pb2.EvaluateRequest:
     return request
 
 
-@pytest.mark.parametrize(
-    ("decision", "outcome"),
-    [("allow", ce_pb2.DECISION_ALLOW), ("deny", ce_pb2.DECISION_DENY)],
-)
-async def test_decision_follows_the_setting(decision, outcome):
-    servicer = CognitionEngineServicer(make_settings(evaluate_decision=decision), Metrics())
-    response = await servicer.Evaluate(make_request(), Context())
-    assert response.outcome == outcome
-    assert response.reason
-    assert response.trace_id == "0af7651916cd43dd8448eb211c80319c"
-    stamp = datetime.fromisoformat(response.timestamp)
-    assert stamp.tzinfo is not None and stamp.utcoffset().total_seconds() == 0
-    assert response.details["schema"] == "ioc-radar.v1"
-    assert response.details["configured_decision"] == decision
-
-
-async def test_default_decision_is_allow():
-    servicer = CognitionEngineServicer(make_settings(), Metrics())
+async def test_without_a_disposition_service_every_request_is_allowed():
+    metrics = Metrics()
+    servicer = CognitionEngineServicer(make_settings(), metrics)
     response = await servicer.Evaluate(make_request(), Context())
     assert response.outcome == ce_pb2.DECISION_ALLOW
+    assert response.reason == "ALLOW: not_configured"
+    assert response.trace_id == "0af7651916cd43dd8448eb211c80319c"
+    assert response.details["reason"] == "not_configured"
+    s = samples(metrics)
+    assert val(s, "evaluate_decisions_total", outcome="allow") == 1
+    assert val(s, "evaluation_reasons_total", reason="not_configured") == 1
 
 
-async def test_decisions_are_counted():
-    metrics = Metrics()
-    servicer = CognitionEngineServicer(make_settings(evaluate_decision="deny"), metrics)
-    await servicer.Evaluate(make_request(), Context())
-    assert val(samples(metrics), "evaluate_decisions_total", outcome="deny") == 1
+@pytest.fixture
+async def env():
+    e = Env()
+    yield e
+    await e.close()
+
+
+def llm_request(agent: str = "agent-0", **fields) -> ce_pb2.EvaluateRequest:
+    request = make_request()
+    request.protocol = ce_pb2.INTERACTION_PROTOCOL_LLM
+    request.source_agent_id = agent
+    request.session_id = SESSION
+    for name, value in fields.items():
+        setattr(request, name, value)
+    return request
+
+
+async def test_the_response_carries_the_decision_and_its_reason(env):
+    env.session()
+    env.output({0: "malicious", 1: "benign", 2: "suspicious"})
+    servicer = CognitionEngineServicer(make_settings(), env.metrics, env.service)
+    denied = await servicer.Evaluate(llm_request("agent-0"), Context())
+    assert denied.outcome == ce_pb2.DECISION_DENY
+    assert denied.reason == "DENY: verdict_malicious"
+    assert denied.details["schema"] == "ioc-radar.v1"
+    assert denied.details["reason"] == "verdict_malicious"
+    assert denied.details["verdict"] == "malicious"
+    assert denied.trace_id == "0af7651916cd43dd8448eb211c80319c"
+    stamp = datetime.fromisoformat(denied.timestamp)
+    assert stamp.tzinfo is not None and stamp.utcoffset().total_seconds() == 0
+    allowed = await servicer.Evaluate(llm_request("agent-1"), Context())
+    assert allowed.outcome == ce_pb2.DECISION_ALLOW
+    assert allowed.details["verdict"] == "benign"
+
+
+async def test_a_response_without_a_verdict_has_none_in_its_details(env):
+    servicer = CognitionEngineServicer(make_settings(), env.metrics, env.service)
+    response = await servicer.Evaluate(make_request(), Context())  # an MCP request
+    assert response.outcome == ce_pb2.DECISION_ALLOW
+    assert response.details["reason"] == "protocol_not_llm"
+    assert "verdict" not in response.details
+
+
+async def test_decisions_are_counted(env):
+    env.session()
+    env.output({0: "malicious"})
+    servicer = CognitionEngineServicer(make_settings(), env.metrics, env.service)
+    await servicer.Evaluate(llm_request("agent-0"), Context())
+    s = samples(env.metrics)
+    assert val(s, "evaluate_decisions_total", outcome="deny") == 1
+    assert val(s, "evaluation_reasons_total", reason="verdict_malicious") == 1
+
+
+async def test_the_decision_logic_never_logs_request_text(env, caplog):
+    env.session()
+    env.output({0: "malicious"})
+    servicer = CognitionEngineServicer(make_settings(), env.metrics, env.service)
+    with caplog.at_level(logging.DEBUG):
+        response = await servicer.Evaluate(llm_request("agent-0"), Context())
+    assert MARKER not in caplog.text and MARKER not in str(response)
 
 
 async def test_get_info_reports_casa_and_the_version():

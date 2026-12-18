@@ -80,8 +80,8 @@ def server_limits(limits):
     )
 
 
-def test_the_fields_are_the_four_per_session_tunables():
-    assert set(SESSION_FIELDS) == set(SERVER)
+def test_the_fields_are_the_four_per_session_tunables_and_the_always_block_list():
+    assert set(SESSION_FIELDS) == set(SERVER) | {"always_block_agents"}
 
 
 # ---- User Story 1 ----
@@ -326,3 +326,49 @@ async def test_no_session_or_application_id_is_a_metric_label():
     await resolver.resolve(client, "s1", [])
     text = generate_latest(metrics.registry).decode()
     assert MAS_A not in text and "s1" not in text.replace("session_settings", "")
+
+
+# ---- the always-block list (specs/2026-12-18-evaluate-agent-verdict, US4) ----
+
+
+async def test_the_session_copies_the_applications_agent_list():
+    store = FakeStore()
+    store.application_ids["s1"] = MAS_A
+    resolver, client, _, settings = build(store, always_block_agents=["from-server"])
+    await put_item(client, settings, MAS_A, {**ITEM, "always_block_agents": ["a", "b"]})
+    limits = await resolver.resolve(client, "s1", [])
+    assert limits.always_block_agents == frozenset({"a", "b"})
+    assert isinstance(limits.always_block_agents, frozenset)
+
+
+async def test_an_item_without_the_field_takes_the_server_list_without_complaint(caplog):
+    store = FakeStore()
+    store.application_ids["s1"] = MAS_A
+    resolver, client, metrics, settings = build(store, always_block_agents=["from-server"])
+    await put_item(client, settings, MAS_A, ITEM)
+    with caplog.at_level(logging.INFO):
+        limits = await resolver.resolve(client, "s1", [])
+    assert limits.always_block_agents == frozenset({"from-server"})
+    assert (limits.source, limits.reason) == ("application", "item")
+    assert "invalid" not in caplog.text
+
+
+async def test_an_unusable_list_falls_back_per_field_and_never_logs_its_value(caplog):
+    store = FakeStore()
+    store.application_ids["s1"] = MAS_A
+    resolver, client, metrics, settings = build(store, always_block_agents=["from-server"])
+    await put_item(client, settings, MAS_A, {**ITEM, "always_block_agents": "SECRET-AGENT"})
+    with caplog.at_level(logging.INFO):
+        limits = await resolver.resolve(client, "s1", [])
+    assert limits.always_block_agents == frozenset({"from-server"})
+    assert server_limits(limits) == (50, 10, 9, 60)  # the other fields still apply
+    assert (limits.source, limits.reason) == ("mixed", "invalid_value")
+    assert "always_block_agents" in caplog.text and "SECRET-AGENT" not in caplog.text
+
+
+async def test_no_application_gives_the_server_list():
+    store = FakeStore()
+    resolver, client, _, _ = build(store, always_block_agents=["from-server"])
+    limits = await resolver.resolve(client, "s1", [])
+    assert limits.always_block_agents == frozenset({"from-server"})
+    assert limits.source == "server"

@@ -21,6 +21,7 @@ from ioc_radar.belief_rogue_detector.contracts.input_trace import RoundInput
 from ioc_radar.config import Settings
 from ioc_radar.detection.cache import StateCache, state_size
 from ioc_radar.detection.mapping import MappingError, build_input
+from ioc_radar.disposition import OutputSignals
 from ioc_radar.mas_id import MasIdCache, StartSpan
 from ioc_radar.metrics import Metrics
 from ioc_radar.scope_api import ScopeApi
@@ -68,7 +69,9 @@ class DetectionService:
         ce_id: Callable[[], str | None],
         mas_ids: MasIdCache | None = None,
         app_config: ApplicationConfigRegistrar | None = None,
+        signals: OutputSignals | None = None,
     ) -> None:
+        self._signals = signals
         self._detector = detector
         self._settings = settings
         self._metrics = metrics
@@ -213,7 +216,7 @@ class DetectionService:
         # The history only ever affects itself: it never changes the outcome (a failed outcome
         # re-runs the detector, and each re-run would append the same result again).
         await self._update_history(client, ce_id, session_id, trace_id, start_span)
-        failed |= not await self._write(
+        stored = await self._write(
             client,
             ce_id,
             session_id,
@@ -222,6 +225,10 @@ class DetectionService:
             trace_id,
             start_span,
         )
+        if stored and self._signals is not None:
+            # A request of the gRPC service may be waiting for exactly this item.
+            self._signals.notify(session_id)
+        failed |= not stored
         return "failed" if failed else "ok"
 
     async def _update_history(

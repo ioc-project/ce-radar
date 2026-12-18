@@ -16,7 +16,7 @@ from ioc_radar.store_config import (
     parse_stored,
 )
 
-NINE = {
+TEN = {
     "check_interval_seconds",
     "check_timeout_seconds",
     "max_events_per_session",
@@ -26,32 +26,33 @@ NINE = {
     "running_session_max_age_seconds",
     "mas_id_cache_size",
     "state_cache_max_mib",
+    "always_block_agents",
 }
-SEVEN = NINE - {"mas_id_cache_size", "state_cache_max_mib"}
+EIGHT = TEN - {"mas_id_cache_size", "state_cache_max_mib"}
 
 
 def test_the_models_hold_exactly_the_listed_tunables():
-    assert set(ServerConfig.model_fields) == NINE == set(SERVER_FIELDS)
-    assert set(ApplicationConfig.model_fields) == SEVEN == set(APPLICATION_FIELDS)
+    assert set(ServerConfig.model_fields) == TEN == set(SERVER_FIELDS)
+    assert set(ApplicationConfig.model_fields) == EIGHT == set(APPLICATION_FIELDS)
 
 
 def test_every_stored_tunable_is_a_setting():
-    assert NINE <= set(Settings.model_fields)
+    assert TEN <= set(Settings.model_fields)
 
 
 def test_the_models_are_built_from_settings_values():
     settings = Settings(_env_file=None, scope_api_base_url="http://scope.test:8000")
     full = ServerConfig.from_settings(settings).model_dump()
-    assert set(full) == NINE
-    assert all(full[name] == getattr(settings, name) for name in NINE)
-    assert ApplicationConfig.from_settings(settings).model_dump() == {k: full[k] for k in SEVEN}
+    assert set(full) == TEN
+    assert all(full[name] == getattr(settings, name) for name in TEN)
+    assert ApplicationConfig.from_settings(settings).model_dump() == {k: full[k] for k in EIGHT}
 
 
 def test_a_complete_valid_item_is_usable_as_is():
     settings = Settings(_env_file=None, scope_api_base_url="http://scope.test:8000")
     stored = parse_stored(ServerConfig.from_settings(settings).model_dump(), SERVER_FIELDS)
     assert stored.well_formed and not stored.invalid and not stored.missing
-    assert set(stored.valid) == NINE
+    assert set(stored.valid) == TEN
 
 
 def test_extra_fields_are_ignored():
@@ -160,3 +161,50 @@ def test_an_unusable_blocking_rule_is_invalid(rule):
 
 def test_the_starting_rule_blocks_malicious_only():
     assert DEFAULT_ENFORCEMENT == {"block_verdicts": ["malicious"]}
+
+
+def test_application_fields_are_the_first_eight_of_the_server_fields():
+    assert APPLICATION_FIELDS == SERVER_FIELDS[:8]
+    assert "always_block_agents" in APPLICATION_FIELDS
+    assert "mas_id_cache_size" not in APPLICATION_FIELDS
+
+
+def test_a_stored_agent_list_is_usable_and_cleaned():
+    stored = parse_stored({"always_block_agents": [" a ", "b", "a"]}, APPLICATION_FIELDS)
+    assert stored.valid == {"always_block_agents": ["a", "b"]}
+
+
+@pytest.mark.parametrize(
+    "value", ["agent-1,agent-2", "agent-1", [1, 2], {"a": 1}, ["x" * 257], None, 5]
+)
+def test_an_unusable_stored_agent_list_is_invalid_for_that_field_only(value):
+    stored = parse_stored(
+        {"always_block_agents": value, "events_page_size": 10}, APPLICATION_FIELDS
+    )
+    assert stored.invalid == ("always_block_agents",)
+    assert stored.valid == {"events_page_size": 10}
+
+
+def test_the_stored_default_outranks_the_environment_value():
+    from ioc_radar.store_config import plan_default
+
+    settings = Settings(
+        _env_file=None,
+        scope_api_base_url="http://scope.test:8000",
+        always_block_agents=["from-env"],
+    )
+    plan = plan_default(settings, found=True, value={"always_block_agents": ["from-store"]})
+    assert plan.effective.always_block_agents == ["from-store"]
+    assert "always_block_agents" in plan.applied
+
+
+def test_a_default_without_the_field_is_completed_from_the_settings():
+    from ioc_radar.store_config import plan_default
+
+    settings = Settings(
+        _env_file=None,
+        scope_api_base_url="http://scope.test:8000",
+        always_block_agents=["from-env"],
+    )
+    plan = plan_default(settings, found=True, value={"check_interval_seconds": 5})
+    assert plan.write["always_block_agents"] == ["from-env"]

@@ -28,7 +28,6 @@ def test_defaults():
     assert s.ce_host == "localhost"
     assert s.ce_name == "ioc-radar"
     assert s.ce_version == metadata.version("ioc-radar")
-    assert s.evaluate_decision == "allow"
     assert s.enable_notifications is True
     assert s.notification_path == "/notification"
     assert s.default_ce_id == UUID("bbb8abd7-982b-4d07-908d-bc0204930d30")
@@ -53,23 +52,14 @@ def test_env_overrides(monkeypatch):
     monkeypatch.setenv("IOCCE_CFN_URL", "http://cfn.test:9002/")
     monkeypatch.setenv("IOCCE_GRPC_PORT", "6000")
     monkeypatch.setenv("IOCCE_CE_HOST", "ce.test")
-    monkeypatch.setenv("IOCCE_EVALUATE_DECISION", " DENY ")
     monkeypatch.setenv("IOCCE_ENABLE_NOTIFICATIONS", "false")
     monkeypatch.setenv("IOCCE_NOTIFICATION_PATH", "/hook")
     s = Settings(**BASE)
     assert s.cfn_url == "http://cfn.test:9002"
     assert s.grpc_port == 6000
     assert s.ce_host == "ce.test"
-    assert s.evaluate_decision == "deny"
     assert s.enable_notifications is False
     assert s.notification_path == "/hook"
-
-
-@pytest.mark.parametrize("value", ["maybe", "", "modify"])
-def test_evaluate_decision_accepts_only_allow_or_deny(value):
-    (line,) = errors(evaluate_decision=value)
-    assert line.startswith("IOCCE_EVALUATE_DECISION:")
-    assert value not in line.split(":", 1)[1] or value == ""
 
 
 @pytest.mark.parametrize(

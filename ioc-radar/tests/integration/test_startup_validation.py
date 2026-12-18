@@ -67,6 +67,8 @@ def test_valid_config_is_used_by_server_and_checker(monkeypatch, served):
     built = []
 
     class SpyChecker:
+        client = None  # the SCOPE client the disposition service shares
+
         def __init__(self, settings, state, **kw):
             built.append(settings)
 
@@ -144,6 +146,8 @@ def test_the_stored_default_outranks_the_environment_in_run(monkeypatch, served)
     built = []
 
     class SpyChecker:
+        client = None  # the SCOPE client the disposition service shares
+
         def __init__(self, settings, state, **kw):
             built.append(settings)
 
