@@ -2,8 +2,9 @@
 #  SPDX-License-Identifier: Apache-2.0
 """The ``ioc.ce.v1.CognitionEngine`` gRPC service CFN dials for enforcement decisions.
 
-``Evaluate`` returns the configured fixed decision. Only identifiers and enum names are logged:
-the intent, task, delegation and response text of a request is never logged or echoed.
+``Evaluate`` returns the configured fixed decision. Only identifiers, enum names and the ``extra``
+metadata map are logged: the intent, task, delegation and response text of a request is never
+logged or echoed.
 """
 
 from __future__ import annotations
@@ -30,6 +31,14 @@ class GrpcStartError(RuntimeError):
     """The gRPC server could not start; the message names the setting to change."""
 
 
+def _protocol_name(value: int) -> str:
+    """The protocol enum name; a value this build does not know is logged as its number."""
+    try:
+        return str(ce_pb2.InteractionProtocol.Name(value))
+    except ValueError:
+        return str(value)
+
+
 class CognitionEngineServicer(ce_pb2_grpc.CognitionEngineServicer):  # type: ignore[misc]
     def __init__(self, settings: Settings, metrics: Metrics) -> None:
         self._settings = settings
@@ -41,16 +50,28 @@ class CognitionEngineServicer(ce_pb2_grpc.CognitionEngineServicer):  # type: ign
         try:
             # %r escapes control characters in caller-supplied ids.
             logger.info(
-                "Evaluate: mas=%r source=%r destination=%r action_class=%s direction=%s "
-                "trace=%r span=%r session=%r",
+                "Evaluate: mas=%r source=%r destination=%r destination_id=%r application=%r "
+                "action_class=%s direction=%s protocol=%s policy_selection=%s policies=%d "
+                "trace=%r span=%r session=%r extra=%r",
                 request.mas_id,
                 request.source_agent_id,
                 request.destination_agent_id,
+                request.destination_id if request.HasField("destination_id") else None,
+                request.application_id if request.HasField("application_id") else None,
                 ce_pb2.ActionClass.Name(request.action_class),
                 ce_pb2.Direction.Name(request.direction),
+                _protocol_name(request.protocol),
+                # Status and count only: the policy JSON is never logged.
+                (
+                    repr(request.policy_selection.status)
+                    if request.HasField("policy_selection")
+                    else "absent"
+                ),
+                len(request.policy_selection.policies),
                 request.trace_id,
                 request.span_id,
                 request.session_id,
+                dict(sorted(request.extra.items())),
             )
             decision = self._settings.evaluate_decision
             deny = decision == "deny"
