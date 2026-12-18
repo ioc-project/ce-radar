@@ -13,7 +13,7 @@ syntax = "proto3";
 
 package ioc.ce.v1;
 
-option go_package = "github.com/cisco-eti/ioc-scale-cfn-svc/pkg/api/ce/v1;cev1";
+option go_package = "github.com/ioc-project/cognition-fabric/api/ce/v1;cev1";
 
 import "google/protobuf/struct.proto";
 
@@ -47,7 +47,8 @@ enum ActionClass {
   ACTION_CLASS_AGENT_RESPONSE = 3;   // Agent response
 }
 
-// Direction of the action being inspected
+// Request/reply phase of the caller/callee interaction. Source/destination
+// identify the initiating caller/callee for both phases; responses do not swap IDs.
 enum Direction {
   DIRECTION_UNSPECIFIED = 0;
   DIRECTION_REQUEST = 1;   // Request direction (before callee sees it)
@@ -114,18 +115,46 @@ message CheckResult {
 // Evaluate RPC
 // =============================================================================
 
+// InteractionProtocol classifies the interaction separately from action_class.
+enum InteractionProtocol {
+  INTERACTION_PROTOCOL_UNSPECIFIED = 0;
+  INTERACTION_PROTOCOL_LLM = 1;
+  INTERACTION_PROTOCOL_A2A = 2;
+  INTERACTION_PROTOCOL_MCP = 3;
+}
+
+// One selected assignment, including its complete Management PolicyRead JSON.
+// Exceptions are matched children of this root, with at most one level.
+message PolicyApplication {
+  string assignment_id = 1;
+  string coverage = 2; // any | request | response
+  google.protobuf.Struct policy = 3;
+  repeated PolicyApplication exceptions = 4;
+  string effect = 5; // allow | deny; exceptions always carry the opposite of their parent
+}
+
+// Presence distinguishes upgraded CFN selection from a legacy absent field.
+// An empty selection is authoritative; CEs must not load/filter all MAS policies.
+message PolicySelection {
+  string schema_version = 1; // "1"
+  string status = 2; // matched | none | protocol_unresolved
+  repeated PolicyApplication policies = 3;
+}
+
 // Request for the Evaluate RPC
 message EvaluateRequest {
   // Core identifiers
   string mas_id = 1;                  // MAS identifier (UUID)
   string source_agent_id = 2;         // Source agent identifier
-  string destination_agent_id = 3;    // Destination agent identifier
+  string destination_agent_id = 3 [deprecated = true]; // Legacy destination alias
   string trace_id = 4;                // W3C trace correlation ID
   string span_id = 18;                // Span ID for the specific operation within the trace
 
   // Action classification
   ActionClass action_class = 5;       // Type of action being evaluated
-  Direction direction = 6;            // REQUEST or RESPONSE direction
+  // CFN always assigns this field. Omitted/zero/unknown caller direction becomes
+  // UNSPECIFIED; CFN never infers it. Proto3 may omit the zero value on the wire.
+  Direction direction = 6;
 
   // Context for semantic checks
   string original_intent = 7;         // The input that opened the thread
@@ -147,6 +176,18 @@ message EvaluateRequest {
 
   // Additional metadata
   map<string, string> extra = 17;     // Additional headers/metadata
+  // CFN forwards a known explicit classification, or infers A2A/MCP for an
+  // omitted/zero caller value from the MAS destination inventory. An unresolved
+  // destination or unknown nonzero caller value remains unspecified.
+  InteractionProtocol protocol = 19;
+  // Agent, model endpoint or MCP server identity. Nonempty aliases must agree.
+  // CFN populates both names for compatibility with older CE binaries.
+  optional string destination_id = 20;
+  // Observe/SCOPE application identifier. CFN always sends the configured MAS
+  // application_id, or the canonical MAS UUID when unset or blank.
+  optional string application_id = 21;
+  // Always present from upgraded CFN, including when policies is empty.
+  PolicySelection policy_selection = 22;
 }
 
 // Response for the Evaluate RPC
