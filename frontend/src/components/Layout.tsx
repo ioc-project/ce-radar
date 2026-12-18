@@ -1,7 +1,13 @@
 import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { NavLink } from "react-router-dom";
-import { useApplication, useTraces } from "../hooks/useDetections";
+import { NavLink, useLocation } from "react-router-dom";
+import { appRule, EMPTY_RULES, useStoredRules } from "../blocking/rules";
+import { uniqueAgents, useRecordSessions } from "../blocking/runs";
+import {
+  useApplication,
+  useSessionBlocks,
+  useTraces,
+} from "../hooks/useDetections";
 import { Breadcrumbs, type Crumb } from "./Breadcrumbs";
 import { PageTitle } from "./PageTitle";
 
@@ -71,10 +77,26 @@ export function Layout({
   pageActions,
   isFullWidth = false,
 }: LayoutProps) {
-  const { traces } = useTraces();
-  const { application } = useApplication();
+  const { traces, loading } = useTraces();
+  const { application, error: applicationError } = useApplication();
+  const storedRules = useStoredRules().data;
+  const rules = storedRules?.rules ?? EMPTY_RULES;
+  const { blocks } = useSessionBlocks();
+  // A new session runs under the rule in force on its app now: recorded only
+  // once the rules are read, or it would keep "no rule" for good.
+  useRecordSessions(
+    traces,
+    !loading &&
+      storedRules !== undefined &&
+      (application !== undefined || applicationError !== null),
+    application ? appRule(application.id, rules) : rules.general,
+  );
+  const blockedCount = uniqueAgents([...blocks.values()]).length;
   // Our cognition engine's application, once the management plane has it.
   const applications = application ? 1 : 0;
+  const { pathname } = useLocation();
+  const blockingOpen =
+    pathname === "/blocked-agents" || pathname === "/blocking-rules";
 
   return (
     <div className="ioc-shell flex min-h-screen flex-col">
@@ -95,6 +117,17 @@ export function Layout({
               Investigations
               <span className="ioc-faint ml-1 text-[11px] font-light leading-4">
                 {traces.length}
+              </span>
+            </NavLink>
+            <NavLink
+              to="/blocked-agents"
+              className={() =>
+                `ioc-nav-link ${blockingOpen ? "ioc-nav-link-active" : ""}`
+              }
+            >
+              Blocked agents
+              <span className="ioc-faint ml-1 text-[11px] font-light leading-4">
+                {blockedCount}
               </span>
             </NavLink>
           </nav>

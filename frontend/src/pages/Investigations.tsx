@@ -10,9 +10,14 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { DetectorBadge } from "../components/DetectorBadge";
 import { FilterDropdown } from "../components/FilterDropdown";
 import { Layout } from "../components/Layout";
+import { BlockingRuleChip } from "../components/BlockingRules";
 import { AgentVerdictsCell, tracePath } from "../components/TraceTable";
 import { VerdictBadge } from "../components/VerdictBadge";
-import { useApplication, useTraces } from "../hooks/useDetections";
+import {
+  useApplication,
+  useSessionBlocks,
+  useTraces,
+} from "../hooks/useDetections";
 import { formatTraceDate, traceVerdict } from "../utils/portfolio";
 
 const PAGE_SIZE = 10;
@@ -26,6 +31,7 @@ const PAGE_SIZE = 10;
 export function Investigations() {
   const { traces, loading, error } = useTraces();
   const { application } = useApplication();
+  const { blocks } = useSessionBlocks();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [search, setSearch] = useState(() => searchParams.get("q") ?? "");
@@ -41,6 +47,7 @@ export function Investigations() {
   const appName = application?.name ?? "Application";
   const query = search.trim().toLowerCase();
   const filtered = traces.filter(({ traceId, latest }) => {
+    const verdict = blocks.get(traceId)?.status ?? traceVerdict(latest, null);
     if (
       query &&
       !traceId.toLowerCase().includes(query) &&
@@ -49,7 +56,7 @@ export function Investigations() {
       return false;
     }
     if (appFilter && appFilter !== appId) return false;
-    if (verdictFilter && traceVerdict(latest) !== verdictFilter) return false;
+    if (verdictFilter && verdict !== verdictFilter) return false;
     return true;
   });
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
@@ -169,20 +176,32 @@ export function Investigations() {
                   <table className="w-full table-auto">
                     <thead>
                       <tr className="ioc-hairline border-b">
-                        {["Application", "Investigation", "Date", "Verdict", "Agents", "Detector", "Model"].map(
-                          (heading) => (
-                            <th key={heading} className="ioc-th">
-                              {heading}
-                            </th>
-                          ),
-                        )}
+                        {[
+                          "Application",
+                          "Investigation",
+                          "Date",
+                          "Verdict",
+                          "Agents",
+                          "Detector",
+                          "Model",
+                        ].map((heading) => (
+                          <th key={heading} className="ioc-th">
+                            {heading}
+                          </th>
+                        ))}
                       </tr>
                     </thead>
                     <tbody className="ioc-hairline divide-y divide-[color:var(--ioc-glass-border)]">
                       {shown.map(({ traceId, latest, timestamp }, index) => {
                         const link = tracePath(traceId);
+                        const block = blocks.get(traceId);
+                        const rule = block?.rule ?? null;
                         return (
-                          <tr key={traceId} className="ioc-click-row" onClick={() => navigate(link)}>
+                          <tr
+                            key={traceId}
+                            className="ioc-click-row"
+                            onClick={() => navigate(link)}
+                          >
                             {index === 0 ? (
                               <th
                                 scope="rowgroup"
@@ -192,23 +211,35 @@ export function Investigations() {
                                 {appName}
                               </th>
                             ) : null}
-                            <td className="ioc-fg min-w-0 px-4 py-3.5 text-[13px] font-light leading-5">
-                              <Link
-                                to={link}
-                                onClick={(event) => event.stopPropagation()}
-                                className="ioc-link wrap-break-word"
-                              >
-                                {traceId}
-                              </Link>
+                            <td className="ioc-fg ioc-inv-name min-w-0 px-4 py-3.5 text-[13px] font-light">
+                              <span className="ioc-inv-name-row">
+                                <Link
+                                  to={link}
+                                  onClick={(event) => event.stopPropagation()}
+                                  className="ioc-link ioc-inv-name-text wrap-break-word"
+                                >
+                                  {traceId}
+                                </Link>
+                                {rule ? (
+                                  <BlockingRuleChip
+                                    rule={rule}
+                                    appId={appId || null}
+                                    iconOnly
+                                  />
+                                ) : null}
+                              </span>
                             </td>
                             <td className="ioc-copy px-4 py-3.5 text-xs tabular-nums">
                               {formatTraceDate(timestamp)}
                             </td>
                             <td className="px-4 py-3.5">
-                              <VerdictBadge verdict={traceVerdict(latest)} />
+                              <VerdictBadge verdict={block?.status ?? null} />
                             </td>
-                            <td className="px-4 py-3.5">
-                              <AgentVerdictsCell latest={latest} />
+                            <td className="whitespace-nowrap px-4 py-3.5">
+                              <AgentVerdictsCell
+                                latest={latest}
+                                blocked={block?.blocked}
+                              />
                             </td>
                             <td className="px-4 py-3.5">
                               <DetectorBadge />

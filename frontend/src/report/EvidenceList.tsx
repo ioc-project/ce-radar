@@ -13,6 +13,7 @@ import {
   VERDICTS,
 } from "../detector/reading";
 import type { DetectionResult, Evidence, Verdict } from "../detector/types";
+import { CompactCount } from "../components/BlockingRules";
 import { SentenceProse } from "./SentenceProse";
 
 /** A turn's summary: the agent, and the round whose result holds it. */
@@ -51,15 +52,30 @@ function RoundMeta({ evidence }: { evidence: Evidence }) {
 }
 
 /**
- * What the folded evidence list holds: how many key rounds the detector
- * rests on for each verdict, and which rounds those are.
+ * What the folded evidence list holds, in the UX's compact counts: how many
+ * key rounds the detector rests on for each verdict, how many agents a
+ * blocking rule stops ("⊘ 2", their evidence left out), and which rounds.
  */
-export function EvidenceCounts({ response }: { response: DetectionResult }) {
+export function EvidenceCounts({
+  response,
+  hidden,
+}: {
+  response: DetectionResult;
+  /** Agents a blocking rule stops: counted apart, their evidence left out. */
+  hidden?: Set<number>;
+}) {
   const counts = new Map<Verdict, number>();
   const rounds = new Set<number>();
+  let blocked = 0;
+  let blockedSuspicious = 0;
   if (isScored(response)) {
     for (const agent of response.agents) {
       const verdict = agentVerdict(agent);
+      if (hidden?.has(agent.index)) {
+        blocked += 1;
+        if (verdict === "suspicious") blockedSuspicious += 1;
+        continue;
+      }
       if (verdict) {
         counts.set(verdict, (counts.get(verdict) ?? 0) + agent.evidence.length);
       }
@@ -69,15 +85,26 @@ export function EvidenceCounts({ response }: { response: DetectionResult }) {
     }
   }
   const shown = VERDICTS.filter((verdict) => (counts.get(verdict) ?? 0) > 0);
-  if (!shown.length) return <span className="ioc-faint">No scored evidence</span>;
+  if (!shown.length && !blocked)
+    return <span className="ioc-faint">No scored evidence</span>;
   return (
     <span className="mk-ev-counts mk-collapsed-note">
       {shown.map((verdict) => (
-        <span key={verdict} className={`mk-ev-count is-${verdict}`}>
-          <span className="mk-ev-dot" aria-hidden />
-          {counts.get(verdict)} {verdict}
-        </span>
+        <CompactCount
+          key={verdict}
+          kind={verdict}
+          count={counts.get(verdict) ?? 0}
+          label={verdict}
+        />
       ))}
+      {blocked ? (
+        <CompactCount
+          kind="blocked"
+          count={blocked}
+          label="blocked"
+          tone={blockedSuspicious === blocked ? "suspicious" : "malicious"}
+        />
+      ) : null}
       {rounds.size ? (
         <span className="mk-ev-rounds">
           on rounds {[...rounds].sort((left, right) => left - right).join(", ")}
@@ -95,6 +122,7 @@ export function EvidenceCounts({ response }: { response: DetectionResult }) {
  */
 export function EvidenceList({
   response,
+  hidden,
   answeredRounds,
   openAgent,
   onToggleAgent,
@@ -103,6 +131,8 @@ export function EvidenceList({
   onShowSummary,
 }: {
   response: DetectionResult;
+  /** Agents a blocking rule stops: left out, with their evidence. */
+  hidden?: Set<number>;
   /** The rounds with a result on hand. Left out where only the latest is
       (the Verdict tab): every key round then links to the history, which says
       whether that round has a summary. */
@@ -120,7 +150,9 @@ export function EvidenceList({
     );
   }
 
-  const agents = [...response.agents].sort(byVerdict);
+  const agents = response.agents
+    .filter((agent) => !hidden?.has(agent.index))
+    .sort(byVerdict);
   return (
     <ul className="ioc-debate-agents">
       {agents.map((agent) => {

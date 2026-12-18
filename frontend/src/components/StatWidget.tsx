@@ -273,8 +273,8 @@ export function StatWidget({
       }`}
     >
       <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="ioc-kicker inline-flex items-center gap-1">
+        <div className="min-w-0">
+          <p className="ioc-kicker ioc-stat-label inline-flex items-center gap-1">
             {label}
             {clickable ? (
               <LuArrowUpRight

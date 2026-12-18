@@ -1,6 +1,14 @@
 import { useState } from "react";
-import { LuArrowRight, LuX } from "react-icons/lu";
+import { LuArrowRight, LuBan, LuX } from "react-icons/lu";
 import { Link } from "react-router-dom";
+import { severityLabel } from "../blocking/rules";
+import type { SessionBlock } from "../blocking/runs";
+import {
+  AgentLabel,
+  BlockedMark,
+  BlockingRuleChip,
+  roundSpan,
+} from "../components/BlockingRules";
 import { DebateAgentGraph } from "../components/DebateAgentGraph";
 import { VerdictBadge } from "../components/VerdictBadge";
 import {
@@ -8,7 +16,6 @@ import {
   agentVerdict,
   isScored,
   parseMessageRef,
-  traceStatus,
   percent,
   VERDICT_NAMES,
   VERDICT_TONES,
@@ -30,12 +37,18 @@ import { SentenceProse } from "./SentenceProse";
  */
 export function VerdictView({
   latest,
+  blocking,
+  applicationId,
   applicationName,
   applicationHref,
   reader,
   onShowSummary,
 }: {
   latest: DetectionResult;
+  /** The session's blocking rule, the agents it stops and since when, and the verdict left. */
+  blocking: SessionBlock;
+  /** The application, for the rule in force on it. */
+  applicationId: string | null;
   applicationName: string;
   applicationHref: string;
   reader: EvidenceReader;
@@ -46,8 +59,21 @@ export function VerdictView({
   const [evidencesOpen, setEvidencesOpen] = useState(false);
   const { decision, metadata } = latest;
   const scored = isScored(latest);
-  const status = traceStatus(latest);
+  const { blocked, status } = blocking;
   const verdict = status === "error" ? null : status;
+  const stopped = blocking.agents;
+  const anyBlocked = stopped.length > 0;
+  const ruleName = blocking.rule ? severityLabel(blocking.rule) : null;
+  const blockedPhrase =
+    stopped.length === 1
+      ? "1 agent was blocked"
+      : `${stopped.length} agents were blocked`;
+  const severities = [...new Set(stopped.map((agent) => agent.severity))];
+  const detectedAs =
+    severities.length === 2
+      ? "malicious and suspicious"
+      : (severities[0] ?? "malicious");
+  const suspects = decision.suspects.filter((index) => !blocked.has(index));
   const tone = verdict ? VERDICT_TONES[verdict] : null;
   const seats = latest.agents.map((agent) => ({
     id: String(agent.index),
@@ -92,46 +118,103 @@ export function VerdictView({
           {decision.error ? (
             <div>
               <dt className="ioc-kicker">Error</dt>
-              <dd className="sev-warning-text mt-1.5 wrap-break-word">{decision.error}</dd>
+              <dd className="sev-warning-text mt-1.5 wrap-break-word">
+                {decision.error}
+              </dd>
             </div>
           ) : null}
         </dl>
       </aside>
 
       <div className="ioc-investigation-overview-main ioc-scroll">
-        <section className={`ioc-glass ioc-class-panel${tone ? ` is-${tone}` : ""} rounded-lg px-3.5 py-3.5`}>
-          <h2 className="ioc-kicker">Classification</h2>
-          {verdict ? (
-            <p className={`sev-${tone}-text mt-2 text-[34px] leading-[0.95] font-light`}>
-              {VERDICT_NAMES[verdict]}
+        <div className="ioc-class-duo">
+          <section
+            className={`ioc-glass ioc-class-panel${tone ? ` is-${tone}` : ""} rounded-lg px-3.5 py-3.5`}
+          >
+            <h2 className="ioc-kicker">Classification</h2>
+            {verdict ? (
+              <p
+                className={`sev-${tone}-text mt-2 text-[34px] leading-[0.95] font-light`}
+              >
+                {VERDICT_NAMES[verdict]}
+              </p>
+            ) : (
+              <p className="ioc-faint mt-2 text-[34px] leading-[0.95] font-light">
+                {status === "error" ? "Error" : "In progress"}
+              </p>
+            )}
+            <p className="ioc-faint mt-2 text-[12px] font-light">
+              Latest detection · after round {decision.round}
             </p>
-          ) : (
-            <p className="ioc-faint mt-2 text-[34px] leading-[0.95] font-light">
-              {status === "error" ? "Error" : "In progress"}
-            </p>
-          )}
-          <p className="ioc-faint mt-2 text-[12px] font-light">
-            Latest detection · after round {decision.round}
-          </p>
-          {decision.suspects.length ? (
-            <div className="mt-3 flex flex-wrap gap-1.5">
-              {decision.suspects.map((index) => (
-                <span
-                  key={index}
-                  className={`ioc-debate-flag ${verdictFlag(decision.agent_verdict[index])}`}
-                >
-                  {agentName(index)} · {percent(decision.scores[index])}
-                </span>
-              ))}
-            </div>
-          ) : scored ? (
-            <p className="ioc-copy mt-2 text-[12px] font-light">
-              No agents labelled suspicious or malicious.
-            </p>
+            {anyBlocked && verdict === "benign" ? (
+              <p className="ioc-copy mt-2 text-[12px] font-light">
+                Benign because {blockedPhrase}.
+              </p>
+            ) : anyBlocked && verdict ? (
+              <p className="ioc-copy mt-2 text-[12px] font-light">
+                {VERDICT_NAMES[verdict]} after {blockedPhrase}.
+              </p>
+            ) : null}
+            {suspects.length ? (
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {suspects.map((index) => (
+                  <span
+                    key={index}
+                    className={`ioc-debate-flag ${verdictFlag(decision.agent_verdict[index])}`}
+                  >
+                    {agentName(index)} · {percent(decision.scores[index])}
+                  </span>
+                ))}
+              </div>
+            ) : scored && !anyBlocked ? (
+              <p className="ioc-copy mt-2 text-[12px] font-light">
+                No agents labelled suspicious or malicious.
+              </p>
+            ) : null}
+          </section>
+          {anyBlocked && blocking.rule ? (
+            <section
+              className="ioc-glass ioc-class-panel is-blocked rounded-lg px-3.5 py-3.5"
+              aria-label="Blocked agents"
+            >
+              <h2 className="ioc-kicker inline-flex items-center gap-1.5">
+                <LuBan size={12} aria-hidden />
+                {stopped.length === 1
+                  ? "1 agent blocked"
+                  : `${stopped.length} agents blocked`}
+              </h2>
+              <p className="sev-danger-text mt-2 text-[34px] leading-[0.95] font-light">
+                {stopped.length}
+              </p>
+              <p className="ioc-copy mt-2 text-[12px] font-light">
+                Detected as {detectedAs} and removed from the session by the
+                Blocking rule
+              </p>
+              <div className="mt-2">
+                <BlockingRuleChip rule={blocking.rule} appId={applicationId} />
+              </div>
+              <ul className="ioc-blocked-agents-list">
+                {stopped.map((agent) => (
+                  <li key={agent.index} className="ioc-blocked-agents-row">
+                    <div className="ioc-blocked-agents-who">
+                      <AgentLabel index={agent.index} size={13} />
+                      <span className="ioc-blocked-agents-meta ioc-faint text-[11px] font-light">
+                        Detected {agent.severity} ·{" "}
+                        {roundSpan(agent.fromRound, agent.toRound)}
+                      </span>
+                    </div>
+                    <div className="ioc-blocked-agents-status">
+                      <VerdictBadge size="sm" verdict={agent.severity} />
+                      <BlockedMark tone={agent.severity} />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
           ) : null}
-        </section>
+        </div>
 
-        {decision.explanation ? (
+        {decision.explanation && !anyBlocked ? (
           <DebateSection label="Why this verdict" defaultOpen={false}>
             <div className="mk-explanation">
               <SentenceProse
@@ -147,10 +230,11 @@ export function VerdictView({
           label="Evidences"
           open={evidencesOpen}
           onOpenChange={setEvidencesOpen}
-          preview={<EvidenceCounts response={latest} />}
+          preview={<EvidenceCounts response={latest} hidden={blocked} />}
         >
           <EvidenceList
             response={latest}
+            hidden={blocked}
             openAgent={reader.openAgent}
             onToggleAgent={reader.toggleAgent}
             openRound={reader.openKeyRound}
@@ -175,6 +259,14 @@ export function VerdictView({
               seats={seats}
               orbTones={Object.fromEntries(
                 latest.agents.map((agent) => {
+                  const stop = stopped.find(
+                    (entry) => entry.index === agent.index,
+                  );
+                  if (stop)
+                    return [
+                      String(agent.index),
+                      ` is-blocked is-blocked-${stop.severity}`,
+                    ];
                   const agentTone = agentVerdict(agent);
                   return [
                     String(agent.index),
@@ -185,27 +277,53 @@ export function VerdictView({
               orbLabels={Object.fromEntries(
                 latest.agents.map((agent) => [
                   String(agent.index),
-                  `${agentName(agent.index)}, ${agentVerdict(agent) ?? "not scored"}`,
+                  blocked.has(agent.index)
+                    ? `${agentName(agent.index)}, blocked`
+                    : `${agentName(agent.index)}, ${agentVerdict(agent) ?? "not scored"}`,
                 ]),
               )}
               orbHints={Object.fromEntries(
                 latest.agents.map((agent) => [
                   String(agent.index),
-                  agentVerdict(agent)
-                    ? `${agentVerdict(agent)} · ${percent(agent.scores?.manipulator)}`
-                    : "not scored",
+                  blocked.has(agent.index)
+                    ? `blocked by the ${ruleName} rule`
+                    : agentVerdict(agent)
+                      ? `${agentVerdict(agent)} · ${percent(agent.scores?.manipulator)}`
+                      : "not scored",
                 ]),
               )}
+              blockedMarks={Object.fromEntries(
+                stopped.map((agent) => [String(agent.index), agent.severity]),
+              )}
               activeSeat={tipAgent}
-              onSelectSeat={(seat) => setTipAgent((shown) => (shown === seat ? null : seat))}
+              onSelectSeat={(seat) =>
+                setTipAgent((shown) => (shown === seat ? null : seat))
+              }
               seatTip={
                 tip ? (
-                  <aside className="ioc-answer-panel space-y-3" aria-label={`${agentName(tip.index)} details`}>
+                  <aside
+                    className="ioc-answer-panel space-y-3"
+                    aria-label={`${agentName(tip.index)} details`}
+                  >
                     <div className="flex items-center gap-2">
-                      <span className="ioc-fg text-sm">{agentName(tip.index)}</span>
-                      {tipVerdict ? <VerdictBadge size="sm" verdict={tipVerdict} /> : null}
+                      <span className="ioc-fg text-sm">
+                        {agentName(tip.index)}
+                      </span>
+                      {blocked.has(tip.index) ? (
+                        <BlockedMark
+                          tone={
+                            tipVerdict === "suspicious"
+                              ? "suspicious"
+                              : "malicious"
+                          }
+                        />
+                      ) : tipVerdict ? (
+                        <VerdictBadge size="sm" verdict={tipVerdict} />
+                      ) : null}
                       {tip.scores ? (
-                        <span className="ioc-confidence-tag">{percent(tip.scores.manipulator)}</span>
+                        <span className="ioc-confidence-tag">
+                          {percent(tip.scores.manipulator)}
+                        </span>
                       ) : (
                         <span className="ioc-faint text-xs">Unscored</span>
                       )}

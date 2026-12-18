@@ -1,13 +1,26 @@
 # RADAR detection UI
 
 Web UI for the RADAR rogue-agent detector. For each session of a multi-agent application it shows every agent's
-verdict (benign, suspicious, malicious), why, and how the scores changed round by round. Read only; pages refresh
-every 10 seconds.
+verdict (benign, suspicious, malicious), why, and how the scores changed round by round. Pages refresh every 10
+seconds. It writes only the blocking rules (below).
 
 - **Applications**: the application the detector watches, with its sessions.
 - **Investigations**: every session, with search and filters.
 - **Investigation**: one session. *Verdict*: the latest result, its evidence and the agent graph.
   *Analyze History*: the scores round by round and the summaries the detector read.
+- **Blocking rules** (button in the page headers): which verdicts block agents, in general and per app. The rules
+  live only in the cognition store, never in the browser: the page reads them on every visit (the other pages
+  poll them), changes stay on the page until **Save** writes them (**Discard** drops them), and leaving with
+  unsaved changes asks first. They are `value.enforcement = {"block_verdicts": [...]}` (a subset of
+  `["suspicious", "malicious"]`, `[]` blocks nothing) of RADAR's config items (`ioc.ce.radar.config`): the item
+  `default` holds the general rule, the app's item (key = MAS id, `metadata.mas_id`) its own; no `enforcement`
+  there = the general rule applies. Contract: `spec/radar-config.schema.yaml`; code: `src/blocking/store.ts`. Save
+  writes only what you changed since the page read the rules (a rule changed elsewhere meanwhile is kept), each
+  item written back whole (RADAR's tunables and metadata unchanged); a missing app item is created as RADAR does. RADAR does not act on `enforcement` yet. Check the store with
+  `make stack-store-list STORE_ITEM=config LIST_FORMAT=json`. A session takes the rule in force when the
+  browser first sees it (earlier sessions stay as they were): its blocked agents are listed in **Blocked agents**,
+  and left out of its verdict and evidence. "Round X to Y" is the first stored result that flagged the agent (its
+  history is read for that) to the latest. The agents still run: nothing is enforced yet.
 
 ## Run
 

@@ -1,0 +1,79 @@
+#  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+#  SPDX-License-Identifier: Apache-2.0
+# RADAR's configuration items in the cognition store (namespace `<prefix>.config`, default
+# `ioc.ce.radar.config`; one item per key, the store replaces an item on a repeated namespace/key).
+# Item envelope (ce_id, namespace, key, value, metadata): spec/cognition-store.openapi.yaml.
+#
+# - key `default`: the server-wide tunables (#86) and the general blocking rule;
+# - key `<mas_id>` (metadata.mas_id = the same id): an application's tunables (#86, read per new
+#   session since #87) and its own blocking rule.
+#
+# Tunables: owned by RADAR (specs/2026-12-15-cognition-store-config/data-model.md, constraints of
+# ioc_radar.config.Settings). `enforcement`: written by the detection UI (src/blocking/store.ts);
+# RADAR keeps it but does not act on it yet. Other keys may exist and must be kept on a rewrite.
+$schema: https://json-schema.org/draft/2020-12/schema
+$id: radar-config
+title: RADAR configuration item value
+$defs:
+  enforcement:
+    description: >-
+      Which detector verdicts block an agent. `[]` blocks nothing. In an application item it
+      overrides the general rule of `default`; no `enforcement` there means the general rule
+      applies.
+    type: object
+    required: [block_verdicts]
+    additionalProperties: false
+    properties:
+      block_verdicts:
+        type: array
+        uniqueItems: true
+        items:
+          enum: [suspicious, malicious]
+  applicationTunables:
+    type: object
+    properties:
+      check_interval_seconds: {type: number, exclusiveMinimum: 0}
+      check_timeout_seconds: {type: number, exclusiveMinimum: 0}
+      max_events_per_session: {type: integer, exclusiveMinimum: 0}
+      max_ended_sessions: {type: integer, exclusiveMinimum: 0}
+      events_page_size: {type: integer, minimum: 2, maximum: 1000}
+      event_index_delay_seconds: {type: number, minimum: 0}
+      running_session_max_age_seconds: {type: number, exclusiveMinimum: 0}
+  default:
+    title: Value of the item `default`
+    allOf:
+      - $ref: "#/$defs/applicationTunables"
+    type: object
+    properties:
+      mas_id_cache_size: {type: integer, minimum: 1}
+      state_cache_max_mib: {type: number, exclusiveMinimum: 0}
+      enforcement: {$ref: "#/$defs/enforcement"}
+  application:
+    title: Value of an item keyed by a MAS id
+    allOf:
+      - $ref: "#/$defs/applicationTunables"
+    type: object
+    properties:
+      enforcement: {$ref: "#/$defs/enforcement"}
+anyOf:
+  - $ref: "#/$defs/default"
+  - $ref: "#/$defs/application"
+examples:
+  - enforcement: {block_verdicts: [malicious]}
+    check_interval_seconds: 30.0
+    check_timeout_seconds: 10.0
+    max_events_per_session: 10000
+    max_ended_sessions: 1000
+    events_page_size: 500
+    event_index_delay_seconds: 5.0
+    running_session_max_age_seconds: 86400.0
+    mas_id_cache_size: 1024
+    state_cache_max_mib: 256.0
+  - enforcement: {block_verdicts: [suspicious, malicious]}
+    check_interval_seconds: 30.0
+    check_timeout_seconds: 10.0
+    max_events_per_session: 10000
+    max_ended_sessions: 1000
+    events_page_size: 500
+    event_index_delay_seconds: 5.0
+    running_session_max_age_seconds: 86400.0

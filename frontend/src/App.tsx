@@ -1,14 +1,16 @@
 import { useEffect } from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import {
-  BrowserRouter,
+  createBrowserRouter,
   Navigate,
-  Route,
-  Routes,
+  Outlet,
+  RouterProvider,
   useLocation,
 } from "react-router-dom";
 import { ApplicationDetail } from "./pages/ApplicationDetail";
 import { Applications } from "./pages/Applications";
+import { BlockedAgents } from "./pages/BlockedAgents";
+import { BlockingRules } from "./pages/BlockingRules";
 import { InvestigationDetail } from "./pages/InvestigationDetail";
 import { Investigations } from "./pages/Investigations";
 import { queryClient } from "./query/client";
@@ -35,22 +37,36 @@ function ScrollToTop() {
   return null;
 }
 
+function Root() {
+  return (
+    <>
+      <ScrollToTop />
+      <Outlet />
+    </>
+  );
+}
+
+// A data router: the blocking rules page needs it to hold a navigation away
+// from unsaved changes (useBlocker).
+const router = createBrowserRouter([
+  {
+    element: <Root />,
+    children: [
+      { path: "/applications", element: <Applications /> },
+      { path: "/applications/:id", element: <ApplicationDetail /> },
+      { path: "/investigations", element: <Investigations /> },
+      { path: "/investigations/:traceId", element: <InvestigationDetail /> },
+      { path: "/blocked-agents", element: <BlockedAgents /> },
+      { path: "/blocking-rules", element: <BlockingRules /> },
+      { path: "*", element: <Navigate to="/applications" replace /> },
+    ],
+  },
+]);
+
 export function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <ScrollToTop />
-        <Routes>
-          <Route path="/applications" element={<Applications />} />
-          <Route path="/applications/:id" element={<ApplicationDetail />} />
-          <Route path="/investigations" element={<Investigations />} />
-          <Route
-            path="/investigations/:traceId"
-            element={<InvestigationDetail />}
-          />
-          <Route path="*" element={<Navigate to="/applications" replace />} />
-        </Routes>
-      </BrowserRouter>
+      <RouterProvider router={router} />
     </QueryClientProvider>
   );
 }

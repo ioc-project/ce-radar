@@ -1,10 +1,20 @@
 import { LuArrowLeft } from "react-icons/lu";
 import { useNavigate, useParams } from "react-router-dom";
+import { appRule, useBlockingRules } from "../blocking/rules";
+import { uniqueAgents } from "../blocking/runs";
+import {
+  BlockingRulesCta,
+  RuleAppliedCluster,
+} from "../components/BlockingRules";
 import { DebateAgentGraph } from "../components/DebateAgentGraph";
 import { Layout } from "../components/Layout";
 import { TraceTable } from "../components/TraceTable";
 import { agentName } from "../detector/reading";
-import { useApplication, useTraces } from "../hooks/useDetections";
+import {
+  useApplication,
+  useSessionBlocks,
+  useTraces,
+} from "../hooks/useDetections";
 
 /**
  * One application, as the demo shows it: its name and description, its
@@ -17,6 +27,8 @@ export function ApplicationDetail() {
   const { traces, loading, error } = useTraces();
   const app = useApplication();
   const application = app.application;
+  const rules = useBlockingRules();
+  const { blocks } = useSessionBlocks();
   const message = loading
     ? "Loading application..."
     : error
@@ -51,38 +63,60 @@ export function ApplicationDetail() {
     name: agentName(index),
   }));
 
-  return (
-    <Layout pageTitle={application.name}>
-      <div className="flex flex-col gap-7 py-4">
-        <div className="flex flex-col items-start gap-4 md:grid md:grid-cols-[minmax(0,1fr)_17rem_minmax(0,1fr)] md:items-center">
-          <div className="min-w-0 max-w-[26rem]">
-            <button
-              type="button"
-              onClick={() => navigate("/applications")}
-              className="ioc-back mb-3"
-            >
-              <LuArrowLeft size={14} />
-              Applications
-            </button>
-            <h1 className="ioc-title text-3xl">{application.name}</h1>
-            {application.description ? (
-              <p className="ioc-copy mt-3 text-[15px]">{application.description}</p>
-            ) : null}
-          </div>
-          {seats.length ? (
-            <figure className="ioc-application-agent-star w-full max-w-[17rem] self-center">
-              <DebateAgentGraph
-                seats={seats}
-                ariaLabel={seats.map((seat) => seat.name).join(". ")}
-              />
-              <figcaption className="ioc-faint mt-1 text-center text-[11px] font-light">
-                {seats.length} agents
-              </figcaption>
-            </figure>
-          ) : null}
-        </div>
+  const rule = appRule(application.id, rules);
+  const blockedAgents = uniqueAgents([...blocks.values()]);
 
-        <TraceTable traces={traces} />
+  return (
+    <Layout
+      breadcrumbs={[
+        { label: "Applications", to: "/applications" },
+        { label: application.name },
+      ]}
+    >
+      <div className="flex flex-col gap-7 py-4">
+        <div>
+          <button
+            type="button"
+            onClick={() => navigate("/applications")}
+            className="ioc-back mb-3"
+          >
+            <LuArrowLeft size={14} />
+            Applications
+          </button>
+          <div className="ioc-blocking-cta-row flex w-full items-start justify-between gap-4">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-3">
+                <h1 className="ioc-title text-3xl">{application.name}</h1>
+                {rule ? (
+                  <RuleAppliedCluster
+                    rule={rule}
+                    appId={application.id}
+                    agents={blockedAgents}
+                  />
+                ) : null}
+              </div>
+              {application.description ? (
+                <p className="ioc-copy mt-3 max-w-2xl text-[15px]">
+                  {application.description}
+                </p>
+              ) : null}
+            </div>
+            <BlockingRulesCta />
+          </div>
+        </div>
+        {seats.length ? (
+          <figure className="ioc-application-agent-star mx-auto w-full max-w-[17rem]">
+            <DebateAgentGraph
+              seats={seats}
+              ariaLabel={seats.map((seat) => seat.name).join(". ")}
+            />
+            <figcaption className="ioc-faint mt-1 text-center text-[11px] font-light">
+              {seats.length} agents
+            </figcaption>
+          </figure>
+        ) : null}
+
+        <TraceTable traces={traces} blocks={blocks} />
       </div>
     </Layout>
   );

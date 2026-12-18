@@ -124,23 +124,30 @@ interface MasItem {
   cognition_engines?: { ce_id: string }[];
 }
 
+/**
+ * Our engine's id: issued by the fabric at each registration, so it is looked
+ * up by name (`VITE_CE_NAME`) in the management plane.
+ */
+export async function getEngineId(): Promise<string> {
+  const { cognition_engines: engines } = await readMgmt<{
+    cognition_engines: { id: string; name: string }[];
+  }>("/cognition-engines");
+  const ours = engines.filter((engine) => engine.name === CE_NAME);
+  if (ours.length !== 1) {
+    throw new ApplicationLookupError(
+      ours.length === 0
+        ? `Cognition engine ${CE_NAME} not registered in the management plane`
+        : `${ours.length} cognition engines named ${CE_NAME}: expected one`,
+    );
+  }
+  return ours[0].id;
+}
+
 export const storeSource: DetectionSource = {
-  // Our engine's id is issued by the fabric at each registration, so it is
-  // looked up by name; the application is then the system that lists that id
-  // among its cognition engines.
+  // The application is the system that lists our engine's id among its
+  // cognition engines.
   async getApplication() {
-    const { cognition_engines: engines } = await readMgmt<{
-      cognition_engines: { id: string; name: string }[];
-    }>("/cognition-engines");
-    const ours = engines.filter((engine) => engine.name === CE_NAME);
-    if (ours.length !== 1) {
-      throw new ApplicationLookupError(
-        ours.length === 0
-          ? `Cognition engine ${CE_NAME} not registered in the management plane`
-          : `${ours.length} cognition engines named ${CE_NAME}: expected one`,
-      );
-    }
-    const ceId = ours[0].id;
+    const ceId = await getEngineId();
     const { workspaces } = await readMgmt<{ workspaces: { id: string }[] }>(
       "/workspaces",
     );

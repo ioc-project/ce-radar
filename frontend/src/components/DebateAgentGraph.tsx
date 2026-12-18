@@ -5,7 +5,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { LuBot } from "react-icons/lu";
+import { LuBot, LuBan } from "react-icons/lu";
 import { FloatingTip, pointInBox } from "./FloatingTip";
 
 // The demo's agent star (interactive-demo/frontend/src/components/DebateAgentGraph.tsx),
@@ -36,6 +36,7 @@ export function DebateAgentGraph({
   orbTones,
   orbLabels,
   orbHints,
+  blockedMarks,
 }: {
   seats: readonly { id: string; name: string }[];
   /** Seat whose tooltip is open, anchored to its orb. */
@@ -47,6 +48,8 @@ export function DebateAgentGraph({
   orbLabels?: Record<string, string>;
   /** Hover text: what this agent is (model, verdict). */
   orbHints?: Record<string, string>;
+  /** Agents a blocking rule stops: a ban badge on the orb, and no edge to the hub. */
+  blockedMarks?: Record<string, "malicious" | "suspicious">;
 }) {
   const stageRef = useRef<HTMLDivElement>(null);
   const ring = seats.some((seat) => seat.name.length > 10) ? WIDE_RING : RING;
@@ -95,6 +98,7 @@ export function DebateAgentGraph({
           aria-hidden="true"
         >
           {placed.map((node) => {
+            if (blockedMarks?.[node.seat.id]) return null;
             const line = `M ${CENTER_X} ${CENTER_Y} L ${node.x.toFixed(1)} ${node.y.toFixed(1)}`;
             return (
               <g key={node.seat.id}>
@@ -124,15 +128,22 @@ export function DebateAgentGraph({
         {placed.map((node) => {
           const Logo = LuBot;
           const hint = orbHints?.[node.seat.id] || undefined;
-          const named = orbLabels?.[node.seat.id] || (
-            hint ? `${node.seat.name}, ${hint}` : node.seat.name
-          );
+          const named =
+            orbLabels?.[node.seat.id] ||
+            (hint ? `${node.seat.name}, ${hint}` : node.seat.name);
           const classes = [
             "ioc-bubble-orb agent",
             activeSeat === node.seat.id ? "is-selected" : "",
             node.y > CENTER_Y ? "is-tip-below" : "",
             orbTones?.[node.seat.id] ?? "",
-          ].filter(Boolean).join(" ");
+            blockedMarks?.[node.seat.id] &&
+            !(orbTones?.[node.seat.id] ?? "").includes("is-blocked")
+              ? `is-blocked is-blocked-${blockedMarks[node.seat.id]}`
+              : "",
+          ]
+            .filter(Boolean)
+            .join(" ");
+          const blockedAs = blockedMarks?.[node.seat.id];
           const style = {
             left: `${(node.x / STAGE_W) * 100}%`,
             top: `${(node.y / STAGE_H) * 100}%`,
@@ -142,9 +153,15 @@ export function DebateAgentGraph({
               <span className="ioc-bubble-disc">
                 <Logo size={17} aria-hidden="true" />
               </span>
-              <span className="ioc-bubble-orb-label">
-                {node.seat.name}
-              </span>
+              {blockedAs ? (
+                <span
+                  className={`ioc-orb-blocked-badge is-${blockedAs}`}
+                  aria-hidden
+                >
+                  <LuBan size={13} strokeWidth={2.75} />
+                </span>
+              ) : null}
+              <span className="ioc-bubble-orb-label">{node.seat.name}</span>
             </>
           );
           return onSelectSeat ? (

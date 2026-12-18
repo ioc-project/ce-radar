@@ -1,5 +1,11 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
+import {
+  blockedAgents,
+  sessionBlock,
+  useSessionRules,
+  type SessionBlock,
+} from "../blocking/runs";
 import { POLL_INTERVAL_MS } from "../config";
 import {
   historyResponses,
@@ -98,4 +104,55 @@ export function useHistoryResponses(
     [history, latest],
   );
   return { responses, loading: open && query.isPending };
+}
+
+/**
+ * Every session's blocking: the rule it runs under, the agents that rule
+ * stops and the verdict left. For a session that blocks someone, its history
+ * is read too (polled), to find the round each blocked agent was first
+ * flagged; until it is read, that round is the latest one.
+ */
+export function useSessionBlocks(): {
+  traces: TraceSummary[];
+  blocks: Map<string, SessionBlock>;
+} {
+  const { traces } = useTraces();
+  const rules = useSessionRules();
+  const withBlocked = traces.filter(
+    ({ traceId, latest }) =>
+      blockedAgents(latest, rules[traceId] ?? null).size > 0,
+  );
+  const histories = useQueries({
+    queries: withBlocked.map(({ traceId }) => ({
+      queryKey: queryKeys.traces.history(traceId),
+      queryFn: () => source.listHistory(traceId),
+      refetchInterval: POLL_INTERVAL_MS,
+    })),
+  });
+  const historyData = histories.map((query) => query.data);
+  const blocks = useMemo(() => {
+    const read = new Map(
+      withBlocked.map(({ traceId }, position) => [
+        traceId,
+        historyData[position],
+      ]),
+    );
+    return new Map(
+      traces.map(({ traceId, latest }) => {
+        const history = read.get(traceId);
+        return [
+          traceId,
+          sessionBlock(
+            traceId,
+            latest,
+            rules[traceId] ?? null,
+            history ? historyResponses(history, latest) : [latest],
+          ),
+        ];
+      }),
+    );
+    // The array of results is new on every render; a read is new when its time is.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [traces, rules, histories.map((query) => query.dataUpdatedAt).join()]);
+  return { traces, blocks };
 }

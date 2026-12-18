@@ -1,13 +1,23 @@
 import { useCallback, useEffect } from "react";
 import { LuArrowLeft, LuHistory, LuShield, LuShieldOff } from "react-icons/lu";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import {
+  Link,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from "react-router-dom";
+import {
+  BlockingRulesCta,
+  RuleAppliedCluster,
+} from "../components/BlockingRules";
 import { InvestigationFrame } from "../components/InvestigationFrame";
 import { Layout } from "../components/Layout";
 import { VerdictBadge } from "../components/VerdictBadge";
-import { traceStatus } from "../detector/reading";
+import { sessionBlocking } from "../blocking/runs";
 import {
   useApplication,
   useHistoryResponses,
+  useSessionBlocks,
   useTrace,
 } from "../hooks/useDetections";
 import { useEvidenceReader } from "../hooks/useEvidenceReader";
@@ -37,6 +47,7 @@ export function InvestigationDetail() {
   const { application } = useApplication();
   const history = useHistoryResponses(traceId, latest, tab === "history");
   const reader = useEvidenceReader();
+  const { blocks } = useSessionBlocks();
   const { showSummary, clearFocus } = reader;
 
   useEffect(() => {
@@ -90,14 +101,20 @@ export function InvestigationDetail() {
   if (!latest) {
     return (
       <Layout pageTitle="Investigation">
-        <p className="ioc-faint py-10 text-center text-sm font-light">Loading report...</p>
+        <p className="ioc-faint py-10 text-center text-sm font-light">
+          Loading report...
+        </p>
       </Layout>
     );
   }
 
   // Without the management plane the application has no id to link to.
-  const applicationPath = application ? `/applications/${application.id}` : "/applications";
+  const applicationPath = application
+    ? `/applications/${application.id}`
+    : "/applications";
   const applicationName = application?.name ?? "Application";
+  const blocking = blocks.get(traceId ?? "") ?? sessionBlocking(latest, null);
+  const { status } = blocking;
 
   return (
     <Layout
@@ -111,22 +128,41 @@ export function InvestigationDetail() {
     >
       <InvestigationFrame
         heading={
-          <div className="flex flex-col items-start py-2">
-            <Link to="/investigations" className="ioc-back mb-3">
+          <div className="flex flex-col py-2">
+            <Link to="/investigations" className="ioc-back mb-3 w-fit">
               <LuArrowLeft size={14} />
               Investigations
             </Link>
-            <div className="flex flex-wrap items-center gap-3">
-              <h1 className="ioc-title text-3xl">Investigation</h1>
-              <VerdictBadge verdict={traceStatus(latest)} />
+            <div className="ioc-blocking-cta-row flex w-full items-start justify-between gap-4">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-3">
+                  <h1 className="ioc-title text-3xl">Investigation</h1>
+                  <VerdictBadge verdict={status} />
+                  {blocking.rule ? (
+                    <RuleAppliedCluster
+                      rule={blocking.rule}
+                      appId={application?.id ?? null}
+                      agents={blocking.agents}
+                    />
+                  ) : null}
+                </div>
+                {application?.description ? (
+                  <p className="ioc-copy mt-3 max-w-2xl text-[15px]">
+                    {application.description}
+                  </p>
+                ) : null}
+              </div>
+              {status === "malicious" || status === "suspicious" ? (
+                <BlockingRulesCta />
+              ) : null}
             </div>
-            {application?.description ? (
-              <p className="ioc-copy mt-3 max-w-2xl text-[15px]">{application.description}</p>
-            ) : null}
           </div>
         }
         tabs={
-          <div className="ioc-investigation-tabs" aria-label="Investigation views">
+          <div
+            className="ioc-investigation-tabs"
+            aria-label="Investigation views"
+          >
             {VIEWS.map((view) => {
               const Icon = view.icon;
               return (
@@ -148,6 +184,8 @@ export function InvestigationDetail() {
         {tab === "overview" ? (
           <VerdictView
             latest={latest}
+            blocking={blocking}
+            applicationId={application?.id ?? null}
             applicationName={applicationName}
             applicationHref={applicationPath}
             reader={reader}
@@ -156,6 +194,7 @@ export function InvestigationDetail() {
         ) : (
           <HistoryView
             responses={history.responses}
+            blocking={blocking}
             round={historyRound}
             onShowRound={showRound}
             reader={reader}

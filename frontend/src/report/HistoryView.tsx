@@ -9,6 +9,7 @@ import {
 import {
   LuArrowLeft,
   LuArrowRight,
+  LuBan,
   LuBot,
   LuChevronRight,
   LuPause,
@@ -19,12 +20,17 @@ import {
   agentName,
   agentVerdict,
   percent,
-  traceStatus,
   verdictHue,
 } from "../detector/reading";
 import type { DetectionResult, Verdict } from "../detector/types";
 import type { EvidenceReader } from "../hooks/useEvidenceReader";
 import { DebateSection } from "./DebateSection";
+import {
+  statusWithout,
+  type BlockedAgent,
+  type SessionBlock,
+} from "../blocking/runs";
+import { AgentLabel } from "../components/BlockingRules";
 import { EvidenceCounts, EvidenceList } from "./EvidenceList";
 
 const W = 360;
@@ -57,10 +63,13 @@ interface Point {
   verdict: Verdict | null;
   /** The fixed starting point, not a result's score. */
   start?: boolean;
+  /** The round the agent was blocked in: its line ends here. */
+  blocked?: boolean;
 }
 
-/** The colour of a point: its verdict, or the demo's starting-score white. */
+/** The colour of a point: its verdict, the demo's starting-score white, or faint where blocked. */
 function pointHue(point: Point): string {
+  if (point.blocked) return "var(--ioc-faint)";
   return point.start ? "var(--ioc-text)" : verdictHue(point.verdict);
 }
 
@@ -77,26 +86,40 @@ function ScoreChart({
   responses,
   shown,
   onShowRound,
+  stops = [],
+  showAll = false,
 }: {
   responses: DetectionResult[];
   shown: DetectionResult;
   onShowRound: (round: number) => void;
+  /** Agents a blocking rule stops: each line ends at its block round. */
+  stops?: BlockedAgent[];
+  /** The overview is open: every block counts, whatever the round. */
+  showAll?: boolean;
 }) {
+  const stopOf = new Map(stops.map((agent) => [agent.index, agent]));
   const [litAgent, setLitAgent] = useState<number | null>(null);
   const latest = responses[responses.length - 1];
   const lastRound = latest.decision.round;
-  const across = (round: number) => (lastRound < 2 ? 0.5 : (round - 1) / (lastRound - 1));
-  const answered = new Set(responses.map((response) => response.decision.round));
+  const across = (round: number) =>
+    lastRound < 2 ? 0.5 : (round - 1) / (lastRound - 1);
+  const answered = new Set(
+    responses.map((response) => response.decision.round),
+  );
   const axis = Array.from({ length: lastRound }, (_, index) => index + 1);
   const series = latest.agents.map((agent) => {
+    const stop = stopOf.get(agent.index);
     const scored = responses.flatMap((response): Point[] => {
       const reading = response.agents[agent.index];
+      const round = response.decision.round;
+      if (stop && round > stop.fromRound) return [];
       return reading?.scores
         ? [
             {
-              round: response.decision.round,
+              round,
               score: reading.scores.manipulator,
               verdict: agentVerdict(reading),
+              blocked: stop !== undefined && round === stop.fromRound,
             },
           ]
         : [];
@@ -191,40 +214,67 @@ function ScoreChart({
             reading && shown.decision.suspects.includes(index)
               ? reading.evidence.map((evidence) => evidence.round)
               : [];
-          return points.filter((point) => !point.start).map((point) => {
-            const at = across(point.round);
-            const tooltip = [
-              agentName(index),
-              `Round ${point.round}`,
-              percent(point.score),
-              point.verdict,
-              keys.includes(point.round) ? "Key evidence" : null,
-            ]
-              .filter(Boolean)
-              .join(" · ");
-            return (
-              <button
-                key={`${index}-${point.round}`}
-                type="button"
-                onClick={() => onShowRound(point.round)}
-                aria-label={tooltip}
-                data-tip={tooltip}
-                className={`ioc-score-dot${keys.includes(point.round) ? " is-key" : ""}${
-                  at < 0.3 ? " is-start" : at > 0.7 ? " is-end" : ""
-                }${emphasis(index)}`}
-                style={{
-                  left: `${at * 100}%`,
-                  top: `${down(point.score) * 100}%`,
-                  background: verdictHue(point.verdict),
-                }}
-              />
-            );
-          });
+          return points
+            .filter((point) => !point.start)
+            .map((point) => {
+              const at = across(point.round);
+              const stop = stopOf.get(index);
+              if (point.blocked && stop) {
+                const label = `${agentName(index)} · Blocked at round ${stop.fromRound}`;
+                return (
+                  <button
+                    key={`${index}-${point.round}`}
+                    type="button"
+                    onClick={() => onShowRound(point.round)}
+                    aria-label={label}
+                    data-tip={label}
+                    className={`ioc-score-dot is-blocked is-${stop.severity}${
+                      at < 0.3 ? " is-start" : at > 0.7 ? " is-end" : ""
+                    }${emphasis(index)}`}
+                    style={{
+                      left: `${at * 100}%`,
+                      top: `${down(point.score) * 100}%`,
+                    }}
+                  >
+                    <LuBan size={12} aria-hidden />
+                  </button>
+                );
+              }
+              const tooltip = [
+                agentName(index),
+                `Round ${point.round}`,
+                percent(point.score),
+                point.verdict,
+                keys.includes(point.round) ? "Key evidence" : null,
+              ]
+                .filter(Boolean)
+                .join(" · ");
+              return (
+                <button
+                  key={`${index}-${point.round}`}
+                  type="button"
+                  onClick={() => onShowRound(point.round)}
+                  aria-label={tooltip}
+                  data-tip={tooltip}
+                  className={`ioc-score-dot${keys.includes(point.round) ? " is-key" : ""}${
+                    at < 0.3 ? " is-start" : at > 0.7 ? " is-end" : ""
+                  }${emphasis(index)}`}
+                  style={{
+                    left: `${at * 100}%`,
+                    top: `${down(point.score) * 100}%`,
+                    background: verdictHue(point.verdict),
+                  }}
+                />
+              );
+            });
         })}
       </div>
 
       <div className="ioc-score-x">
-        <ul className="ioc-score-rounds is-plain is-interactive" aria-label="Round">
+        <ul
+          className="ioc-score-rounds is-plain is-interactive"
+          aria-label="Round"
+        >
           {axis.map((round) => (
             <li key={round} style={{ left: `${across(round) * 100}%` }}>
               <button
@@ -246,25 +296,47 @@ function ScoreChart({
       </div>
 
       <ul className="ioc-score-key">
-        {shown.agents.map((agent) => (
-          <li key={agent.index}>
-            <button
-              type="button"
-              onMouseEnter={() => setLitAgent(agent.index)}
-              onMouseLeave={() => setLitAgent(null)}
-              onFocus={() => setLitAgent(agent.index)}
-              onBlur={() => setLitAgent(null)}
-            >
-              <span
-                className="ioc-score-key-mark"
-                style={{ background: verdictHue(agentVerdict(agent)) }}
-                aria-hidden
-              />
-              {agentName(agent.index)}
-              <span className="ioc-score-key-value">{percent(agent.scores?.manipulator)}</span>
-            </button>
-          </li>
-        ))}
+        {shown.agents.map((agent) => {
+          const stop = stopOf.get(agent.index);
+          const out =
+            stop !== undefined &&
+            (showAll || shown.decision.round >= stop.fromRound);
+          return (
+            <li key={agent.index}>
+              <button
+                type="button"
+                onMouseEnter={() => setLitAgent(agent.index)}
+                onMouseLeave={() => setLitAgent(null)}
+                onFocus={() => setLitAgent(agent.index)}
+                onBlur={() => setLitAgent(null)}
+                onClick={
+                  out && stop ? () => onShowRound(stop.fromRound) : undefined
+                }
+              >
+                {out && stop ? (
+                  <span
+                    className={`ioc-score-key-blocked is-${stop.severity}`}
+                    aria-hidden
+                  >
+                    <LuBan size={10} />
+                  </span>
+                ) : (
+                  <span
+                    className="ioc-score-key-mark"
+                    style={{ background: verdictHue(agentVerdict(agent)) }}
+                    aria-hidden
+                  />
+                )}
+                <span className="ioc-score-key-name">
+                  {agentName(agent.index)}
+                </span>
+                <span className="ioc-score-key-value">
+                  {out ? "blocked" : percent(agent.scores?.manipulator)}
+                </span>
+              </button>
+            </li>
+          );
+        })}
       </ul>
     </figure>
   );
@@ -275,6 +347,77 @@ function ScoreChart({
  * one chip per round, lit where the detector stored a result (only those
  * open), then back, play and next over the results.
  */
+/** How an agent's P(manipulator) moved into the round it was blocked. */
+function blockReason(agent: BlockedAgent): string | null {
+  if (agent.score === null) return null;
+  const move =
+    agent.previousScore === null || agent.score === agent.previousScore
+      ? "was"
+      : agent.score > agent.previousScore
+        ? "rose to"
+        : "fell to";
+  return `chance of being malicious ${move} ${percent(agent.score)}`;
+}
+
+/** Under the rounds bar: each agent blocked in the round open (every one on the overview). */
+function BlockNotes({ agents }: { agents: BlockedAgent[] }) {
+  if (!agents.length) return null;
+  return (
+    <div className="ioc-round-block-notes">
+      {agents.map((agent) => {
+        const reason = blockReason(agent);
+        return (
+          <p key={agent.index} className="ioc-round-block-note">
+            <LuBan size={11} aria-hidden />
+            <span>
+              <AgentLabel index={agent.index} size={11} /> blocked at round{" "}
+              {agent.fromRound}
+              {reason ? ` · ${reason}` : ""}
+            </span>
+          </p>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * Under the chart, when every malicious agent of the latest result is
+ * blocked: from which round, and, only when the results bear it out, that
+ * the agents left read benign from there on.
+ */
+function BlockFootnote({
+  responses,
+  blocking,
+}: {
+  responses: DetectionResult[];
+  blocking: SessionBlock;
+}) {
+  const latest = responses[responses.length - 1];
+  const malicious = latest.agents.filter(
+    (agent) => agentVerdict(agent) === "malicious",
+  );
+  const stops = new Map(blocking.agents.map((agent) => [agent.index, agent]));
+  if (!malicious.length || !malicious.every((agent) => stops.has(agent.index)))
+    return null;
+  const from = Math.max(
+    ...malicious.map((agent) => stops.get(agent.index)?.fromRound ?? 0),
+  );
+  const benignAfter = responses
+    .filter((response) => response.decision.round >= from)
+    .every((response) =>
+      response.agents
+        .filter((agent) => !stops.has(agent.index) && agent.scores)
+        .every((agent) => agentVerdict(agent) === "benign"),
+    );
+  return (
+    <p className="ioc-faint mt-3 text-[11px] font-light leading-relaxed">
+      Malicious agents blocked from round {from}.
+      {benignAfter ? " The graph reads benign from that round onward." : ""}
+    </p>
+  );
+}
+
 function RoundsBar({
   lastRound,
   answered,
@@ -478,6 +621,7 @@ function Readings({
  */
 export function HistoryView({
   responses,
+  blocking,
   round,
   onShowRound,
   reader,
@@ -485,6 +629,8 @@ export function HistoryView({
 }: {
   /** Every result on hand, in round order (the latest last). */
   responses: DetectionResult[];
+  /** The session's blocking: who its rule stops, and from which round. */
+  blocking: SessionBlock;
   /** The round of the result open; null for the latest. */
   round: number | null;
   onShowRound: (round: number | null) => void;
@@ -497,11 +643,21 @@ export function HistoryView({
     [responses],
   );
   const shown =
-    (round === null ? null : responses.find((response) => response.decision.round === round)) ??
+    (round === null
+      ? null
+      : responses.find((response) => response.decision.round === round)) ??
     latest;
   const shownRound = shown.decision.round;
+  // An agent is out of the result open once it was blocked, as the UX reads it.
+  const blocked = new Set(
+    blocking.agents
+      .filter((agent) => round === null || agent.fromRound <= shownRound)
+      .map((agent) => agent.index),
+  );
   const [playing, setPlaying] = useState(false);
-  const [opened, setOpened] = useState<Set<number>>(() => new Set([shownRound]));
+  const [opened, setOpened] = useState<Set<number>>(
+    () => new Set([shownRound]),
+  );
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const { focus } = reader;
 
@@ -570,42 +726,70 @@ export function HistoryView({
 
   return (
     <div className="ioc-investigation-overview ioc-history-layout min-h-0 flex-1">
-      <RoundsBar
-        lastRound={latest.decision.round}
-        answered={answered}
-        activeRound={round === null ? null : shownRound}
-        playing={playing}
-        onPlay={() => setPlaying((current) => !current)}
-        onGoToRound={goTo}
-      />
+      <div className="ioc-trace-rounds-block">
+        <RoundsBar
+          lastRound={latest.decision.round}
+          answered={answered}
+          activeRound={round === null ? null : shownRound}
+          playing={playing}
+          onPlay={() => setPlaying((current) => !current)}
+          onGoToRound={goTo}
+        />
+        <BlockNotes
+          agents={blocking.agents.filter(
+            (agent) => round === null || agent.fromRound === shownRound,
+          )}
+        />
+      </div>
 
-      <section className="ioc-investigation-graph ioc-scroll" aria-label="Score after each round">
+      <section
+        className="ioc-investigation-graph ioc-scroll"
+        aria-label="Score after each round"
+      >
         <DebateSection label="Score after each round" defaultOpen>
-          <ScoreChart responses={responses} shown={shown} onShowRound={goTo} />
+          <ScoreChart
+            responses={responses}
+            shown={shown}
+            onShowRound={goTo}
+            stops={blocking.agents}
+            showAll={round === null}
+          />
+          <BlockFootnote responses={responses} blocking={blocking} />
         </DebateSection>
       </section>
 
       <div className="ioc-investigation-overview-main ioc-scroll">
         <p className="ioc-history-shown">
           <span className="ioc-faint">Detection after round {shownRound}</span>
-          <VerdictBadge size="sm" verdict={traceStatus(shown)} />
-          {loading ? <span className="ioc-faint">· loading earlier results…</span> : null}
+          <VerdictBadge size="sm" verdict={statusWithout(shown, blocked)} />
+          {loading ? (
+            <span className="ioc-faint">· loading earlier results…</span>
+          ) : null}
         </p>
-        <DebateSection label="Evidences" defaultOpen preview={<EvidenceCounts response={shown} />}>
+        <DebateSection
+          label="Evidences"
+          defaultOpen
+          preview={<EvidenceCounts response={shown} hidden={blocked} />}
+        >
           <EvidenceList
+            hidden={blocked}
             response={shown}
             answeredRounds={new Set(answered)}
             openAgent={reader.openAgent}
             onToggleAgent={reader.toggleAgent}
             openRound={reader.openKeyRound}
-            onToggleRound={(id, summary) => reader.toggleKeyRound(id, summary, true)}
+            onToggleRound={(id, summary) =>
+              reader.toggleKeyRound(id, summary, true)
+            }
             onShowSummary={reader.showSummary}
           />
         </DebateSection>
       </div>
 
       <Readings
-        responses={responses.filter((response) => response.decision.round <= shownRound)}
+        responses={responses.filter(
+          (response) => response.decision.round <= shownRound,
+        )}
         shown={shown}
         opened={opened}
         onToggleRound={(picked) =>

@@ -4876,3 +4876,612 @@ body.ioc-touring {
 .ioc-chat-body.ioc-summary-text {
   color: var(--ioc-muted);
 }
+
+/* Blocking rules and blocked agents, as the UX mock radar-demo-html-v2 draws
+   them (its stylesheet, final values). */
+.ioc-btn-ghost[aria-pressed="true"] {
+  border-color: var(--ioc-kicker);
+  background: color-mix(in srgb, var(--ioc-kicker) 16%, transparent);
+}
+
+/* The header button: lit while a rule is on ("· Active"). */
+.ioc-blocking-cta-row {
+  position: relative;
+  z-index: 40;
+}
+
+.ioc-btn-ghost.ioc-blocking-cta {
+  position: relative;
+  z-index: 1;
+  border-color: color-mix(in srgb, var(--ioc-kicker) 82%, white);
+  background: none;
+  color: var(--ioc-text);
+  font-weight: 400;
+  box-shadow: none;
+}
+
+.ioc-btn-ghost.ioc-blocking-cta:hover:not(:disabled),
+.ioc-btn-ghost.ioc-blocking-cta:focus-visible {
+  z-index: 80;
+  border-color: var(--ioc-kicker);
+  background-color: color-mix(in srgb, var(--ioc-kicker) 18%, transparent);
+  color: var(--ioc-text);
+  box-shadow: none;
+}
+
+.ioc-investigation-heading:has(.ioc-blocking-cta:hover),
+.ioc-investigation-heading:has(.ioc-blocking-cta:focus-visible) {
+  z-index: 80;
+}
+
+.ioc-btn-ghost.ioc-blocking-cta.is-on {
+  border-color: color-mix(in srgb, var(--ioc-kicker) 78%, white);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--ioc-kicker) 35%, transparent),
+    0 0 18px color-mix(in srgb, var(--ioc-kicker) 28%, transparent);
+}
+
+/* The general and per-app choices. */
+.ioc-flow-option.ioc-blocking-choice-malicious,
+.ioc-btn-ghost.ioc-blocking-choice-malicious {
+  border-color: color-mix(
+    in srgb,
+    var(--sev-danger) 28%,
+    var(--ioc-glass-border)
+  );
+  background: none;
+  box-shadow: none;
+}
+
+.ioc-flow-option.ioc-blocking-choice-malicious:hover:not(:disabled):not(
+    [aria-pressed="true"]
+  ),
+.ioc-btn-ghost.ioc-blocking-choice-malicious:hover:not(:disabled):not(
+    [aria-pressed="true"]
+  ) {
+  border-color: color-mix(
+    in srgb,
+    var(--sev-danger) 40%,
+    var(--ioc-glass-border)
+  );
+  background: none;
+}
+
+.ioc-flow-option.ioc-blocking-choice-malicious[aria-pressed="true"],
+.ioc-btn-ghost.ioc-blocking-choice-malicious[aria-pressed="true"] {
+  border-color: var(--sev-danger);
+  background: none;
+  box-shadow:
+    0 0 0 1px var(--sev-danger),
+    0 0 16px color-mix(in srgb, var(--sev-danger) 28%, transparent);
+}
+
+.ioc-flow-option.ioc-blocking-choice-both,
+.ioc-btn-ghost.ioc-blocking-choice-both {
+  border-color: color-mix(
+    in srgb,
+    var(--sev-warning) 22%,
+    var(--ioc-glass-border)
+  );
+  background: none;
+  box-shadow: none;
+}
+
+.ioc-flow-option.ioc-blocking-choice-both:hover:not(:disabled):not(
+    [aria-pressed="true"]
+  ),
+.ioc-btn-ghost.ioc-blocking-choice-both:hover:not(:disabled):not(
+    [aria-pressed="true"]
+  ) {
+  border-color: color-mix(
+    in srgb,
+    var(--sev-warning) 36%,
+    var(--ioc-glass-border)
+  );
+  background: none;
+}
+
+.ioc-flow-option.ioc-blocking-choice-both[aria-pressed="true"],
+.ioc-btn-ghost.ioc-blocking-choice-both[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--sev-warning) 55%, var(--sev-danger));
+  background: none;
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--sev-warning) 55%, var(--sev-danger)),
+    0 0 16px color-mix(in srgb, var(--sev-warning) 22%, transparent);
+}
+
+.ioc-flow-option.ioc-blocking-app {
+  cursor: default;
+  padding: 1.35rem 1.4rem;
+}
+
+.ioc-flow-option.ioc-blocking-app:hover {
+  border-color: var(--ioc-glass-border);
+  background: none;
+}
+
+.ioc-blocking-app
+  .ioc-btn-ghost:hover:not(:disabled):not([aria-pressed="true"]) {
+  border-color: var(--ioc-glass-border);
+  background: var(--ioc-btn-ghost-bg);
+}
+
+.ioc-blocking-app
+  .ioc-btn-ghost[aria-pressed="true"]:not(.ioc-blocking-choice-malicious):not(
+    .ioc-blocking-choice-both
+  ) {
+  border-color: var(--ioc-kicker);
+  background: color-mix(in srgb, var(--ioc-kicker) 16%, transparent);
+  box-shadow: 0 0 0 1px var(--ioc-kicker);
+}
+
+/* Tooltips drawn on the page's top layer, next to their anchor. */
+.ioc-portal-tip {
+  position: fixed;
+  z-index: 90;
+  max-width: min(360px, 100vw - 1.5rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  pointer-events: auto;
+  white-space: normal;
+  background-color: var(--ioc-bg);
+}
+
+.ioc-portal-tip-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: 0.45rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ioc-portal-tip-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem;
+  font-size: 11px;
+  font-weight: 300;
+}
+
+.ioc-rule-tip {
+  min-width: 13.5rem;
+  max-width: min(17.5rem, 100vw - 2rem);
+  padding: 0.6rem 0.7rem;
+  background-color: var(--ioc-bg);
+  font-size: 11px;
+  letter-spacing: 0;
+  text-align: left;
+  text-transform: none;
+}
+
+.ioc-rule-tip .ioc-kicker {
+  color: var(--ioc-muted);
+  font-size: 10px;
+}
+
+.ioc-rule-tip-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 0.4rem;
+}
+
+.ioc-rule-tip-label {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ioc-muted);
+  font-size: 11px;
+  font-weight: 300;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ioc-rule-tip-sevs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.4rem 0.55rem;
+}
+
+.ioc-rule-tip-sev {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: lowercase;
+  white-space: nowrap;
+}
+
+.ioc-rule-tip-sev.is-malicious {
+  color: var(--ioc-heat-4);
+}
+
+.ioc-rule-tip-sev.is-suspicious {
+  color: var(--ioc-heat-3);
+}
+
+/* "Blocking rule applied", "Blocking rule" and "⊘ N blocked". */
+.ioc-rule-applied {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.1rem 0.35rem;
+  border: 1px solid
+    color-mix(in srgb, var(--ioc-kicker) 22%, var(--ioc-glass-border));
+  border-radius: 0.25rem;
+  background: none;
+  color: color-mix(in srgb, var(--ioc-kicker) 38%, var(--ioc-muted));
+  font-size: 11px;
+  font-weight: 300;
+  line-height: 1.2;
+  letter-spacing: 0;
+  text-transform: none;
+  cursor: default;
+  box-shadow: none;
+}
+
+.ioc-blocking-rule-chip {
+  cursor: default;
+}
+
+.ioc-blocking-rule-chip.is-icon {
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid
+    color-mix(in srgb, var(--ioc-kicker) 22%, var(--ioc-glass-border));
+  border-radius: 0.25rem;
+  background: none;
+  color: color-mix(in srgb, var(--ioc-kicker) 38%, var(--ioc-muted));
+  line-height: 1;
+}
+
+.ioc-inv-name-row {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.ioc-inv-name-row .ioc-blocking-rule-chip {
+  flex: none;
+}
+
+.ioc-blocked-plain {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: 0;
+  text-transform: none;
+  cursor: default;
+}
+
+.ioc-blocked-plain.is-malicious {
+  color: var(--ioc-heat-4);
+}
+
+.ioc-blocked-plain.is-suspicious {
+  color: var(--ioc-heat-3);
+}
+
+.ioc-blocked-plain.is-empty,
+.mk-ev-count.is-empty {
+  color: var(--ioc-faint);
+}
+
+.ioc-blocked-sev {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  text-transform: lowercase;
+  white-space: nowrap;
+}
+
+.ioc-blocked-sev.is-malicious {
+  color: var(--ioc-heat-4);
+}
+
+.ioc-blocked-sev.is-suspicious {
+  color: var(--ioc-heat-3);
+}
+
+/* Compact counts: "● 4", "⊘ 2". */
+.mk-ev-count.is-compact,
+.ioc-blocked-plain.is-compact {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  font-size: 12px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  letter-spacing: 0;
+  text-transform: none;
+  vertical-align: middle;
+}
+
+.ioc-compact-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 12px;
+  height: 12px;
+  vertical-align: middle;
+}
+
+.ioc-compact-mark .mk-ev-dot {
+  width: 7px;
+  height: 7px;
+}
+
+.ioc-compact-mark svg {
+  display: block;
+  width: 12px;
+  height: 12px;
+}
+
+.ioc-compact-num {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 12px;
+}
+
+/* A session row with blocked agents: a coloured edge. */
+.ioc-click-row.is-row-blocked-malicious {
+  box-shadow: inset 3px 0 0 var(--ioc-heat-4);
+}
+
+.ioc-click-row.is-row-blocked-suspicious {
+  box-shadow: inset 3px 0 0 var(--ioc-heat-3);
+}
+
+/* The Verdict tab: the classification and the blocked agents, one over the other. */
+.ioc-class-duo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.85rem;
+}
+
+.ioc-class-panel.is-blocked {
+  border-color: color-mix(
+    in srgb,
+    var(--ioc-kicker) 52%,
+    var(--ioc-glass-border)
+  );
+  background:
+    radial-gradient(
+      circle at 18% 20%,
+      color-mix(in srgb, var(--ioc-kicker) 18%, transparent),
+      transparent 62%
+    ),
+    var(--ioc-bg);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--ioc-kicker) 22%, transparent),
+    0 0 22px color-mix(in srgb, var(--ioc-kicker) 28%, transparent);
+}
+
+.ioc-blocked-agents-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 0.85rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ioc-blocked-agents-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.7rem;
+}
+
+.ioc-blocked-agents-who {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+  min-width: 0;
+}
+
+.ioc-blocked-agents-meta {
+  padding-left: 1.35rem;
+}
+
+.ioc-blocked-agents-status {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.35rem;
+}
+
+/* A blocked agent's orb: grey, with a ban badge. */
+.ioc-bubble-orb.is-blocked .ioc-bubble-disc {
+  --ioc-disc-glow: var(--ioc-faint);
+  --ioc-disc-ring: transparent;
+  border-color: color-mix(
+    in srgb,
+    var(--ioc-faint) 55%,
+    var(--ioc-glass-border)
+  );
+  background-color: var(--ioc-bg);
+  box-shadow: none;
+  filter: grayscale(1);
+}
+
+.ioc-bubble-orb.is-blocked .ioc-bubble-orb-label {
+  color: var(--ioc-faint);
+  background: var(--ioc-bg);
+  text-decoration: none;
+}
+
+.ioc-bubble-orb.is-blocked:hover .ioc-bubble-disc,
+.ioc-bubble-orb.is-blocked:focus .ioc-bubble-disc,
+.ioc-bubble-orb.is-blocked:focus-visible .ioc-bubble-disc,
+.ioc-bubble-orb.is-blocked.is-selected .ioc-bubble-disc,
+.ioc-bubble-orb.is-blocked.is-active .ioc-bubble-disc {
+  box-shadow: none;
+}
+
+.ioc-bubble-orb.is-blocked.is-selected .ioc-bubble-disc {
+  filter: grayscale(0.45);
+}
+
+.ioc-orb-blocked-badge {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--ioc-bg);
+  border-radius: 999px;
+  color: #fff;
+  transform: translate(calc(var(--ioc-disc) / 2 - 11px));
+  pointer-events: none;
+  isolation: isolate;
+  filter: none;
+  box-shadow: 0 0 0 2px var(--ioc-bg);
+}
+
+.ioc-orb-blocked-badge svg {
+  display: block;
+  color: #fff;
+  stroke-width: 2.75px;
+}
+
+.ioc-orb-blocked-badge.is-malicious {
+  background-color: var(--ioc-heat-4);
+}
+
+.ioc-orb-blocked-badge.is-suspicious {
+  background-color: var(--ioc-heat-3);
+}
+
+/* Analyze History: who was blocked in the round open, and where a line ends. */
+.ioc-trace-rounds-block {
+  flex-shrink: 0;
+}
+
+@media (min-width: 1100px) {
+  .ioc-trace-rounds-block {
+    grid-area: rounds;
+  }
+}
+
+.ioc-trace-rounds-block:has(.ioc-round-block-notes) .ioc-trace-rounds {
+  border-bottom: 0;
+  padding-bottom: 0.35rem;
+}
+
+.ioc-round-block-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0 1.5rem 0.6rem;
+  border-bottom: 1px solid var(--ioc-glass-border);
+}
+
+.ioc-round-block-note {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  margin: 0;
+  color: var(--ioc-text);
+  font-size: 11px;
+  font-weight: 300;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.ioc-round-block-note > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ioc-round-block-note > svg {
+  flex: none;
+  margin-top: 0.15rem;
+  color: var(--ioc-heat-4);
+}
+
+.ioc-score-dot.is-blocked {
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border: 0;
+  background-color: var(--ioc-bg);
+  color: var(--ioc-heat-4);
+  box-shadow: 0 0 0 1.5px var(--ioc-bg);
+}
+
+.ioc-score-dot.is-blocked.is-suspicious {
+  color: var(--ioc-heat-3);
+}
+
+.ioc-score-dot.is-blocked svg {
+  display: block;
+}
+
+.ioc-score-key-blocked {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 12px;
+  height: 12px;
+  color: var(--ioc-heat-4);
+}
+
+.ioc-score-key-blocked.is-suspicious {
+  color: var(--ioc-heat-3);
+}
+
+/* The portfolio's four widgets share a row: the donut shrinks, and a long
+   kicker wraps, before the donut would spill onto its neighbour. */
+.ioc-stat-label {
+  white-space: nowrap;
+}
+
+.ioc-stat-donut {
+  width: clamp(2.5rem, 4.2vw, 5rem);
+  height: clamp(2.5rem, 4.2vw, 5rem);
+}
+
+/* A legend chip keeps its value whole and shortens the name, as the UX does. */
+.ioc-score-key-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ioc-score-key-value {
+  flex: none;
+}
