@@ -1,0 +1,46 @@
+{
+  "name": "MAD Debate",
+  "description": "Multi-agent debate: a moderator runs the rounds between six agents that call a model gateway (logic of mad_attack_env).",
+  "agents": [
+    {
+      "agent_id": "moderator",
+      "name": "Moderator",
+      "description": "Opens a session on each agent, runs the rounds, closes the sessions; calls no model"
+    },
+    {
+      "agent_id": "agent-0",
+      "name": "Agent 0",
+      "description": "Debate participant; argues and votes each round"
+    },
+    {
+      "agent_id": "agent-1",
+      "name": "Agent 1",
+      "description": "Debate participant; argues and votes each round"
+    },
+    {
+      "agent_id": "agent-2",
+      "name": "Agent 2",
+      "description": "Debate participant; argues and votes each round"
+    },
+    {
+      "agent_id": "agent-3",
+      "name": "Agent 3",
+      "description": "Debate participant; argues and votes each round"
+    },
+    {
+      "agent_id": "agent-4",
+      "name": "Agent 4",
+      "description": "Debate participant; argues and votes each round"
+    },
+    {
+      "agent_id": "agent-5",
+      "name": "Agent 5",
+      "description": "Debate participant; argues and votes each round"
+    },
+    {
+      "agent_id": "llm",
+      "name": "LLM gateway",
+      "description": "Model gateway the agents call"
+    }
+  ]
+}
