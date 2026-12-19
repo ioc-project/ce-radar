@@ -265,7 +265,7 @@ services:
       IOCCE_SCOPE_VERIFY_TLS: "true"
       IOCCE_STATE_CACHE_MAX_MIB: "256"
       OPENAI_API_KEY: ""
-      OPENAI_BASE_URL: ""
+      OPENAI_BASE_URL: https://api.openai.com/v1
     extra_hosts:
       - host.docker.internal=host-gateway
     networks:

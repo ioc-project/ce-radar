@@ -122,7 +122,7 @@ A stored value must be a JSON number of the right kind; a string or a boolean is
 
 The detector reads its model endpoint and key from two environment variables, `OPENAI_BASE_URL` and `OPENAI_API_KEY`. They are never `IOCCE_` settings and are never baked into the image.
 
-Set them in your shell or in an uncommitted `.env`. Never commit them. The compose files pass them through from the environment, and an unset value is passed as empty.
+Set them in your shell or in an uncommitted `.env`. Never commit them. The compose files pass them through from the environment. An unset `OPENAI_API_KEY` is passed as empty. An unset or empty `OPENAI_BASE_URL` becomes `https://api.openai.com/v1`. The OpenAI SDK reads an empty value as an empty URL.
 
 ## Retired settings
 
