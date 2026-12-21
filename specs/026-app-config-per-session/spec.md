@@ -1,6 +1,6 @@
 # Feature Specification: Per-Application Settings for New Sessions
 
-**Feature Branch**: `feat/2026-12-16-app-config-per-session`
+**Feature Branch**: `feat/026-app-config-per-session`
 **Created**: 2026-12-16
 **Status**: Draft
 **Input**: User description: "add support to use the config namespace settings for an application/mas-id whenever a new session is reported. Use the settings that apply to the session and/or app."

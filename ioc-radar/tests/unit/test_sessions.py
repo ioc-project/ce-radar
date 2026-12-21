@@ -389,7 +389,7 @@ def test_a_dropped_session_is_never_due_and_is_reported_once(store):
     assert store.report_dropped("nope") is False
 
 
-# ---- per-session limits (feature 2026-12-16-app-config-per-session) ----
+# ---- per-session limits (feature 026-app-config-per-session) ----
 
 
 def limits(**changes):

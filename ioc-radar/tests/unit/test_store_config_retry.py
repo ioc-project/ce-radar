@@ -52,7 +52,11 @@ async def test_an_absent_default_is_published_once_the_store_answers():
 async def test_a_stored_default_is_not_applied_live_and_is_logged(caplog):
     scope = FakeScope()
     settings = startup(check_interval_seconds=30)
-    stored = dict(ServerConfig.from_settings(settings).model_dump(), check_interval_seconds=3)
+    stored = dict(
+        ServerConfig.from_settings(settings).model_dump(),
+        check_interval_seconds=3,
+        enforcement={"block_verdicts": ["malicious"]},
+    )
     scope.stored.append(
         {
             "ce_id": CE_ID,

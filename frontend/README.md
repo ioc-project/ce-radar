@@ -13,8 +13,11 @@ seconds. It writes only the blocking rules (below).
   poll them), changes stay on the page until **Save** writes them (**Discard** drops them), and leaving with
   unsaved changes asks first. They are `value.enforcement = {"block_verdicts": [...]}` (a subset of
   `["suspicious", "malicious"]`, `[]` blocks nothing) of RADAR's config items (`ioc.ce.radar.config`): the item
-  `default` holds the general rule, the app's item (key = MAS id, `metadata.mas_id`) its own; no `enforcement`
-  there = the general rule applies. Contract: `spec/radar-config.schema.yaml`; code: `src/blocking/store.ts`. Save
+  `default` holds the general rule, the app's item (key = MAS id, `metadata.mas_id`) its own. RADAR writes the
+  first ones: `["malicious"]` in `default`, and a copy of the general rule when it creates an app's item; an app
+  item written before that has no rule and the app follows the general rule. An app rule saved here is always
+  explicit (also when it equals the general one), and the page never removes it; changing the general rule does
+  not change the apps' own rules. Contract: `spec/radar-config.schema.yaml`; code: `src/blocking/store.ts`. Save
   writes only what you changed since the page read the rules (a rule changed elsewhere meanwhile is kept), each
   item written back whole (RADAR's tunables and metadata unchanged); a missing app item is created as RADAR does. RADAR does not act on `enforcement` yet. Check the store with
   `make stack-store-list STORE_ITEM=config LIST_FORMAT=json`. A session takes the rule in force when the

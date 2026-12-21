@@ -3,12 +3,19 @@
 """Start-up against a fake SCOPE: ``default`` is written, adopted or left alone, and an
 unreachable store never stops the start (US1; SC-001, SC-002, SC-004)."""
 
+import logging
+
 import httpx
 import pytest
 
 from ioc_radar.config import Settings
 from ioc_radar.store import item_namespace
-from ioc_radar.store_config import SERVER_FIELDS, ServerConfig, resolve_startup_settings
+from ioc_radar.store_config import (
+    DEFAULT_ENFORCEMENT,
+    SERVER_FIELDS,
+    ServerConfig,
+    resolve_startup_settings,
+)
 from tests.fake_scope import FakeScope
 
 CE_ID = "bbb8abd7-982b-4d07-908d-bc0204930d30"
@@ -33,8 +40,11 @@ async def test_an_empty_store_gets_default_with_all_nine_startup_values():
     result = await resolve(scope, settings)
     item = default_item(scope)
     assert item is not None and item["ce_id"] == CE_ID
-    assert set(item["value"]) == set(SERVER_FIELDS)
-    assert item["value"] == ServerConfig.from_settings(settings).model_dump()
+    assert set(item["value"]) == {*SERVER_FIELDS, "enforcement"}
+    assert item["value"] == {
+        **ServerConfig.from_settings(settings).model_dump(),
+        "enforcement": DEFAULT_ENFORCEMENT,
+    }
     assert result.settings == settings and result.status == "published"
 
 
@@ -125,3 +135,25 @@ async def test_a_failed_write_still_starts_with_the_startup_settings():
     scope.store_response = httpx.Response(503)
     result = await resolve(scope, startup())
     assert result.status == "unreachable" and result.reason == "HTTP 503"
+
+
+async def test_an_unusable_blocking_rule_is_logged_by_name_and_left_as_stored(caplog):
+    scope = FakeScope()
+    bad = {
+        **ServerConfig.from_settings(startup()).model_dump(),
+        "enforcement": {"block_verdicts": ["benign"]},
+    }
+    scope.stored.append(
+        {
+            "ce_id": CE_ID,
+            "namespace": NS,
+            "key": "default",
+            "value": bad,
+            "timestamp": "2026-01-01T00:00:00Z",
+        }
+    )
+    with caplog.at_level(logging.WARNING):
+        result = await resolve(scope, startup())
+    assert result.status == "stored" and not scope.writes
+    assert default_item(scope)["value"] == bad
+    assert "enforcement" in caplog.text and "benign" not in caplog.text

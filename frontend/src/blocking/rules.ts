@@ -14,8 +14,9 @@ import { readRules, writeRules, type StoredRules } from "./store";
 export type BlockingSeverity = "malicious" | "suspicious-and-malicious";
 /**
  * A per-app rule; "none" leaves that app unblocked even under a general rule.
- * Picking the general rule for an app drops its own (it then follows the
- * general one); changing the general rule leaves the apps' own rules as they are.
+ * An app's rule is always explicit once set (RADAR gives a new app a copy of
+ * the general rule; picking the general rule for an app stores it as the app's
+ * own); changing the general rule leaves the apps' own rules as they are.
  */
 export type AppRule = BlockingSeverity | "none";
 
@@ -77,16 +78,7 @@ export function withAppRule(
   appId: string,
   rule: AppRule,
 ): BlockingRules {
-  const perApp = { ...rules.perApp };
-  if (rule === "none") {
-    if (rules.general) perApp[appId] = "none";
-    else delete perApp[appId];
-  } else if (rule === rules.general) {
-    delete perApp[appId];
-  } else {
-    perApp[appId] = rule;
-  }
-  return { general: rules.general, perApp };
+  return { general: rules.general, perApp: { ...rules.perApp, [appId]: rule } };
 }
 
 /** `stored` with the changes from `base` to `rules` applied, as writeRules applies them. */
@@ -99,9 +91,7 @@ function applyChanges(
   const appIds = new Set([...Object.keys(base.perApp), ...Object.keys(rules.perApp)]);
   for (const appId of appIds) {
     const rule = rules.perApp[appId];
-    if (rule === base.perApp[appId]) continue;
-    if (rule === undefined) delete perApp[appId];
-    else perApp[appId] = rule;
+    if (rule !== undefined && rule !== base.perApp[appId]) perApp[appId] = rule;
   }
   return {
     general: rules.general !== base.general ? rules.general : stored.general,

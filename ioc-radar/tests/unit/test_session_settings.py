@@ -1,7 +1,7 @@
 #  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
 #  SPDX-License-Identifier: Apache-2.0
 """Choosing the limits of a new session from its application's stored item (feature
-2026-12-16-app-config-per-session): the four per-session tunables, the fallbacks, the metric and
+026-app-config-per-session): the four per-session tunables, the fallbacks, the metric and
 the log lines."""
 
 import asyncio

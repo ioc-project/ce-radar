@@ -14,6 +14,7 @@ from ioc_radar.scope_api import ScopeApi
 from ioc_radar.store import item_namespace
 from ioc_radar.store_config import (
     APPLICATION_FIELDS,
+    DEFAULT_ENFORCEMENT,
     ApplicationConfig,
     ApplicationConfigRegistrar,
     ServerConfig,
@@ -62,7 +63,7 @@ async def test_a_new_application_gets_the_seven_values_of_the_stored_default():
     )
     assert await registrar.ensure(client, CE_ID, "mas-1") is True
     item = entry(scope, "mas-1")
-    assert set(item["value"]) == SEVEN
+    assert set(item["value"]) == SEVEN | {"enforcement"}
     assert item["value"]["events_page_size"] == 77
     assert item["metadata"] == {"mas_id": "mas-1"}
     assert item["ce_id"] == CE_ID
@@ -81,10 +82,10 @@ async def test_an_edit_of_default_after_start_reaches_the_next_new_application()
 async def test_without_a_readable_default_the_effective_settings_are_used():
     registrar, scope, client = make(startup(max_ended_sessions=9))
     assert await registrar.ensure(client, CE_ID, "mas-1") is True  # no default stored at all
-    assert (
-        entry(scope, "mas-1")["value"]
-        == ApplicationConfig.from_settings(startup(max_ended_sessions=9)).model_dump()
-    )
+    assert entry(scope, "mas-1")["value"] == {
+        **ApplicationConfig.from_settings(startup(max_ended_sessions=9)).model_dump(),
+        "enforcement": DEFAULT_ENFORCEMENT,
+    }
 
 
 async def test_an_unusable_value_in_default_falls_back_to_the_effective_one():
@@ -168,3 +169,53 @@ async def test_the_remembered_ids_are_bounded_by_the_mas_id_cache_size():
     await registrar.ensure(client, CE_ID, "a")  # forgotten: read again, entry kept
     assert scope.store_reads > reads
     assert len([w for w in scope.writes if w["key"] == "a"]) == 1
+
+
+# The blocking rule of a new application (specs/027-config-enforcement, US2).
+@pytest.mark.parametrize(
+    "rule", [{"block_verdicts": []}, {"block_verdicts": ["suspicious", "malicious"]}]
+)
+async def test_a_new_application_gets_a_copy_of_the_stored_rule(rule):
+    registrar, scope, client = make()
+    put(
+        scope,
+        "default",
+        {**ServerConfig.from_settings(startup()).model_dump(), "enforcement": rule},
+    )
+    await registrar.ensure(client, CE_ID, "mas-1")
+    assert entry(scope, "mas-1")["value"]["enforcement"] == rule
+
+
+async def test_a_change_of_the_general_rule_reaches_only_new_applications():
+    registrar, scope, client = make()
+    first = {"block_verdicts": ["malicious"]}
+    put(
+        scope,
+        "default",
+        {**ServerConfig.from_settings(startup()).model_dump(), "enforcement": first},
+    )
+    await registrar.ensure(client, CE_ID, "mas-1")
+    second = {"block_verdicts": ["suspicious", "malicious"]}
+    scope.stored[0]["value"] = dict(scope.stored[0]["value"], enforcement=second)
+    await registrar.ensure(client, CE_ID, "mas-2")
+    assert entry(scope, "mas-1")["value"]["enforcement"] == first
+    assert entry(scope, "mas-2")["value"]["enforcement"] == second
+
+
+@pytest.mark.parametrize("rule", [None, {"block_verdicts": ["benign"]}])
+async def test_no_usable_stored_rule_gives_the_starting_rule(rule):
+    registrar, scope, client = make()
+    value = ServerConfig.from_settings(startup()).model_dump()
+    if rule is not None:
+        value["enforcement"] = rule
+    put(scope, "default", value)
+    await registrar.ensure(client, CE_ID, "mas-1")
+    assert entry(scope, "mas-1")["value"]["enforcement"] == DEFAULT_ENFORCEMENT
+
+
+async def test_an_existing_entry_with_a_rule_is_left_untouched():
+    registrar, scope, client = make()
+    put(scope, "default", {"enforcement": {"block_verdicts": []}})
+    put(scope, "mas-1", {"enforcement": {"block_verdicts": ["malicious"]}})
+    assert await registrar.ensure(client, CE_ID, "mas-1") is True
+    assert scope.writes == []

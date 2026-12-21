@@ -1,7 +1,7 @@
 # Implementation Plan: Per-Application Settings for New Sessions
 
-**Branch**: `feat/2026-12-16-app-config-per-session` | **Date**: 2026-12-16 | **Spec**: [spec.md](spec.md)
-**Input**: Feature specification from `/specs/2026-12-16-app-config-per-session/spec.md`
+**Branch**: `feat/026-app-config-per-session` | **Date**: 2026-12-16 | **Spec**: [spec.md](spec.md)
+**Input**: Feature specification from `/specs/026-app-config-per-session/spec.md`
 
 ## Summary
 
@@ -43,7 +43,7 @@ Post-design re-check: unchanged, no violations; Complexity Tracking not needed.
 ### Documentation (this feature)
 
 ```text
-specs/2026-12-16-app-config-per-session/
+specs/026-app-config-per-session/
 ├── plan.md
 ├── research.md
 ├── data-model.md

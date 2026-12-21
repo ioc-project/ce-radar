@@ -5,7 +5,7 @@ description: "Task list for Per-Application Settings for New Sessions"
 
 # Tasks: Per-Application Settings for New Sessions
 
-**Input**: Design documents from `/specs/2026-12-16-app-config-per-session/`
+**Input**: Design documents from `/specs/026-app-config-per-session/`
 **Prerequisites**: plan.md, spec.md, research.md, data-model.md, contracts/observability.md, quickstart.md
 
 **Tests**: Included. The constitution requires test-first quality gates (Principle III): write each test, see it fail, then implement.
@@ -85,8 +85,8 @@ None (no new dependency, setting or item kind).
 ## Phase 6: Polish & Cross-Cutting Concerns
 
 - [X] T016 [P] Document in `docs/configuration/index.md` which four tunables an application item changes, which three stay server-wide, when the values are chosen (first collection of a new session, fixed for its life) and the new metric; run `make ci-docs`
-- [X] T017 [P] Update the "Stored configuration" line in `CLAUDE.md` (per-MAS items are now consumed for four tunables; remove "not yet consumed") and the out-of-scope sentence in `specs/2026-12-15-cognition-store-config/spec.md` only if it would now mislead (a pointer to this feature)
-- [X] T018 Check the quickstart in `specs/2026-12-16-app-config-per-session/quickstart.md` against the running stack (`make stack-up`) or its test equivalent, and fix it where it differs
+- [X] T017 [P] Update the "Stored configuration" line in `CLAUDE.md` (per-MAS items are now consumed for four tunables; remove "not yet consumed") and the out-of-scope sentence in `specs/025-cognition-store-config/spec.md` only if it would now mislead (a pointer to this feature)
+- [X] T018 Check the quickstart in `specs/026-app-config-per-session/quickstart.md` against the running stack (`make stack-up`) or its test equivalent, and fix it where it differs
 - [X] T019 Run `make ci` (lint, types, license headers, docs drift, tests) and confirm 100 events/s (`tests/integration/test_collection_under_load.py`) and `/callback` < 1 s still pass
 
 ---
