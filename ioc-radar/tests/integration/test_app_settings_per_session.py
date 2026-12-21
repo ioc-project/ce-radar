@@ -1,7 +1,7 @@
 #  Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
 #  SPDX-License-Identifier: Apache-2.0
 """A new session is collected with its application's stored settings (feature
-2026-12-16-app-config-per-session), end to end with a fake SCOPE: the checker, the session store,
+026-app-config-per-session), end to end with a fake SCOPE: the checker, the session store,
 the resolver and the shared MAS id cache."""
 
 import httpx

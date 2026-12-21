@@ -1,7 +1,7 @@
 # Implementation Plan: Cognition Store Configuration
 
-**Branch**: `feat/2026-12-15-cognition-store-config` | **Date**: 2026-12-15 | **Spec**: [spec.md](spec.md)
-**Input**: Feature specification from `/specs/2026-12-15-cognition-store-config/spec.md`
+**Branch**: `feat/025-cognition-store-config` | **Date**: 2026-12-15 | **Spec**: [spec.md](spec.md)
+**Input**: Feature specification from `/specs/025-cognition-store-config/spec.md`
 
 ## Summary
 
@@ -41,7 +41,7 @@ Post-design re-check: unchanged, no violations; Complexity Tracking not needed.
 ### Documentation (this feature)
 
 ```text
-specs/2026-12-15-cognition-store-config/
+specs/025-cognition-store-config/
 ├── plan.md
 ├── research.md
 ├── data-model.md

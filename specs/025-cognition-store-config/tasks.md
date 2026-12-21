@@ -5,7 +5,7 @@ description: "Task list for Cognition Store Configuration"
 
 # Tasks: Cognition Store Configuration
 
-**Input**: Design documents from `/specs/2026-12-15-cognition-store-config/`
+**Input**: Design documents from `/specs/025-cognition-store-config/`
 **Prerequisites**: plan.md, spec.md, research.md, data-model.md, contracts/store-config-items.md, quickstart.md
 
 **Tests**: Included. The constitution requires test-first quality gates (Principle III): write each test, see it fail, then implement.

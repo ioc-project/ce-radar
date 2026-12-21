@@ -1,6 +1,6 @@
 # Feature Specification: Cognition Store Configuration
 
-**Feature Branch**: `feat/2026-12-15-cognition-store-config`
+**Feature Branch**: `feat/025-cognition-store-config`
 **Created**: 2026-12-15
 **Status**: Draft
 **Input**: User description: "Add support in the ioc-radar project for managing configurations in the cognition store: a new `config` namespace with a special `default` key holding the server's tunable settings (highest priority over environment variables), and a per-application entry created automatically when a new application (MAS) id is first seen."
