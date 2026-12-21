@@ -1,0 +1,7 @@
+{
+  "gateway_id": "mad-debate",
+  "audience": "urn:ioc:openshell:mediation",
+  "public_key_file": "/run/openshell-trust/gateway-public.pem",
+  "activation": {"path": "/etc/ioc/control/control.json", "epoch": "bootstrap", "generation": "bootstrap"},
+  "sandboxes": []
+}
