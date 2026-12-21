@@ -94,24 +94,14 @@ async def test_the_response_carries_the_decision_and_its_reason(env):
     servicer = CognitionEngineServicer(make_settings(), env.metrics, env.service)
     denied = await servicer.Evaluate(llm_request("agent-0"), Context())
     assert denied.outcome == ce_pb2.DECISION_DENY
-    assert denied.reason == "DENY: verdict_malicious"
+    assert denied.reason == "DENY: disposition_deny"
     assert denied.details["schema"] == "ioc-radar.v1"
-    assert denied.details["reason"] == "verdict_malicious"
-    assert denied.details["verdict"] == "malicious"
+    assert denied.details["reason"] == "disposition_deny"
     assert denied.trace_id == "0af7651916cd43dd8448eb211c80319c"
     stamp = datetime.fromisoformat(denied.timestamp)
     assert stamp.tzinfo is not None and stamp.utcoffset().total_seconds() == 0
     allowed = await servicer.Evaluate(llm_request("agent-1"), Context())
     assert allowed.outcome == ce_pb2.DECISION_ALLOW
-    assert allowed.details["verdict"] == "benign"
-
-
-async def test_a_response_without_a_verdict_has_none_in_its_details(env):
-    servicer = CognitionEngineServicer(make_settings(), env.metrics, env.service)
-    response = await servicer.Evaluate(make_request(), Context())  # an MCP request
-    assert response.outcome == ce_pb2.DECISION_ALLOW
-    assert response.details["reason"] == "protocol_not_llm"
-    assert "verdict" not in response.details
 
 
 async def test_decisions_are_counted(env):
@@ -121,7 +111,7 @@ async def test_decisions_are_counted(env):
     await servicer.Evaluate(llm_request("agent-0"), Context())
     s = samples(env.metrics)
     assert val(s, "evaluate_decisions_total", outcome="deny") == 1
-    assert val(s, "evaluation_reasons_total", reason="verdict_malicious") == 1
+    assert val(s, "evaluation_reasons_total", reason="disposition_deny") == 1
 
 
 async def test_the_decision_logic_never_logs_request_text(env, caplog):

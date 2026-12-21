@@ -54,6 +54,9 @@ class FakeResult(FakeModel):
         super().__init__(payload)
         self.decision = type("Decision", (), {"debate_verdict": debate_verdict})()
 
+    def model_dump(self, mode: str = "python") -> dict[str, Any]:
+        return {**super().model_dump(mode), "agents": []}
+
 
 class FakeDetector:
     """Records every call. ``responses`` may be changed between calls; ``error`` is raised."""

@@ -66,12 +66,11 @@ async def test_malicious_is_denied_and_the_others_and_other_protocols_allowed(se
     }
 
 
-async def test_the_reason_and_verdict_reach_the_caller(served):
+async def test_the_reason_reaches_the_caller(served):
     served.session()
     served.output({0: "malicious"})
     response = await served.stub.Evaluate(request("agent-0"))
-    assert response.reason == "DENY: verdict_malicious"
-    assert response.details["verdict"] == "malicious"
+    assert response.reason == "DENY: disposition_deny"
     assert response.trace_id == "t" * 32
 
 
@@ -100,7 +99,7 @@ async def settle(times: int = 20) -> None:
 async def test_a_finished_round_without_output_waits_while_others_are_answered(served):
     served.session()
     served.session("other", rounds=0)
-    waiting = asyncio.ensure_future(served.stub.Evaluate(request("agent-0")))
+    waiting = asyncio.ensure_future(served.wait("agent-0"))
     await asyncio.sleep(0.1)
     assert not waiting.done()
     started = time.monotonic()
@@ -112,17 +111,29 @@ async def test_a_finished_round_without_output_waits_while_others_are_answered(s
     assert other.outcome == ce_pb2.DECISION_ALLOW and time.monotonic() - started < 1
     served.output({0: "malicious"})
     served.signals.notify(SESSION)
-    response = await asyncio.wait_for(waiting, 2)
-    assert response.outcome == ce_pb2.DECISION_DENY
+    assert (await asyncio.wait_for(waiting, 2)).decision == "deny"
 
 
-async def test_a_client_deadline_ends_a_waiting_call_without_leaking(served):
+async def test_a_cancelled_waiting_call_does_not_leak(served):
     served.session()
-    with pytest.raises(grpc.aio.AioRpcError) as exc:
-        await served.stub.Evaluate(request("agent-0"), timeout=0.2)
-    assert exc.value.code() == grpc.StatusCode.DEADLINE_EXCEEDED
+    waiting = asyncio.ensure_future(served.wait("agent-0"))
+    await asyncio.sleep(0.1)
+    assert served.signals.waiting == 1
+    waiting.cancel()
     await asyncio.sleep(0.1)
     assert served.signals.waiting == 0 and served.signals.sessions == 0
+
+
+async def test_evaluate_holds_a_finished_round_until_the_verdict(served):
+    served.session()
+    call = asyncio.ensure_future(served.stub.Evaluate(request("agent-0")))
+    await asyncio.sleep(0.1)
+    assert not call.done()
+    served.output({0: "malicious"})
+    served.signals.notify(SESSION)
+    response = await asyncio.wait_for(call, 2)
+    assert response.outcome == ce_pb2.DECISION_DENY
+    assert response.details["reason"] == "disposition_deny"
 
 
 async def test_health_and_a_collection_round_run_while_a_hundred_calls_wait(served):
@@ -134,7 +145,7 @@ async def test_health_and_a_collection_round_run_while_a_hundred_calls_wait(serv
         sessions=SessionStore(),
         transport=httpx.MockTransport(served.scope),
     )
-    calls = [asyncio.ensure_future(served.stub.Evaluate(request("agent-0"))) for _ in range(100)]
+    calls = [asyncio.ensure_future(served.wait("agent-0")) for _ in range(100)]
     try:
         for _ in range(50):
             await asyncio.sleep(0.02)
@@ -153,7 +164,7 @@ async def test_health_and_a_collection_round_run_while_a_hundred_calls_wait(serv
         served.output({0: "benign"})
         served.signals.notify(SESSION)
         results = await asyncio.wait_for(asyncio.gather(*calls), 5)
-        assert {r.outcome for r in results} == {ce_pb2.DECISION_ALLOW}
+        assert {r.decision for r in results} == {"allow"}
     finally:
         for call in calls:
             call.cancel()
@@ -163,10 +174,8 @@ async def test_health_and_a_collection_round_run_while_a_hundred_calls_wait(serv
 # ---- always-block list through the application's item (US4) ----
 
 
-async def test_a_session_started_with_a_listed_agent_denies_it_and_keeps_its_list():
+async def test_a_session_started_with_a_listed_agent_keeps_its_list():
     from ioc_radar.config import Settings
-    from ioc_radar.disposition import DispositionService, OutputSignals
-    from ioc_radar.generated import ce_pb2 as pb
     from ioc_radar.mas_id import MasIdCache
     from ioc_radar.metrics import Metrics
     from ioc_radar.session_settings import SessionSettingsResolver
@@ -197,28 +206,17 @@ async def test_a_session_started_with_a_listed_agent_denies_it_and_keeps_its_lis
             settings, lambda: ce_id, MasIdCache(settings.mas_id_cache_size, 10.0), metrics
         ),
     )
-    service = DispositionService(
-        settings, sessions, checker.client, lambda: ce_id, metrics, OutputSignals()
-    )
     try:
         sessions.apply_event(STARTED, "sa")
         await checker.run_round()  # the session's limits are chosen: the list is copied
         assert sessions.get("sa").limits.always_block_agents == frozenset({"agent-1"})
 
-        def ask(agent: str):
-            return service.decide(
-                pb.EvaluateRequest(protocol=LLM, source_agent_id=agent, session_id="sa")
-            )
-
-        assert (await ask("agent-1")).reason == "configured_block"
-        assert (await ask("agent-2")).reason == "no_round_yet"
         # The application's item changes: the running session keeps its copy ...
         scope.stored_write(
             build_config_item(ce_id, mas, {"always_block_agents": ["agent-2"]}, mas).to_dict()
         )
         await checker.run_round()
-        assert (await ask("agent-1")).reason == "configured_block"
-        assert (await ask("agent-2")).reason == "no_round_yet"
+        assert sessions.get("sa").limits.always_block_agents == frozenset({"agent-1"})
         # ... and a session started afterwards uses the new list.
         scope.application_ids["sb"] = mas
         scope.add("sb", 1, 3)

@@ -2,6 +2,9 @@
 #  SPDX-License-Identifier: Apache-2.0
 """The answer to a Cognition Fabric ``Evaluate`` request, from the detector's stored output.
 
+The output already says what to answer for each agent (``agents[].disposition``): the rule was
+applied when it was stored, so this module only looks the agent up by its name.
+
 Everything runs on the one asyncio loop and the shared structures are only touched between
 awaits, so each method call is atomic. Failure reasons are status codes, class names or the closed
 reason codes of ``ioc_radar.metrics``; intent, task, delegation and response text and event content
@@ -21,7 +24,7 @@ from typing import Any, Literal
 import httpx
 
 from ioc_radar.config import Settings
-from ioc_radar.detection.mapping import MappingError, agent_names, build_input
+from ioc_radar.detection.mapping import MappingError, build_input
 from ioc_radar.generated import ce_pb2
 from ioc_radar.metrics import Metrics
 from ioc_radar.scope_api import ScopeApi, ScopeStatusError
@@ -31,7 +34,10 @@ from ioc_radar.store import read_item
 logger = logging.getLogger(__name__)
 
 Decision = Literal["allow", "deny"]
-VERDICTS = ("benign", "suspicious", "malicious")
+DECISIONS = ("allow", "deny")
+# CFN cuts its call to a CE at 30 s (cfn/pkg/app/grpc_enforcement.go) and the proxy then fails
+# closed, so a call still waiting at this age is answered ALLOW before that happens.
+MAX_VERDICT_WAIT_SECONDS = 25.0
 Sleep = Callable[[float], Awaitable[None]]
 Poll = Callable[[], Awaitable[bool]]
 
@@ -128,16 +134,16 @@ class Disposition:
     decision: Decision
     reason: str
     session_id: str | None = None
-    verdict: str | None = None
     waited_seconds: float = 0.0
 
 
 class DispositionService:
     """Decides ``Evaluate`` from the session's stored detector output.
 
-    An LLM request is denied only when its agent's verdict is ``malicious``; every other case,
-    including every failure to find out, is allowed. The one thing that is not answered at once is
-    a session with a finished round whose output is not stored yet: that call waits for it."""
+    An LLM request is denied only when the output's ``agents[].disposition`` says so for its agent;
+    every other case, including every failure to find out, is allowed. The one thing that is not
+    answered at once is a session with a finished round whose output is not stored yet: that call
+    waits up to ``MAX_VERDICT_WAIT_SECONDS``, then is allowed (``verdict_pending``)."""
 
     def __init__(
         self,
@@ -158,7 +164,6 @@ class DispositionService:
         self._signals = signals
         self._sleep = sleep
         self._spans = SpanSessionCache(settings.span_session_cache_size)
-        self._server_blocked = frozenset(settings.always_block_agents)
 
     async def decide(self, request: ce_pb2.EvaluateRequest) -> Disposition:
         disposition = await self._decide(request)
@@ -172,9 +177,6 @@ class DispositionService:
         session_id = request.session_id or await self._session_of_span(request.span_id)
         if session_id:
             session_id = self._sessions.resolve_id(session_id)
-        if request.source_agent_id in self._always_blocked(session_id):
-            logger.info("Evaluate: configured block: agent=%r", request.source_agent_id)
-            return Disposition("deny", "configured_block", session_id or None)
         if not session_id:
             return Disposition("allow", "no_session")
         ce_id = self._ce_id()
@@ -188,20 +190,16 @@ class DispositionService:
             return Disposition("allow", "store_unavailable", session_id)
         session = self._sessions.get(session_id)
         if read.found:
-            return self._from_output(read.value, session, session_id, request.source_agent_id)
+            return self._from_output(read.value, session_id, request.source_agent_id)
         if session is None or not _round_complete(session):
             return Disposition("allow", "no_round_yet", session_id)
         if session.events_dropped:
             return Disposition("allow", "no_output_expected", session_id)
-        return await self._wait_for_output(session_id, request.source_agent_id)
-
-    def _always_blocked(self, session_id: str | None) -> frozenset[str]:
-        """The agents always denied for the session: its own copy of the list, or the server-wide
-        list while it has none (limits not chosen yet, a session this process does not know)."""
-        session = self._sessions.get(session_id) if session_id else None
-        if session is not None and session.limits is not None:
-            return session.limits.always_block_agents
-        return self._server_blocked
+        try:
+            async with asyncio.timeout(MAX_VERDICT_WAIT_SECONDS):
+                return await self._wait_for_output(session_id, request.source_agent_id)
+        except TimeoutError:
+            return Disposition("allow", "verdict_pending", session_id)
 
     async def _session_of_span(self, span_id: str) -> str | None:
         """The session a span belongs to: remembered, else asked of SCOPE (one event is enough).
@@ -237,8 +235,8 @@ class DispositionService:
         return None
 
     async def _wait_for_output(self, session_id: str, agent_id: str) -> Disposition:
-        """Hold the reply until the session's output is stored (no limit of our own: the caller's
-        deadline or cancellation ends it).
+        """Hold the reply until the session's output is stored (``_decide`` bounds it with
+        ``MAX_VERDICT_WAIT_SECONDS``; cancellation ends it too).
 
         The signal comes from the detection service; one re-read per session every check interval
         covers a signal that never comes. Read failures while waiting are not answers: it waits
@@ -261,7 +259,7 @@ class DispositionService:
                     continue
                 read = await read_item(self._client, self._settings, ce_id, session_id, "output")
                 if read.reason is None and read.found:
-                    found = self._from_output(read.value, session, session_id, agent_id)
+                    found = self._from_output(read.value, session_id, agent_id)
                     return replace(found, waited_seconds=time.monotonic() - started)
         finally:
             self._metrics.evaluation_wait_ended(time.monotonic() - started)
@@ -278,17 +276,18 @@ class DispositionService:
         read = await read_item(self._client, self._settings, ce_id, session_id, "output")
         return read.reason is None and read.found
 
-    def _from_output(
-        self, output: Any, session: Session | None, session_id: str, agent_id: str
-    ) -> Disposition:
-        entry = _agent_entry(output, session, agent_id)
-        if entry is None:
+    def _from_output(self, output: Any, session_id: str, agent_id: str) -> Disposition:
+        agents = output.get("agents") if isinstance(output, Mapping) else None
+        if not agent_id or not isinstance(agents, list):
             return Disposition("allow", "agent_not_found", session_id)
-        verdict = entry.get("verdict")
-        if verdict not in VERDICTS:
-            return Disposition("allow", "unknown_verdict", session_id)
-        decision: Decision = "deny" if verdict == "malicious" else "allow"
-        return Disposition(decision, f"verdict_{verdict}", session_id, verdict)
+        for entry in agents:
+            if not isinstance(entry, Mapping) or entry.get("name") != agent_id:
+                continue
+            decision = entry.get("disposition")
+            if decision not in DECISIONS:
+                return Disposition("allow", "unknown_disposition", session_id)
+            return Disposition(decision, f"disposition_{decision}", session_id)
+        return Disposition("allow", "agent_not_found", session_id)
 
 
 def _round_complete(session: Session) -> bool:
@@ -299,23 +298,3 @@ def _round_complete(session: Session) -> bool:
         )
     except MappingError:
         return False
-
-
-def _agent_entry(output: Any, session: Session | None, agent_id: str) -> Mapping[str, Any] | None:
-    """The output's ``agents[]`` entry of the agent the request names, or ``None``.
-
-    The output numbers agents by position; the order is that of ``build_input`` over the session's
-    events, so the name is looked up there."""
-    if session is None or not isinstance(output, Mapping):
-        return None
-    agents = output.get("agents")
-    if not isinstance(agents, list):
-        return None
-    names = agent_names(session.id, list(session.events), session_ended=session.state == "ended")
-    if agent_id not in names:
-        return None
-    index = names.index(agent_id)
-    for entry in agents:
-        if isinstance(entry, Mapping) and entry.get("index") == index:
-            return entry
-    return None

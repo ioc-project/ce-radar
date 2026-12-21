@@ -22,8 +22,8 @@ from ioc_radar.mas_id import MasIdCache
 from ioc_radar.metrics import Metrics
 from ioc_radar.scope_api import ScopeApi
 from ioc_radar.sessions import SessionLimits
-from ioc_radar.store import read_config_item
-from ioc_radar.store_config import DEFAULT_KEY, parse_stored
+from ioc_radar.store import ItemRead, read_config_item
+from ioc_radar.store_config import DEFAULT_ENFORCEMENT, DEFAULT_KEY, parse_enforcement, parse_stored
 
 logger = logging.getLogger(__name__)
 
@@ -82,6 +82,7 @@ class SessionSettingsResolver:
         if ce_id is None:
             return self._done(session_id, mas_id, server, "server", "no_ce_id")
         read = await read_config_item(client, self._settings, ce_id, mas_id)
+        server["block_verdicts"] = await self._block_verdicts(client, ce_id, read)
         if read.reason is not None:
             return self._done(
                 session_id, mas_id, server, "server", "store_unreachable", detail=read.reason
@@ -93,7 +94,7 @@ class SessionSettingsResolver:
             return self._done(session_id, mas_id, server, "server", "invalid_item")
         # A field the item lacks takes the server value without complaint; an unusable one is
         # named in the log (never its value) and the item's other fields still apply.
-        values = {**server, **stored.valid}
+        values = {**server, **stored.valid}  # the rule is no SESSION_FIELD: it stays as chosen
         if stored.invalid:
             return self._done(
                 session_id, mas_id, values, "mixed", "invalid_value", fields=stored.invalid
@@ -101,7 +102,16 @@ class SessionSettingsResolver:
         return self._done(session_id, mas_id, values, "application", "item")
 
     def _values(self) -> dict[str, Any]:
-        return {name: getattr(self._settings, name) for name in SESSION_FIELDS}
+        values = {name: getattr(self._settings, name) for name in SESSION_FIELDS}
+        return {**values, "block_verdicts": DEFAULT_ENFORCEMENT["block_verdicts"]}
+
+    async def _block_verdicts(self, client: ScopeApi, ce_id: str, app: ItemRead) -> list[str]:
+        """The application's rule, else the general one of ``default``, else the built-in."""
+        verdicts = _block_verdicts_of(app)
+        if verdicts is None and app.reason is None:
+            general = await read_config_item(client, self._settings, ce_id, DEFAULT_KEY)
+            verdicts = _block_verdicts_of(general)
+        return DEFAULT_ENFORCEMENT["block_verdicts"] if verdicts is None else verdicts
 
     def _done(
         self,
@@ -135,4 +145,11 @@ class SessionSettingsResolver:
             source=source,
             reason=reason,
             always_block_agents=frozenset(values["always_block_agents"]),
+            block_verdicts=frozenset(values["block_verdicts"]),
         )
+
+
+def _block_verdicts_of(item: ItemRead) -> list[str] | None:
+    """The usable ``enforcement.block_verdicts`` of a read config item, else ``None``."""
+    state, rule = parse_enforcement(item.value if item.found else None)
+    return rule["block_verdicts"] if state == "valid" and rule else None

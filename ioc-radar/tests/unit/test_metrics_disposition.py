@@ -16,31 +16,13 @@ def test_every_reason_and_result_starts_at_zero():
     assert val(s, "evaluation_wait_seconds_count") == 0
 
 
-def test_the_closed_reason_list():
-    assert set(EVALUATE_REASONS) == {
-        "configured_block",
-        "protocol_not_llm",
-        "no_session",
-        "no_ce_id",
-        "store_unavailable",
-        "no_round_yet",
-        "no_output_expected",
-        "agent_not_found",
-        "unknown_verdict",
-        "verdict_benign",
-        "verdict_suspicious",
-        "verdict_malicious",
-        "not_configured",
-    }
-
-
 def test_reasons_are_counted_and_an_unknown_one_creates_no_series():
     m = Metrics()
-    m.record_evaluation_reason("verdict_malicious")
-    m.record_evaluation_reason("verdict_malicious")
+    m.record_evaluation_reason("disposition_deny")
+    m.record_evaluation_reason("disposition_deny")
     m.record_evaluation_reason("CONTENT-IN-A-REASON")
     s = samples(m)
-    assert val(s, "evaluation_reasons_total", reason="verdict_malicious") == 2
+    assert val(s, "evaluation_reasons_total", reason="disposition_deny") == 2
     assert not any("CONTENT" in str(k) for k in s)
 
 

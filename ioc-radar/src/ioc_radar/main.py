@@ -183,10 +183,6 @@ RETIRED_DETECTOR_SETTINGS = (
 )
 
 
-# No longer settings: the answer comes from the detector's stored output.
-RETIRED_EVALUATE_SETTINGS = ("IOCCE_EVALUATE_DECISION",)
-
-
 class DetectorPackageError(RuntimeError):
     """The installed detector package does not provide what the CE needs."""
 
@@ -198,12 +194,6 @@ def warn_retired_settings(environ: Mapping[str, str]) -> None:
         logger.warning(
             "Retired detector settings are ignored (the verdict rules replace them): %s",
             ", ".join(found),
-        )
-    gone = [name for name in RETIRED_EVALUATE_SETTINGS if name in environ]
-    if gone:
-        logger.warning(
-            "Retired settings are ignored (Evaluate answers from the detector's output): %s",
-            ", ".join(gone),
         )
 
 

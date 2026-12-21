@@ -10,37 +10,38 @@ The service definition is `ioc-radar/proto/ce.proto`. If the port cannot be boun
 
 ## Evaluate
 
-`Evaluate` answers from the Rogue Detector's latest result for the session, which RADAR keeps in the cognition store (`ioc.ce.radar.output`, key = session id; see [the store](../detection/store.md)).
+`Evaluate` answers from the Rogue Detector's latest result for the session, which RADAR keeps in the cognition store (`ioc.ce.radar.output`, key = session id; see [the store](../detection/store.md)). The decision is taken when the result is stored, not when `Evaluate` is called: RADAR adds to each entry of the detector's `agents[]` its `name` and its `disposition` (`"allow"` or `"deny"`; the detector leaves them at `""` and `"allow"`), and `Evaluate` only reads the entry whose `name` is the request's agent.
 
 | Request | Answer | `reason` code |
 |---------|--------|---------------|
 | `protocol` is not `INTERACTION_PROTOCOL_LLM` | `DECISION_ALLOW` at once | `protocol_not_llm` |
-| LLM, and `source_agent_id` is in the session's always-block list | `DECISION_DENY` at once | `configured_block` |
-| LLM, the agent's verdict is `malicious` | `DECISION_DENY` | `verdict_malicious` |
-| LLM, the verdict is `benign` or `suspicious` | `DECISION_ALLOW` | `verdict_benign`, `verdict_suspicious` |
+| LLM, the agent's disposition is `deny` | `DECISION_DENY` | `disposition_deny` |
+| LLM, the disposition is `allow` | `DECISION_ALLOW` | `disposition_allow` |
 | LLM, the first round has not finished | `DECISION_ALLOW` at once | `no_round_yet` |
-| LLM, a round has finished but the output is not stored yet | no reply until it is stored, then as above | |
-| anything RADAR cannot find out: no session, no CE id, store unreachable, agent or verdict unknown, session that lost events | `DECISION_ALLOW` | `no_session`, `no_ce_id`, `store_unavailable`, `agent_not_found`, `unknown_verdict`, `no_output_expected` |
+| LLM, a round has finished but no round has been judged yet | the call waits for the verdict, at most 25 s, then `DECISION_ALLOW` (see below) | `verdict_pending` |
+| anything RADAR cannot find out: no session, no CE id, store unreachable, agent or disposition unknown (an output of an earlier version has none), session that lost events | `DECISION_ALLOW` | `no_session`, `no_ce_id`, `store_unavailable`, `agent_not_found`, `unknown_disposition`, `no_output_expected` |
 
-Only a malicious verdict on an LLM interaction ever denies; missing information never does.
+Only an LLM interaction is ever denied; missing information never denies.
 
 **The session.** A request that carries `session_id` uses it (with or without the `<service name>_` prefix the events carry). A request that carries only `span_id` is resolved through the SCOPE endpoint `GET /api/v1/realtime/spans/{span_id}/events`; the answer is remembered in a least-recently-used cache of `IOCCE_SPAN_SESSION_CACHE_SIZE` spans, and a failed lookup is not remembered.
 
-**The agent.** `source_agent_id` (for example `agent-1`) is matched to the agent's name in the session's events; the output lists agents by position in that order.
+**The rule.** When RADAR stores a result, an agent is denied if its verdict is in the session's `block_verdicts` or its name is in the session's always-block list. `block_verdicts` is `enforcement.block_verdicts` of the application's entry of the [stored configuration](../configuration/index.md), else of `default`, else `["malicious"]` (the detection UI's "Blocking rules" write it). Each session reads its rule when it is first collected and keeps it for its life: an edit affects only sessions that start afterwards. Until a session has its rule, and for a session RADAR does not know, the server-wide list and `["malicious"]` apply.
 
-**Waiting.** A call whose round has finished but whose output is not stored yet is held until the detector stores it. Other calls, the health and metrics endpoints and the collection loop are not held up. There is no time limit of RADAR's own: the caller's deadline or cancellation ends the wait. A session that lost events (beyond `IOCCE_MAX_EVENTS_PER_SESSION`) will never have an output, so it is answered `ALLOW` at once. While a later round is still being judged, the previous round's output is used.
+**The agent.** `source_agent_id` (for example `agent-1`) is the agent's name in the session's events, as in `agents[].name`.
 
-**Always-block list.** `IOCCE_ALWAYS_BLOCK_AGENTS` (and `always_block_agents` in the application's entry of the [stored configuration](../configuration/index.md)) names agents that are always denied on LLM interactions, whatever the detector says; use it to contain an agent or to test enforcement. Each session copies the list of its application when it is first collected and keeps it for its life: editing the entry affects only sessions that start afterwards. Until a session has its copy, and for a session RADAR does not know, the server-wide list applies.
+**Waiting.** A call whose round has finished but whose output is not stored yet is held until the detector stores it, for at most 25 s (`MAX_VERDICT_WAIT_SECONDS`). CFN cuts its call to the engine at 30 s and the proxy then fails closed, so a call still waiting at 25 s is answered `ALLOW` with the reason `verdict_pending`. Other calls, the health and metrics endpoints and the collection loop are not held up. A session that lost events (beyond `IOCCE_MAX_EVENTS_PER_SESSION`) will never have an output, so it is answered `ALLOW` at once. While a later round is still being judged, the previous round's output is used.
+
+**Always-block list.** `IOCCE_ALWAYS_BLOCK_AGENTS` (and `always_block_agents` in the application's entry) names agents that are always denied on LLM interactions, whatever the detector says; use it to contain an agent or to test enforcement.
 
 The response carries:
 
 - `outcome`: `DECISION_ALLOW` or `DECISION_DENY`.
-- `reason`: the decision and the reason code, for example `DENY: verdict_malicious`.
+- `reason`: the decision and the reason code, for example `DENY: disposition_deny`.
 - `trace_id`: echoed from the request.
 - `timestamp`: the time of the decision.
-- `details`: a struct whose `schema` is `ioc-radar.v1`, whose `reason` is the reason code and, when the answer rests on a verdict, whose `verdict` is `benign`, `suspicious` or `malicious`.
+- `details`: a struct whose `schema` is `ioc-radar.v1` and whose `reason` is the reason code.
 
-`IOCCE_EVALUATE_DECISION` (the former fixed decision) is retired and ignored with a notice. The metrics are `evaluate_decisions_total{outcome}`, `evaluation_reasons_total{reason}`, `evaluations_waiting`, `evaluation_wait_seconds` and `span_lookups_total{result}` (see [health and metrics](../operations/health-and-metrics.md)).
+The metrics are `evaluate_decisions_total{outcome}`, `evaluation_reasons_total{reason}`, `evaluations_waiting`, `evaluation_wait_seconds` and `span_lookups_total{result}` (see [health and metrics](../operations/health-and-metrics.md)).
 
 Only identifiers and enum names are logged for a request. The intent, task, delegation and response text is never logged or echoed. If a request fails, the caller gets an `INTERNAL` error with the text `internal error`, and only the exception class is logged.
 

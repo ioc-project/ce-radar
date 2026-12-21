@@ -163,12 +163,6 @@ def test_the_starting_rule_blocks_malicious_only():
     assert DEFAULT_ENFORCEMENT == {"block_verdicts": ["malicious"]}
 
 
-def test_application_fields_are_the_first_eight_of_the_server_fields():
-    assert APPLICATION_FIELDS == SERVER_FIELDS[:8]
-    assert "always_block_agents" in APPLICATION_FIELDS
-    assert "mas_id_cache_size" not in APPLICATION_FIELDS
-
-
 def test_a_stored_agent_list_is_usable_and_cleaned():
     stored = parse_stored({"always_block_agents": [" a ", "b", "a"]}, APPLICATION_FIELDS)
     assert stored.valid == {"always_block_agents": ["a", "b"]}

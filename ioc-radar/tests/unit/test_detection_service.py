@@ -15,6 +15,8 @@ from ioc_radar.scope_api import ScopeApi
 from ioc_radar.store import item_namespace
 from tests.detection_fakes import CE_ID, SESSION, FakeDetector, FakeStore, debate, state_doc
 
+NO_AGENTS = {"agents": []}
+
 
 def make(detector=None, store=None, *, ce_id=CE_ID, cache=None):
     detector = detector or FakeDetector()
@@ -40,7 +42,7 @@ async def test_the_detector_gets_every_completed_round_and_the_result_goes_to_ou
     assert detector.calls[0][1] is None
     assert [call[1].payload["observed"] for call in detector.calls[1:]] == [1, 2]
     assert detector.calls[0][0].question is not None and detector.calls[1][0].question is None
-    assert store.by_kind("output")[0]["value"] == {"verdict": "ok", "round": 3}
+    assert store.by_kind("output")[0]["value"] == {**{"verdict": "ok", "round": 3}, **NO_AGENTS}
 
 
 async def test_a_later_run_sends_the_last_observed_round_again_then_only_the_new_ones():
@@ -254,7 +256,7 @@ async def test_a_successful_run_counts_the_debate_verdict_once_and_stores_the_re
     service, detector, store, client, _, metrics = make(detector)
     await run(service, client, debate(["a", "b"], 2))
     assert 'detector_verdicts_total{verdict="malicious"} 1.0' in metrics.render().decode()
-    assert store.by_kind("output")[0]["value"] == {"verdict": "ok", "round": 2}
+    assert store.by_kind("output")[0]["value"] == {**{"verdict": "ok", "round": 2}, **NO_AGENTS}
 
 
 class _Registrar:
@@ -320,4 +322,4 @@ async def test_a_run_with_the_config_store_down_gives_the_same_output():
     settings = Settings(_env_file=None, scope_api_base_url="http://scope.test:8000")
     service, _, client = make_with_registrar(ApplicationConfigRegistrar(settings), store)
     assert await run(service, client, debate(["a", "b"], 2)) == "ok"
-    assert store.by_kind("output")[0]["value"] == {"verdict": "ok", "round": 2}
+    assert store.by_kind("output")[0]["value"] == {**{"verdict": "ok", "round": 2}, **NO_AGENTS}

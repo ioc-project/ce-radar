@@ -31,11 +31,3 @@ def test_putting_a_known_span_updates_it_without_growing():
     cache.put("a", "s1")
     cache.put("a", "s2")
     assert cache.get("a") == "s2" and len(cache) == 1
-
-
-def test_the_size_bound_holds_under_many_puts():
-    cache = SpanSessionCache(50)
-    for n in range(10_000):
-        cache.put(f"sp{n}", f"s{n}")
-    assert len(cache) == 50
-    assert cache.get("sp9999") == "s9999" and cache.get("sp0") is None

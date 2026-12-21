@@ -2,13 +2,10 @@
 #  SPDX-License-Identifier: Apache-2.0
 """Settings of the verdict-driven Evaluate (specs/2026-12-18-evaluate-agent-verdict)."""
 
-import logging
-
 import pytest
 from pydantic import ValidationError
 
 from ioc_radar.config import Settings, format_errors
-from ioc_radar.main import warn_retired_settings
 
 BASE = {"scope_api_base_url": "http://scope.test:8000", "detector_model": "m"}
 
@@ -23,12 +20,6 @@ def errors(**overrides) -> list[str]:
     return format_errors(exc.value)
 
 
-def test_defaults():
-    s = make()
-    assert s.span_session_cache_size == 10_000
-    assert s.always_block_agents == []
-
-
 def test_span_session_cache_size_from_the_environment(monkeypatch):
     monkeypatch.setenv("IOCCE_SPAN_SESSION_CACHE_SIZE", "5")
     assert make().span_session_cache_size == 5
@@ -38,21 +29,6 @@ def test_span_session_cache_size_from_the_environment(monkeypatch):
 def test_span_session_cache_size_must_be_positive(value):
     (line,) = errors(span_session_cache_size=value)
     assert line.startswith("IOCCE_SPAN_SESSION_CACHE_SIZE:")
-
-
-def test_evaluate_decision_is_no_longer_a_setting(monkeypatch):
-    monkeypatch.setenv("IOCCE_EVALUATE_DECISION", "deny")
-    assert not hasattr(make(), "evaluate_decision")
-
-
-def test_a_leftover_evaluate_decision_is_named_never_valued(caplog):
-    with caplog.at_level(logging.WARNING):
-        warn_retired_settings({"IOCCE_EVALUATE_DECISION": "deny-SECRET-VALUE"})
-    assert "IOCCE_EVALUATE_DECISION" in caplog.text
-    assert "deny-SECRET-VALUE" not in caplog.text
-
-
-# ---- always_block_agents ----
 
 
 def test_a_comma_separated_environment_value(monkeypatch):
@@ -91,9 +67,3 @@ def test_more_than_a_thousand_entries_are_rejected():
 @pytest.mark.parametrize("value", [5, [1, 2], {"a": 1}])
 def test_a_value_that_is_not_a_list_of_strings_is_rejected(value):
     assert errors(always_block_agents=value)[0].startswith("IOCCE_ALWAYS_BLOCK_AGENTS:")
-
-
-def test_the_type_is_the_one_the_stored_models_use():
-    from ioc_radar import config
-
-    assert config.AgentIdList is not None

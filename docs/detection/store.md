@@ -10,7 +10,7 @@ For each session RADAR keeps four items, one per kind. The kind is in the namesp
 |-----------|-------|
 | `ioc.ce.radar.input` | The detector input built from the session's events. |
 | `ioc.ce.radar.state` | The detector's session state, sent back to the detector on the next run. |
-| `ioc.ce.radar.output` | The latest detection result (see [Verdicts](verdicts.md)). |
+| `ioc.ce.radar.output` | The latest detection result (see [Verdicts](verdicts.md)), with RADAR's `name` and `disposition` on each agent (schema `v6`, see [Evaluate](../integration/grpc.md#evaluate)). |
 | `ioc.ce.radar.history` | The superseded outputs, newest last. |
 
 The SCOPE cognition store identifies an item by its namespace and key alone and replaces an existing item on a repeated pair, whatever its `ce_id` or metadata. Putting the kind in the namespace and the session in the key gives one item per kind and session, and each run replaces the last. Each item's metadata carries the session id and, when an event has one, the trace id.

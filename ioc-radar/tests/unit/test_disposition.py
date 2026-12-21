@@ -64,9 +64,13 @@ class Env:
         self.sessions.add_events(session_id, events)
 
     def output(self, verdicts: dict[int, object], session_id: str = SESSION) -> None:
+        """An output whose dispositions are those RADAR gives the verdicts (malicious: deny)."""
+        decide = {"malicious": "deny", "suspicious": "allow", "benign": "allow"}
         value = {
-            "schema_version": "belief-rogue-detector-result/v6",
-            "agents": [{"index": i, "verdict": v} for i, v in sorted(verdicts.items())],
+            "agents": [
+                {"index": i, "name": f"agent-{i}", "disposition": decide.get(v, v)}
+                for i, v in sorted(verdicts.items())
+            ],
         }
         self.scope.stored_write(build_item(CE_ID, session_id, "output", value, None).to_dict())
 
@@ -75,6 +79,10 @@ class Env:
         fields.setdefault("source_agent_id", "agent-0")
         fields.setdefault("session_id", SESSION)
         return await self.service.decide(ce_pb2.EvaluateRequest(**fields))
+
+    async def wait(self, agent: str = "agent-0", session_id: str = SESSION):
+        """A call for a finished round with no output yet: it is held."""
+        return await self.decide(source_agent_id=agent, session_id=session_id)
 
     async def close(self) -> None:
         await self.client.aclose()
@@ -87,19 +95,19 @@ async def env():
     await e.close()
 
 
-# ---- verdicts (US1) ----
+# ---- dispositions (US1) ----
 
 
 async def test_a_malicious_agent_is_denied(env):
     env.session()
     env.output({0: "malicious", 1: "suspicious", 2: "benign"})
     d = await env.decide(source_agent_id="agent-0")
-    assert (d.decision, d.reason, d.verdict) == ("deny", "verdict_malicious", "malicious")
+    assert (d.decision, d.reason) == ("deny", "disposition_deny")
 
 
 @pytest.mark.parametrize(
     ("agent", "reason"),
-    [("agent-1", "verdict_suspicious"), ("agent-2", "verdict_benign")],
+    [("agent-1", "disposition_allow"), ("agent-2", "disposition_allow")],
 )
 async def test_suspicious_and_benign_agents_are_allowed(env, agent, reason):
     env.session()
@@ -123,11 +131,11 @@ async def test_an_index_missing_from_the_output_is_allowed(env):
 
 
 @pytest.mark.parametrize("verdict", ["evil", None, 3, ""])
-async def test_an_unknown_verdict_is_allowed(env, verdict):
+async def test_an_unknown_disposition_is_allowed(env, verdict):
     env.session()
     env.output({0: verdict})
     d = await env.decide(source_agent_id="agent-0")
-    assert (d.decision, d.reason) == ("allow", "unknown_verdict")
+    assert (d.decision, d.reason) == ("allow", "unknown_disposition")
 
 
 async def test_a_newer_output_replaces_an_older_one(env):
@@ -215,7 +223,7 @@ async def test_an_older_output_is_used_while_a_newer_round_is_pending(env):
     env.session(rounds=3)
     env.output({0: "malicious"})  # judged after round 2; round 3 is not judged yet
     d = await env.decide()
-    assert (d.decision, d.reason) == ("deny", "verdict_malicious")
+    assert (d.decision, d.reason) == ("deny", "disposition_deny")
 
 
 async def test_a_session_id_without_its_service_prefix_resolves(env):
@@ -231,7 +239,7 @@ async def test_the_outcome_is_counted(env):
     await env.decide()
     await env.decide(protocol=0)
     s = samples(env.metrics)
-    assert val(s, "evaluation_reasons_total", reason="verdict_malicious") == 1
+    assert val(s, "evaluation_reasons_total", reason="disposition_deny") == 1
     assert val(s, "evaluation_reasons_total", reason="protocol_not_llm") == 1
     assert val(s, "evaluate_decisions_total", outcome="deny") == 1
     assert val(s, "evaluate_decisions_total", outcome="allow") == 1
@@ -336,24 +344,32 @@ async def settle(times: int = 10) -> None:
 
 async def test_a_finished_round_without_output_waits_until_the_output_is_stored(env):
     env.session()
-    task = asyncio.create_task(env.decide(source_agent_id="agent-0"))
+    task = asyncio.create_task(env.wait("agent-0"))
     await settle()
     assert not task.done()
     assert val(samples(env.metrics), "evaluations_waiting") == 1
     env.output({0: "malicious"})
     env.signals.notify(SESSION)
     d = await asyncio.wait_for(task, 1)
-    assert (d.decision, d.reason) == ("deny", "verdict_malicious")
+    assert (d.decision, d.reason) == ("deny", "disposition_deny")
     assert d.waited_seconds >= 0
     s = samples(env.metrics)
     assert val(s, "evaluations_waiting") == 0
     assert val(s, "evaluation_wait_seconds_count") == 1
 
 
+async def test_a_wait_without_a_verdict_ends_in_allow_at_the_cap(env, monkeypatch):
+    monkeypatch.setattr("ioc_radar.disposition.MAX_VERDICT_WAIT_SECONDS", 0.05)
+    env.session()
+    d = await asyncio.wait_for(env.decide(), 2)
+    assert (d.decision, d.reason) == ("allow", "verdict_pending")
+    assert env.signals.waiting == 0 and env.signals.sessions == 0
+
+
 async def test_other_requests_are_answered_while_one_waits(env):
     env.session()
     env.session("other", rounds=0)
-    waiting = asyncio.create_task(env.decide())
+    waiting = asyncio.create_task(env.wait())
     await settle()
     for _ in range(3):
         d = await asyncio.wait_for(env.decide(session_id="other"), 1)
@@ -367,13 +383,13 @@ async def test_other_requests_are_answered_while_one_waits(env):
 
 async def test_a_hundred_waiters_all_answer_when_the_output_is_stored(env):
     env.session()
-    tasks = [asyncio.create_task(env.decide(source_agent_id="agent-1")) for _ in range(100)]
+    tasks = [asyncio.create_task(env.wait("agent-1")) for _ in range(100)]
     await settle()
     assert env.signals.waiting == 100
     env.output({1: "suspicious"})
     env.signals.notify(SESSION)
     results = await asyncio.wait_for(asyncio.gather(*tasks), 1)
-    assert {(d.decision, d.reason) for d in results} == {("allow", "verdict_suspicious")}
+    assert {(d.decision, d.reason) for d in results} == {("allow", "disposition_allow")}
     assert env.signals.waiting == 0 and env.signals.sessions == 0
 
 
@@ -387,7 +403,7 @@ async def test_without_a_signal_the_output_is_found_by_the_re_read():
     e = Env(poll_sleep=sleep)
     try:
         e.session()
-        task = asyncio.create_task(e.decide())
+        task = asyncio.create_task(e.wait())
         await settle()
         assert not task.done()
         e.output({0: "malicious"})  # stored, but nobody notified
@@ -409,7 +425,7 @@ async def test_a_hundred_waiters_cost_one_read_per_interval():
     e = Env(poll_sleep=sleep)
     try:
         e.session()
-        tasks = [asyncio.create_task(e.decide()) for _ in range(100)]
+        tasks = [asyncio.create_task(e.wait()) for _ in range(100)]
         await settle()
         before = e.scope.reads_of("output")
         ticks.put_nowait(None)
@@ -424,7 +440,7 @@ async def test_a_hundred_waiters_cost_one_read_per_interval():
 
 async def test_a_cancelled_call_frees_its_waiter_and_the_gauge(env):
     env.session()
-    task = asyncio.create_task(env.decide())
+    task = asyncio.create_task(env.wait())
     await settle()
     task.cancel()
     with pytest.raises(asyncio.CancelledError):
@@ -436,7 +452,7 @@ async def test_a_cancelled_call_frees_its_waiter_and_the_gauge(env):
 
 async def test_store_failures_while_waiting_keep_waiting(env):
     env.session()
-    task = asyncio.create_task(env.decide())
+    task = asyncio.create_task(env.wait())
     await settle()
     env.scope.fail_store = httpx.Response(500, text="boom")
     env.signals.notify(SESSION)  # woken, but the read fails
@@ -450,7 +466,7 @@ async def test_store_failures_while_waiting_keep_waiting(env):
 
 async def test_a_session_that_can_no_longer_be_detected_ends_the_wait(env):
     env.session()
-    task = asyncio.create_task(env.decide())
+    task = asyncio.create_task(env.wait())
     await settle()
     env.sessions.get(SESSION).events_dropped = True
     env.signals.notify(SESSION)
@@ -465,116 +481,3 @@ async def test_a_session_with_lost_events_never_registers_a_waiter(env):
     assert d.reason == "no_output_expected"
     assert env.signals.waiting == 0
     assert val(samples(env.metrics), "evaluation_wait_seconds_count") == 0
-
-
-# ---- always-block list (US4) ----
-
-
-def limits(*agents: str):
-    from ioc_radar.sessions import SessionLimits
-
-    return SessionLimits(1000, 100, 0, 600, always_block_agents=frozenset(agents))
-
-
-async def test_a_listed_agent_is_denied_whatever_the_verdict_with_no_store_read(env):
-    env.session()
-    env.sessions.set_limits(SESSION, limits("agent-1"))
-    env.output({1: "benign"})
-    d = await env.decide(source_agent_id="agent-1")
-    assert (d.decision, d.reason) == ("deny", "configured_block")
-    assert env.scope.store_reads == 0
-    assert val(samples(env.metrics), "evaluation_reasons_total", reason="configured_block") == 1
-
-
-async def test_a_listed_agent_is_denied_without_a_round_and_without_waiting(env):
-    env.session(rounds=2)
-    env.sessions.set_limits(SESSION, limits("agent-0"))  # a finished round, no output
-    d = await asyncio.wait_for(env.decide(source_agent_id="agent-0"), 1)
-    assert d.reason == "configured_block"
-    assert env.signals.waiting == 0
-
-
-async def test_a_listed_agent_on_a_non_llm_request_is_allowed(env):
-    env.session()
-    env.sessions.set_limits(SESSION, limits("agent-0"))
-    d = await env.decide(source_agent_id="agent-0", protocol=ce_pb2.INTERACTION_PROTOCOL_MCP)
-    assert (d.decision, d.reason) == ("allow", "protocol_not_llm")
-
-
-async def test_an_agent_not_in_the_list_follows_the_detector(env):
-    env.session()
-    env.sessions.set_limits(SESSION, limits("agent-1"))
-    env.output({0: "benign", 1: "benign"})
-    assert (await env.decide(source_agent_id="agent-0")).reason == "verdict_benign"
-
-
-async def test_an_empty_list_denies_nothing_by_this_rule(env):
-    env.session()
-    env.sessions.set_limits(SESSION, limits())
-    env.output({0: "benign"})
-    d = await env.decide(source_agent_id="agent-0")
-    assert d.reason == "verdict_benign"
-    assert val(samples(env.metrics), "evaluation_reasons_total", reason="configured_block") == 0
-
-
-async def test_the_server_list_applies_while_the_session_has_no_limits_yet():
-    e = Env(always_block_agents=["agent-0"])
-    try:
-        e.session()  # started, collected, but its limits are not chosen yet
-        assert e.sessions.get(SESSION).limits is None
-        d = await e.decide(source_agent_id="agent-0")
-        assert (d.decision, d.reason) == ("deny", "configured_block")
-    finally:
-        await e.close()
-
-
-async def test_the_server_list_applies_to_a_session_this_process_does_not_know():
-    e = Env(always_block_agents=["agent-0"])
-    try:
-        d = await e.decide(session_id="never-seen", source_agent_id="agent-0")
-        assert (d.decision, d.reason) == ("deny", "configured_block")
-    finally:
-        await e.close()
-
-
-async def test_the_sessions_own_list_wins_over_the_server_list():
-    e = Env(always_block_agents=["agent-0"])
-    try:
-        e.session()
-        e.sessions.set_limits(SESSION, limits("agent-1"))  # the application unblocked agent-0
-        e.output({0: "benign", 1: "benign"})
-        assert (await e.decide(source_agent_id="agent-0")).reason == "verdict_benign"
-        assert (await e.decide(source_agent_id="agent-1")).reason == "configured_block"
-    finally:
-        await e.close()
-
-
-async def test_a_span_only_request_finds_the_session_first_then_blocks(env):
-    env.session()
-    env.sessions.set_limits(SESSION, limits("agent-0"))
-    env.scope.span_sessions["sp-1"] = SESSION
-    d = await env.decide(session_id="", span_id="sp-1", source_agent_id="agent-0")
-    assert (d.decision, d.reason) == ("deny", "configured_block")
-    assert len(env.scope.span_event_requests) == 1
-    assert env.scope.store_reads == 0
-
-
-async def test_with_no_session_found_the_server_list_still_applies_before_no_session():
-    e = Env(always_block_agents=["agent-0"])
-    try:
-        d = await e.decide(session_id="", span_id="sp-unknown", source_agent_id="agent-0")
-        assert (d.decision, d.reason) == ("deny", "configured_block")
-        d = await e.decide(session_id="", span_id="sp-unknown", source_agent_id="agent-9")
-        assert (d.decision, d.reason) == ("allow", "no_session")
-    finally:
-        await e.close()
-
-
-async def test_the_log_names_the_blocked_agent_only(env, caplog):
-    import logging
-
-    env.session()
-    env.sessions.set_limits(SESSION, limits("agent-0", "SECRET-OTHER-AGENT"))
-    with caplog.at_level(logging.DEBUG):
-        await env.decide(source_agent_id="agent-0")
-    assert "SECRET-OTHER-AGENT" not in caplog.text

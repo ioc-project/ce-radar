@@ -81,18 +81,17 @@ DROP_KINDS = ("events", "sessions", "stale")
 EVALUATE_OUTCOMES = ("allow", "deny")
 # Why an Evaluate call was answered as it was: a closed list, so no label can carry content.
 EVALUATE_REASONS = (
-    "configured_block",
     "protocol_not_llm",
     "no_session",
     "no_ce_id",
     "store_unavailable",
     "no_round_yet",
+    "verdict_pending",
     "no_output_expected",
     "agent_not_found",
-    "unknown_verdict",
-    "verdict_benign",
-    "verdict_suspicious",
-    "verdict_malicious",
+    "unknown_disposition",
+    "disposition_allow",
+    "disposition_deny",
     "not_configured",
 )
 SPAN_LOOKUP_RESULTS = ("hit", "miss_ok", "miss_failed")

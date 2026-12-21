@@ -15,7 +15,7 @@ from ioc_radar.config import Settings
 from ioc_radar.mas_id import MasIdCache
 from ioc_radar.metrics import SESSION_SETTINGS_OUTCOMES, Metrics
 from ioc_radar.scope_api import ScopeApi
-from ioc_radar.session_settings import SESSION_FIELDS, SessionSettingsResolver
+from ioc_radar.session_settings import SessionSettingsResolver
 from ioc_radar.store import build_config_item, write_item
 from tests.detection_fakes import FakeStore
 
@@ -78,10 +78,6 @@ def server_limits(limits):
         limits.index_delay_seconds,
         limits.max_running_age_seconds,
     )
-
-
-def test_the_fields_are_the_four_per_session_tunables_and_the_always_block_list():
-    assert set(SESSION_FIELDS) == set(SERVER) | {"always_block_agents"}
 
 
 # ---- User Story 1 ----
@@ -275,7 +271,7 @@ async def test_the_lookup_and_the_read_happen_once_for_a_session():
     store.span_requests.clear()
     await resolver.resolve(client, "s1", [])
     assert len(store.span_requests) == 1
-    assert len([r for r in store.requests if r.method == "GET"]) == 1
+    assert len([r for r in store.requests if r.method == "GET"]) == 2  # the item, then `default`
 
 
 # ---- User Story 3: logs and metrics ----

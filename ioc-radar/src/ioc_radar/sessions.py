@@ -14,6 +14,8 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
+from ioc_radar.store_config import DEFAULT_ENFORCEMENT
+
 STARTED = "topology.session.started"
 COMPLETED = "topology.session.completed"
 
@@ -37,6 +39,9 @@ class SessionLimits:
     # Agents always denied on LLM interactions, copied from the application's item (or the
     # server-wide value) when the session starts; fixed for the session's life.
     always_block_agents: frozenset[str] = frozenset()
+    # Verdicts that get an agent denied (``enforcement.block_verdicts`` of the application's item,
+    # else of ``default``); fixed for the session's life like the rest.
+    block_verdicts: frozenset[str] = frozenset(DEFAULT_ENFORCEMENT["block_verdicts"])
 
 
 @dataclass

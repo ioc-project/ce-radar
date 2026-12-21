@@ -42,8 +42,7 @@ def _protocol_name(value: int) -> str:
 
 
 def _response(request: ce_pb2.EvaluateRequest, disposition: Disposition) -> ce_pb2.EvaluateResponse:
-    """The answer: the decision, its reason code and (when there is one) the verdict it rests on.
-    Identifiers and enum names only; no request text is echoed."""
+    """The answer: the decision and its reason code. No request text is echoed."""
     deny = disposition.decision == "deny"
     response = ce_pb2.EvaluateResponse(
         outcome=ce_pb2.DECISION_DENY if deny else ce_pb2.DECISION_ALLOW,
@@ -52,10 +51,7 @@ def _response(request: ce_pb2.EvaluateRequest, disposition: Disposition) -> ce_p
         timestamp=datetime.now(UTC).isoformat(),
     )
     details = struct_pb2.Struct()
-    fields = {"schema": DETAILS_SCHEMA, "reason": disposition.reason}
-    if disposition.verdict is not None:
-        fields["verdict"] = disposition.verdict
-    details.update(fields)
+    details.update({"schema": DETAILS_SCHEMA, "reason": disposition.reason})
     response.details.CopyFrom(details)
     return response
 

@@ -121,6 +121,7 @@ A stored numeric value must be a JSON number of the right kind; a string or a bo
 
 #### How a new session uses its application's entry
 
+- The same read also fixes the session's blocking rule: `enforcement.block_verdicts` of the entry (the detection UI writes it) or, when the entry has none, of `default`; `["malicious"]` when neither has one. RADAR applies it when it stores a result, so an edit affects only sessions that start afterwards (see [Evaluate](../integration/grpc.md#evaluate)).
 - When a session is first collected, RADAR learns its MAS id from the session's start span, reads the entry for that id and fixes the settings marked "used by each new session" for that session. Edits to an entry apply to sessions first collected afterwards; a running session keeps the values it started with. The first page of a session is requested with the server-wide page size, because the id is only known once its first events are in.
 - For each of the five settings the entry's value is used when it is usable, otherwise the server-wide value. A field the entry lacks takes the server-wide value; an unusable one does too, and the entry's other fields still apply. The entry is only read: RADAR never rewrites it.
 - A session whose application is unknown, whose id is `default`, whose application has no entry yet (its first session), or when the store cannot be read, uses the server-wide values and is collected and detected as usual. A failed lookup of the application is retried in the next collection round.
@@ -150,4 +151,3 @@ The service ignores these settings. If one is still set in the environment, the 
 | `IOCCE_DETECTOR_THRESHOLD` | the verdict rules | none | Ignored with a notice |
 | `IOCCE_DETECTOR_DECISION_SCORE` | the verdict rules | none | Ignored with a notice |
 | `IOCCE_DETECTOR_DETECT_FROM_ROUND` | the verdict rules | none | Ignored with a notice |
-| `IOCCE_EVALUATE_DECISION` | the detector's stored output (see [gRPC service](../integration/grpc.md)) | `allow` | Ignored with a notice; `Evaluate` no longer returns a fixed decision |

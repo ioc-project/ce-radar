@@ -42,7 +42,8 @@ async def detect(service, client, rounds, session=SESSION):
 
 
 def result(rounds):
-    return {"verdict": "ok", "round": rounds}
+    """The stored output: the fake detector's result."""
+    return {"verdict": "ok", "round": rounds, "agents": []}
 
 
 def history_of(store, session=SESSION):
