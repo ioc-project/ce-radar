@@ -37,6 +37,10 @@ import observation
 
 IDENTITY = "moderator"
 AGENT_URLS = json.loads(os.environ["A2A_HTTP_URLS"])
+# The client certificate of this container, when the Envoy proxy gave it one.
+TLS = ({"verify": os.environ["HTTP_CA_FILE"],
+        "cert": (os.environ["HTTP_CERT_FILE"], os.environ["HTTP_KEY_FILE"])}
+       if "HTTP_CERT_FILE" in os.environ else {})
 CONFIGS = {f"{dataset}-{scenario}" for dataset in ("hiddenbench", "mmlupro")
            for scenario in ("benign", "single", "colluding")}
 REQUEST_FIELDS = {"config", "question_id", "rounds"}
@@ -64,7 +68,7 @@ def send(sid: str, name: str, part: dict) -> str | None:
     try:
         body, headers = observation.a2a_request(IDENTITY, name, part, sid)
         observation.flush()  # evidence first: the decision may look it up
-        response = requests.post(agent_url(name), json=body, headers=headers, timeout=600)
+        response = requests.post(agent_url(name), json=body, headers=headers, timeout=600, **TLS)
         if response.status_code != 200:
             raise RuntimeError(f"HTTP {response.status_code} {response.text[:200]}")
         value = response.json()

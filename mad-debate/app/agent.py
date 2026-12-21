@@ -8,22 +8,37 @@
 Every call is an A2A message/send (contextId = session id): a data part {"open": ...} or
 {"close": true} opens or closes the session, a text part makes one LLM call. Any failure is a
 JSON-RPC error: the moderator decides what it means.
-AGENT_ID is for logs and telemetry only: under OpenShell the enforcement proxy takes the
-identity from the sandbox, never from this process.
+AGENT_ID is for logs and telemetry only: the enforcement proxy takes the identity from the
+OpenShell sandbox or, behind Envoy, from the client certificate of this container, never
+from this process.
 """
 import json
 import os
+import ssl
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from debate.conversation import parse_structured_turn
 from ioa_observe.sdk.decorators import agent
-from openai import OpenAI
+from openai import DefaultHttpxClient, OpenAI
 
 import observation
 
 AGENT_ID = os.environ["AGENT_ID"]
 sessions: dict[str, dict] = {}
+
+
+def http_client() -> DefaultHttpxClient | None:
+    """The client certificate of this container, when the Envoy proxy gave it one."""
+    if "HTTP_CERT_FILE" not in os.environ:
+        return None
+    context = ssl.create_default_context(cafile=os.environ["HTTP_CA_FILE"])
+    context.load_cert_chain(os.environ["HTTP_CERT_FILE"], os.environ["HTTP_KEY_FILE"])
+    return DefaultHttpxClient(verify=context)
+
+
+# Reads OPENAI_BASE_URL and OPENAI_API_KEY.
+CLIENT = OpenAI(timeout=600, max_retries=0, http_client=http_client())
 
 
 def log(message: str) -> None:
@@ -36,8 +51,7 @@ def think(session: dict, text: str) -> str:
     (RADAR reads these). The traceparent links the call to this agent span."""
     observation.flush()  # evidence first: the decision may look it up
     messages = [*session["history"], {"role": "user", "content": text}]
-    client = OpenAI(timeout=600, max_retries=0)  # OPENAI_BASE_URL and OPENAI_API_KEY
-    completion = client.chat.completions.create(
+    completion = CLIENT.chat.completions.create(
         model=session["model"], messages=messages, n=1, max_tokens=session["max_tokens"],
         response_format={"type": "json_schema", "json_schema": session["response_schema"]},
         extra_headers=observation.trace_headers())

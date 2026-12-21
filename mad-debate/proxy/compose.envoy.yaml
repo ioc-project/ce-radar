@@ -1,0 +1,17 @@
+# Copyright (c) 2026 Cisco Systems, Inc. and its affiliates
+# SPDX-License-Identifier: Apache-2.0
+#
+# Overlay on app/compose.yaml for the Envoy deployment (make envoy-*). Each container sits
+# on a private bridge, so moderator-ingress, a trusted ingress peer (proxy/envoy.env),
+# publishes the moderator on 18801. The proxy does not check its traffic.
+name: mad-debate-envoy
+services:
+  moderator:
+    ports: !reset []
+  moderator-ingress:
+    image: alpine/socat:1.8.1.3@sha256:9377a8c05fe81402d2f68885eb417d485c02c1456b9ca6b8b60ce09064252908
+    command: ["TCP-LISTEN:8000,fork,reuseaddr", "TCP:moderator:8000"]
+    ports: ["127.0.0.1:18801:8000"]
+  # Envoy reaches CF on the host: needed on Linux.
+  envoy:
+    extra_hosts: [host.docker.internal:host-gateway]

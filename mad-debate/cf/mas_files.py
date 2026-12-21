@@ -5,7 +5,9 @@
 
     make cf-files      (from mad-debate/)
 
-.local/identities.json  the canonical identities of the proxy: Compose service -> agent id
+.local/identities.json        the canonical identities of the proxy (OpenShell, project mad-debate)
+.local/identities-envoy.json  the same for the Envoy deployment (project mad-debate-envoy)
+                              Compose service -> agent id; a reference names its Compose project
 
 It is specific to one CF stack, so it is generated, in git-ignored .local/.
 Environment: MGMT_URL (management API, default http://localhost:9000).
@@ -15,7 +17,8 @@ import os
 import urllib.request
 
 MGMT_URL = os.environ.get("MGMT_URL", "http://localhost:9000")
-PROJECT = "mad-debate"  # the Compose project: name in app/compose.yaml
+PROJECTS = {"identities.json": "mad-debate",  # name in app/compose.yaml
+            "identities-envoy.json": "mad-debate-envoy"}  # name in proxy/compose.envoy.yaml
 LLM_SETTING = "OPENAI_BASE_URL"  # the connection setting that points at the model
 
 
@@ -47,10 +50,11 @@ registered = {a["agent_id"] for a in get(f"{base}/{mas_id}")["agents"]}
 if registered != set(members):
     raise SystemExit(f"CF has {sorted(registered)}, cf/mas.json has {sorted(members)}: MAS_UPDATE=1 make stack-mas-onboard")
 
-write(".local/identities.json", {
-    "workspace": "default",
-    "mas_id": mas_id,
-    "workloads": [{"workload_ref": f"compose:{PROJECT}/service:{m}", "kind": "agent", "agent_id": m}
-                  for m in workloads],
-    "external_destinations": [{"setting": LLM_SETTING, "agent_id": llm}],
-})
+for name, project in PROJECTS.items():
+    write(f".local/{name}", {
+        "workspace": "default",
+        "mas_id": mas_id,
+        "workloads": [{"workload_ref": f"compose:{project}/service:{m}", "kind": "agent", "agent_id": m}
+                      for m in workloads],
+        "external_destinations": [{"setting": LLM_SETTING, "agent_id": llm}],
+    })

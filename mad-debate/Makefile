@@ -6,13 +6,9 @@
 #   app/        the application: agents, moderator, image, Compose
 #   cf/         registration in Cognition Fabric
 #   openshell/  the OpenShell gateway and its certificates
-#   proxy/      the IoC enforcement proxy in front of the sandboxes
-#
-# Local run (one terminal each):  make setup; make collector (optional); make agent-0 ... agent-5;
-#   make moderator; make ask; make status SESSION=<id>
-# Compose run:                    make image; make compose-up; make ask MODERATOR_URL=http://localhost:18800
-# OpenShell + proxy:              make setup image cf-files openshell-install proxy-up; make ask ...;
-#   then make openshell-down
+#   proxy/      the IoC enforcement proxy in front of the sandboxes (OpenShell) or the
+#               containers (Envoy)
+# Usage: see README.md.
 
 ENV_FILE ?= .env
 OPENAI_API_KEY ?= $(shell grep ^OPENAI_API_KEY= $(ENV_FILE) | cut -d= -f2)
@@ -34,7 +30,7 @@ export OPENAI_API_KEY OPENAI_BASE_URL OTLP_HTTP_ENDPOINT A2A_HTTP_URLS
 .PHONY: setup collector moderator ask status agent-0 agent-1 agent-2 agent-3 agent-4 agent-5 \
   image compose-up compose-down cf-files \
   openshell-install openshell-cli openshell-images openshell-trust openshell-gateway openshell-down \
-  proxy-bootstrap proxy-check proxy-up proxy-down
+  proxy-bootstrap proxy-check proxy-up proxy-down envoy-check envoy-up envoy-down
 
 # --- app/: the application ----------------------------------------------------
 
@@ -180,3 +176,32 @@ proxy-up: .local/runtime.env
 
 proxy-down: .local/runtime.env
 	$(PROXY_RUN) down
+
+# --- proxy/: the same proxy with the Envoy adapter -----------------------------
+# make envoy-check   read-only: the controller checks its inputs
+# make envoy-up      the controller puts each container of app/compose.yaml on its own private
+#                    bridge with one Envoy, gives it a client certificate, and enrols the MAS
+# make envoy-down    retire the Envoy enrollment (an OpenShell one keeps running)
+# Project mad-debate-envoy (proxy/compose.envoy.yaml), moderator on 127.0.0.1:18801.
+
+# app/compose.yaml first: it sets the project directory, then the Envoy overlay.
+ENVOY_RUN = PYTHON=$(CURDIR)/$(PY) RUNTIME_ENV=$(CURDIR)/.local/envoy.env \
+  COMPOSE_FILE=$(CURDIR)/app/compose.yaml:$(CURDIR)/proxy/compose.envoy.yaml \
+  COMPOSE_PROJECT_NAME=mad-debate-envoy bash $(PROXY_ASSETS)/scripts/runtime/run-enforcement-proxy-runtime.sh
+
+# In .local/ next to runtime.env: the controller resolves identities.json from there, and
+# one state folder (.local/.ioc-runtime) means one controller for both deployments.
+.local/envoy.env: proxy/envoy.env
+	mkdir -p .local
+	cp -f $< $@
+
+envoy-check: .local/envoy.env
+	$(ENVOY_RUN) doctor
+	$(ENVOY_RUN) config
+
+envoy-up: .local/envoy.env
+	$(ENVOY_RUN) up
+
+envoy-down: .local/envoy.env
+	$(ENVOY_RUN) down
+	docker compose --project-name mad-debate-envoy down --remove-orphans
