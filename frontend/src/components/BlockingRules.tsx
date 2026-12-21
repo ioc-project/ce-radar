@@ -12,7 +12,7 @@ import {
   type BlockingSeverity,
   type RuleRow,
 } from "../blocking/rules";
-import type { BlockedAgent, BlockSeverity } from "../blocking/runs";
+import type { BlockedAgent, BlockSeverity } from "../blocking/blocked";
 import { agentName } from "../detector/reading";
 import { useApplication } from "../hooks/useDetections";
 

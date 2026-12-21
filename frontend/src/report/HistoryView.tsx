@@ -29,7 +29,7 @@ import {
   statusWithout,
   type BlockedAgent,
   type SessionBlock,
-} from "../blocking/runs";
+} from "../blocking/blocked";
 import { AgentLabel } from "../components/BlockingRules";
 import { EvidenceCounts, EvidenceList } from "./EvidenceList";
 

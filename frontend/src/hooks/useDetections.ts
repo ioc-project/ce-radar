@@ -3,9 +3,9 @@ import { useMemo } from "react";
 import {
   blockedAgents,
   sessionBlock,
-  useSessionRules,
   type SessionBlock,
-} from "../blocking/runs";
+} from "../blocking/blocked";
+import { appRule, useBlockingRules } from "../blocking/rules";
 import { POLL_INTERVAL_MS } from "../config";
 import {
   historyResponses,
@@ -107,20 +107,22 @@ export function useHistoryResponses(
 }
 
 /**
- * Every session's blocking: the rule it runs under, the agents that rule
- * stops and the verdict left. For a session that blocks someone, its history
- * is read too (polled), to find the round each blocked agent was first
- * flagged; until it is read, that round is the latest one.
+ * Every session's blocking: the agents RADAR denies (`agents[].disposition`),
+ * the verdict left and, while someone is denied, the app's rule in the store.
+ * For a session that blocks someone, its history is read too (polled), to
+ * find the round each blocked agent was first denied in; until it is read,
+ * that round is the latest one.
  */
 export function useSessionBlocks(): {
   traces: TraceSummary[];
   blocks: Map<string, SessionBlock>;
 } {
   const { traces } = useTraces();
-  const rules = useSessionRules();
+  const { application } = useApplication();
+  const rules = useBlockingRules();
+  const rule = application ? appRule(application.id, rules) : rules.general;
   const withBlocked = traces.filter(
-    ({ traceId, latest }) =>
-      blockedAgents(latest, rules[traceId] ?? null).size > 0,
+    ({ latest }) => blockedAgents(latest).size > 0,
   );
   const histories = useQueries({
     queries: withBlocked.map(({ traceId }) => ({
@@ -145,7 +147,7 @@ export function useSessionBlocks(): {
           sessionBlock(
             traceId,
             latest,
-            rules[traceId] ?? null,
+            rule,
             history ? historyResponses(history, latest) : [latest],
           ),
         ];
@@ -153,6 +155,6 @@ export function useSessionBlocks(): {
     );
     // The array of results is new on every render; a read is new when its time is.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [traces, rules, histories.map((query) => query.dataUpdatedAt).join()]);
+  }, [traces, rule, histories.map((query) => query.dataUpdatedAt).join()]);
   return { traces, blocks };
 }

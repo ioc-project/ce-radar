@@ -13,7 +13,7 @@ import {
 import { InvestigationFrame } from "../components/InvestigationFrame";
 import { Layout } from "../components/Layout";
 import { VerdictBadge } from "../components/VerdictBadge";
-import { sessionBlocking } from "../blocking/runs";
+import { sessionBlocking } from "../blocking/blocked";
 import {
   useApplication,
   useHistoryResponses,

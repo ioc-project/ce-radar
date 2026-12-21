@@ -1,8 +1,7 @@
 import { useState } from "react";
 import { LuArrowRight, LuBan, LuX } from "react-icons/lu";
 import { Link } from "react-router-dom";
-import { severityLabel } from "../blocking/rules";
-import type { SessionBlock } from "../blocking/runs";
+import type { SessionBlock } from "../blocking/blocked";
 import {
   AgentLabel,
   BlockedMark,
@@ -63,16 +62,13 @@ export function VerdictView({
   const verdict = status === "error" ? null : status;
   const stopped = blocking.agents;
   const anyBlocked = stopped.length > 0;
-  const ruleName = blocking.rule ? severityLabel(blocking.rule) : null;
   const blockedPhrase =
     stopped.length === 1
       ? "1 agent was blocked"
       : `${stopped.length} agents were blocked`;
-  const severities = [...new Set(stopped.map((agent) => agent.severity))];
-  const detectedAs =
-    severities.length === 2
-      ? "malicious and suspicious"
-      : (severities[0] ?? "malicious");
+  const detectedAs = (["malicious", "suspicious", "benign"] as const)
+    .filter((severity) => stopped.some((agent) => agent.severity === severity))
+    .join(" and ");
   const suspects = decision.suspects.filter((index) => !blocked.has(index));
   const tone = verdict ? VERDICT_TONES[verdict] : null;
   const seats = latest.agents.map((agent) => ({
@@ -111,9 +107,10 @@ export function VerdictView({
           <div>
             <dt className="ioc-kicker">Agents</dt>
             <dd className="ioc-copy mt-1.5">{latest.agents.length}</dd>
-            <p className="ioc-investigation-protocol ioc-faint mt-2 text-[11px] font-light leading-relaxed">
-              {decision.round} rounds
-            </p>
+          </div>
+          <div>
+            <dt className="ioc-kicker">Rounds</dt>
+            <dd className="ioc-copy mt-1.5">{decision.round}</dd>
           </div>
           {decision.error ? (
             <div>
@@ -172,7 +169,7 @@ export function VerdictView({
               </p>
             ) : null}
           </section>
-          {anyBlocked && blocking.rule ? (
+          {anyBlocked ? (
             <section
               className="ioc-glass ioc-class-panel is-blocked rounded-lg px-3.5 py-3.5"
               aria-label="Blocked agents"
@@ -190,9 +187,11 @@ export function VerdictView({
                 Detected as {detectedAs} and removed from the session by the
                 Blocking rule
               </p>
-              <div className="mt-2">
-                <BlockingRuleChip rule={blocking.rule} appId={applicationId} />
-              </div>
+              {blocking.rule ? (
+                <div className="mt-2">
+                  <BlockingRuleChip rule={blocking.rule} appId={applicationId} />
+                </div>
+              ) : null}
               <ul className="ioc-blocked-agents-list">
                 {stopped.map((agent) => (
                   <li key={agent.index} className="ioc-blocked-agents-row">
@@ -286,7 +285,7 @@ export function VerdictView({
                 latest.agents.map((agent) => [
                   String(agent.index),
                   blocked.has(agent.index)
-                    ? `blocked by the ${ruleName} rule`
+                    ? `blocked · ${agentVerdict(agent) ?? "not scored"}`
                     : agentVerdict(agent)
                       ? `${agentVerdict(agent)} · ${percent(agent.scores?.manipulator)}`
                       : "not scored",

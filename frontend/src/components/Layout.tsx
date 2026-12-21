@@ -1,8 +1,7 @@
 import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { NavLink, useLocation } from "react-router-dom";
-import { appRule, EMPTY_RULES, useStoredRules } from "../blocking/rules";
-import { uniqueAgents, useRecordSessions } from "../blocking/runs";
+import { uniqueAgents } from "../blocking/blocked";
 import {
   useApplication,
   useSessionBlocks,
@@ -77,20 +76,9 @@ export function Layout({
   pageActions,
   isFullWidth = false,
 }: LayoutProps) {
-  const { traces, loading } = useTraces();
-  const { application, error: applicationError } = useApplication();
-  const storedRules = useStoredRules().data;
-  const rules = storedRules?.rules ?? EMPTY_RULES;
+  const { traces } = useTraces();
+  const { application } = useApplication();
   const { blocks } = useSessionBlocks();
-  // A new session runs under the rule in force on its app now: recorded only
-  // once the rules are read, or it would keep "no rule" for good.
-  useRecordSessions(
-    traces,
-    !loading &&
-      storedRules !== undefined &&
-      (application !== undefined || applicationError !== null),
-    application ? appRule(application.id, rules) : rules.general,
-  );
   const blockedCount = uniqueAgents([...blocks.values()]).length;
   // Our cognition engine's application, once the management plane has it.
   const applications = application ? 1 : 0;

@@ -6,6 +6,7 @@ import {
   type ReactNode,
 } from "react";
 import { LuBot, LuBan } from "react-icons/lu";
+import type { Verdict } from "../detector/types";
 import { FloatingTip, pointInBox } from "./FloatingTip";
 
 // The demo's agent star (interactive-demo/frontend/src/components/DebateAgentGraph.tsx),
@@ -49,7 +50,7 @@ export function DebateAgentGraph({
   /** Hover text: what this agent is (model, verdict). */
   orbHints?: Record<string, string>;
   /** Agents a blocking rule stops: a ban badge on the orb, and no edge to the hub. */
-  blockedMarks?: Record<string, "malicious" | "suspicious">;
+  blockedMarks?: Record<string, Verdict>;
 }) {
   const stageRef = useRef<HTMLDivElement>(null);
   const ring = seats.some((seat) => seat.name.length > 10) ? WIDE_RING : RING;

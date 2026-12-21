@@ -20,10 +20,12 @@ seconds. It writes only the blocking rules (below).
   not change the apps' own rules. Contract: `spec/radar-config.schema.yaml`; code: `src/blocking/store.ts`. Save
   writes only what you changed since the page read the rules (a rule changed elsewhere meanwhile is kept), each
   item written back whole (RADAR's tunables and metadata unchanged); a missing app item is created as RADAR does. RADAR applies `enforcement` to new sessions only, when it stores a result. Check the store with
-  `make stack-store-list STORE_ITEM=config LIST_FORMAT=json`. A session takes the rule in force when the
-  browser first sees it (earlier sessions stay as they were): its blocked agents are listed in **Blocked agents**,
-  and left out of its verdict and evidence. "Round X to Y" is the first stored result that flagged the agent (its
-  history is read for that) to the latest. The agents still run: nothing is enforced yet.
+  `make stack-store-list STORE_ITEM=config LIST_FORMAT=json`. Who is blocked comes from RADAR, not
+  from the browser: an agent whose `agents[].disposition` is `deny` in a session's latest result (set by RADAR from
+  the session's rule when it stores the result; a result without dispositions blocks nobody). Blocked agents are
+  listed in **Blocked agents** and in the Verdict tab, and left out of the session's verdict and evidence. "Round X
+  to Y" is the first stored result that denies the agent (its history is read for that) to the latest. The
+  "Blocking rule applied" chip shows the app's rule now in the store.
 
 ## Run
 

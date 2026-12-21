@@ -1,5 +1,4 @@
-import type { BlockingSeverity } from "../blocking/rules";
-import { sessionBlocking } from "../blocking/runs";
+import { sessionBlocking } from "../blocking/blocked";
 import { agentVerdict, VERDICTS, type TraceStatus } from "../detector/reading";
 import type { TraceSummary } from "../detector/source";
 import type { DetectionResult, Verdict } from "../detector/types";
@@ -12,16 +11,9 @@ export interface PortfolioStats {
   error: number;
 }
 
-type SessionRules = Record<string, BlockingSeverity | null>;
-
 /** What the lists count, read off each trace's latest result, blocked agents left out. */
-export function getPortfolioStats(
-  traces: TraceSummary[],
-  rules: SessionRules,
-): PortfolioStats {
-  const statuses = traces.map(({ traceId, latest }) =>
-    traceVerdict(latest, rules[traceId] ?? null),
-  );
+export function getPortfolioStats(traces: TraceSummary[]): PortfolioStats {
+  const statuses = traces.map(({ latest }) => traceVerdict(latest));
   return {
     traces: traces.length,
     malicious: statuses.filter((status) => status === "malicious").length,
@@ -36,12 +28,9 @@ export function resultCount(stats: PortfolioStats): number {
   return stats.malicious + stats.suspicious + stats.benign + stats.error;
 }
 
-/** The latest result's verdict without the agents its rule blocks, "error", or null while in progress. */
-export function traceVerdict(
-  latest: DetectionResult,
-  rule: BlockingSeverity | null,
-): TraceStatus {
-  return sessionBlocking(latest, rule).status;
+/** The latest result's verdict without the agents RADAR denies, "error", or null while in progress. */
+export function traceVerdict(latest: DetectionResult): TraceStatus {
+  return sessionBlocking(latest).status;
 }
 
 /** How many agents the result gives each verdict, most severe first. */

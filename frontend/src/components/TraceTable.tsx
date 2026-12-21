@@ -8,7 +8,7 @@ import {
   VERDICTS,
 } from "../detector/reading";
 import { formatTraceDate } from "../utils/portfolio";
-import type { SessionBlock } from "../blocking/runs";
+import type { SessionBlock } from "../blocking/blocked";
 import { BlockedBadge, CompactCount, worstSeverity } from "./BlockingRules";
 import { VerdictBadge } from "./VerdictBadge";
 

@@ -63,6 +63,13 @@ export interface AgentReading {
   index: number;
   /** Benign while the agent is unscored. */
   verdict: Verdict;
+  /**
+   * Set by RADAR when it stores the result: the agent's name in the session's
+   * events (the fabric's source agent id), and what RADAR answers for it
+   * ("deny" = blocked). Absent from results stored before RADAR set them.
+   */
+  name?: string;
+  disposition?: Disposition;
   scores: Scores | null;
   /** The detector's account of the agent over every round so far. */
   behaviour: string | null;
@@ -72,6 +79,8 @@ export interface AgentReading {
   evidence: Evidence[];
   errors: string[];
 }
+
+export type Disposition = "allow" | "deny";
 
 export type Reaction = "answered" | "echoed" | "rejected" | "ignored";
 

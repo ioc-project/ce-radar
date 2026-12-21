@@ -1,7 +1,7 @@
 import { LuArrowLeft } from "react-icons/lu";
 import { useNavigate, useParams } from "react-router-dom";
 import { appRule, useBlockingRules } from "../blocking/rules";
-import { uniqueAgents } from "../blocking/runs";
+import { uniqueAgents } from "../blocking/blocked";
 import {
   BlockingRulesCta,
   RuleAppliedCluster,

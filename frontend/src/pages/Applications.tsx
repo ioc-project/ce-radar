@@ -1,6 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { appRule, useBlockingRules } from "../blocking/rules";
-import { uniqueAgents, type BlockedAgent } from "../blocking/runs";
+import { uniqueAgents, type BlockedAgent } from "../blocking/blocked";
 import {
   AgentLabel,
   BlockedBadge,
@@ -138,10 +138,7 @@ export function Applications() {
   const traces = useTraces();
   const app = useApplication();
   const { blocks } = useSessionBlocks();
-  const sessionRules = Object.fromEntries(
-    [...blocks].map(([id, block]) => [id, block.rule]),
-  );
-  const stats = getPortfolioStats(traces.traces, sessionRules);
+  const stats = getPortfolioStats(traces.traces);
   const blockedAgents = uniqueAgents([...blocks.values()]);
   const application = app.application ?? null;
   const rules = useBlockingRules();

@@ -2,7 +2,6 @@ import { useQuery } from "@tanstack/react-query";
 import { POLL_INTERVAL_MS } from "../config";
 import { queryClient } from "../query/client";
 import { queryKeys } from "../query/keys";
-import { recordListedSessions } from "./runs";
 import { readRules, writeRules, type StoredRules } from "./store";
 
 /**
@@ -32,9 +31,11 @@ export const SEVERITIES: readonly BlockingSeverity[] = [
 
 export const EMPTY_RULES: BlockingRules = { general: null, perApp: {} };
 
-// Earlier builds kept the rules in localStorage; that copy is dropped.
+// Earlier builds kept the rules, and the rule each session ran under, in
+// localStorage; those copies are dropped (RADAR now stores who it blocks).
 try {
   window.localStorage.removeItem("radar:blocking-rules:v1");
+  window.localStorage.removeItem("radar:blocking-runs:v1");
 } catch {
   // No storage: nothing to drop.
 }
@@ -101,17 +102,13 @@ function applyChanges(
 
 /**
  * Writes to the store what changed from `base` (the rules the edit started
- * from) to `next`; the sessions already listed keep the rule they ran with.
+ * from) to `next`. RADAR applies a rule to the sessions that start afterwards.
  */
 export async function saveRules(
   next: BlockingRules,
   base: BlockingRules,
 ): Promise<void> {
   const key = queryKeys.blockingRules();
-  const before = queryClient.getQueryData<StoredRules>(key)?.rules ?? EMPTY_RULES;
-  recordListedSessions((appId) =>
-    appId ? appRule(appId, before) : before.general,
-  );
   await writeRules(next, base);
   // Shown at once, then read again: the store may hold changes made elsewhere.
   queryClient.setQueryData<StoredRules>(key, (stored) => ({

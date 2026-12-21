@@ -47,7 +47,7 @@ export function Investigations() {
   const appName = application?.name ?? "Application";
   const query = search.trim().toLowerCase();
   const filtered = traces.filter(({ traceId, latest }) => {
-    const verdict = blocks.get(traceId)?.status ?? traceVerdict(latest, null);
+    const verdict = blocks.get(traceId)?.status ?? traceVerdict(latest);
     if (
       query &&
       !traceId.toLowerCase().includes(query) &&
