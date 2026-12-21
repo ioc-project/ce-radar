@@ -1174,8 +1174,10 @@ import ast, importlib.util, pathlib, sys
 base = pathlib.Path(sys.argv[1])
 dirs = [str(base / "runtime"), str(base / "lib")]
 missing = []
-# only the files the stack runs: the launcher Python in runtime/ and lib/ (the rest of the submodule is not used)
-for path in sorted(p for d in dirs for p in pathlib.Path(d).glob("*.py")):
+# only the files the stack runs (the launcher helper and what it imports; the demo and Kubernetes
+# helpers that the submodule keeps next to them are not used here and may need packages such as PyYAML)
+used = ["runtime/adapter_controller.py", "runtime/native_storage.py", "lib/literal_dotenv.py"]
+for path in sorted(base / u for u in used):
     tree = ast.parse(path.read_text())
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
