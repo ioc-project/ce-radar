@@ -3,20 +3,23 @@
 """Tunables kept in the cognition store (``ioc.ce.radar.config``).
 
 ``default`` holds the server-wide tunables and, once stored, takes priority over the
-environment; one item per MAS id holds the per-application tunables. Only the fields named
-here can be stored, so a credential, URL or any event content never reaches the store.
-Failure reasons are status codes or class names; stored values are never logged.
+environment; one item per MAS id holds the per-application tunables. Both also hold the blocking
+rule ``enforcement`` shared with the detection UI (contract:
+frontend/spec/radar-config.schema.yaml): RADAR writes it only where it is absent and never acts on
+it. Only the fields named here can be stored, so a credential, URL or any event content never
+reaches the store. Failure reasons are status codes or class names; stored values are never logged.
 """
 
 from __future__ import annotations
 
 import asyncio
+import copy
 import logging
 import math
 from collections import OrderedDict
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
-from typing import Any, get_type_hints
+from typing import Any, Literal, get_type_hints
 
 import httpx
 from pydantic import BaseModel, ConfigDict, TypeAdapter, ValidationError
@@ -45,6 +48,10 @@ SERVER_FIELDS = (
     "state_cache_max_mib",
 )
 APPLICATION_FIELDS = SERVER_FIELDS[:7]
+
+# The blocking rule: written by RADAR where it is absent, owned by the detection UI afterwards.
+ENFORCEMENT_FIELD = "enforcement"
+DEFAULT_ENFORCEMENT: dict[str, list[str]] = {"block_verdicts": ["malicious"]}
 
 
 class ServerConfig(BaseModel):
@@ -134,6 +141,28 @@ def parse_stored(value: Any, fields: tuple[str, ...]) -> Stored:
     return Stored(True, valid, tuple(invalid), tuple(missing))
 
 
+class _Enforcement(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    block_verdicts: list[Literal["suspicious", "malicious"]]
+
+
+def parse_enforcement(value: Any) -> tuple[str, dict[str, Any] | None]:
+    """The blocking rule of a stored item: ``("absent", None)``, ``("valid", rule)`` or
+    ``("invalid", None)``. Valid is an object with only ``block_verdicts``, distinct verdicts
+    among ``suspicious`` and ``malicious`` (``[]`` blocks nothing)."""
+    if not isinstance(value, dict) or ENFORCEMENT_FIELD not in value:
+        return "absent", None
+    rule = value[ENFORCEMENT_FIELD]
+    try:
+        verdicts = _Enforcement.model_validate(rule).block_verdicts
+    except ValidationError:
+        return "invalid", None
+    if len(set(verdicts)) != len(verdicts):
+        return "invalid", None
+    return "valid", rule
+
+
 @dataclass(frozen=True)
 class DefaultPlan:
     """What start-up does with the ``default`` item.
@@ -152,19 +181,30 @@ class DefaultPlan:
 
 def plan_default(settings: Settings, *, found: bool, value: Any) -> DefaultPlan:
     """Pure decision: stored valid values win over ``settings``; an absent item is written; an
-    item with only missing fields is completed; an item with anything unusable is never rewritten
-    (the operator's content is not silently replaced)."""
+    item with only missing fields (the blocking rule included) is completed; an item with anything
+    unusable is never rewritten (the operator's content is not silently replaced). A stored
+    blocking rule is never changed; an absent one is written as ``DEFAULT_ENFORCEMENT``."""
     if not found:
-        return DefaultPlan(settings, ServerConfig.from_settings(settings).model_dump())
+        return DefaultPlan(
+            settings,
+            {
+                **ServerConfig.from_settings(settings).model_dump(),
+                ENFORCEMENT_FIELD: copy.deepcopy(DEFAULT_ENFORCEMENT),
+            },
+        )
     stored = parse_stored(value, SERVER_FIELDS)
     if not stored.well_formed:
         return DefaultPlan(settings, None, well_formed=False)
     effective = settings.model_copy(update=stored.valid)
+    rule_state, _ = parse_enforcement(value)
+    invalid = stored.invalid + ((ENFORCEMENT_FIELD,) if rule_state == "invalid" else ())
     write = None
-    if stored.missing and not stored.invalid:
+    if (stored.missing or rule_state == "absent") and not invalid:
         fill = ServerConfig.from_settings(effective).model_dump()
         write = {**value, **{name: fill[name] for name in stored.missing}}
-    return DefaultPlan(effective, write, True, tuple(stored.valid), stored.invalid)
+        if rule_state == "absent":
+            write[ENFORCEMENT_FIELD] = copy.deepcopy(DEFAULT_ENFORCEMENT)
+    return DefaultPlan(effective, write, True, tuple(stored.valid), invalid)
 
 
 @dataclass(frozen=True)
@@ -193,7 +233,8 @@ async def load_default(client: ScopeApi, settings: Settings, ce_id: str) -> Load
         return LoadResult(settings, "invalid")
     if plan.invalid:
         logger.warning(
-            "Stored configuration %r: unusable values for %s; using the startup values for them",
+            "Stored configuration %r: unusable values for %s; the item is left as stored and an "
+            "unusable tunable takes its startup value",
             DEFAULT_KEY,
             ", ".join(plan.invalid),
         )
@@ -271,8 +312,9 @@ class ApplicationConfigRegistrar:
     """Creates the per-application item the first time a MAS id is seen, never overwriting one.
 
     The values come from the stored ``default`` read at that moment (each tunable that is not
-    usable there is taken from ``settings``, the effective settings). The store replaces an item
-    on a repeated (namespace, key) and has no conditional write, so the item is read first; one
+    usable there is taken from ``settings``, the effective settings; the blocking rule is a copy of
+    the stored one, or ``DEFAULT_ENFORCEMENT`` when there is no usable one). The store replaces an
+    item on a repeated (namespace, key) and has no conditional write, so the item is read first; one
     lock serialises the calls of this instance. A failure is logged by reason only, nothing is
     remembered, and the next call for the id tries again.
     """
@@ -331,10 +373,14 @@ class ApplicationConfigRegistrar:
             return True
 
     async def _values(self, client: ScopeApi, ce_id: str) -> dict[str, Any]:
-        stored = parse_stored(
-            (await read_config_item(client, self._settings, ce_id, DEFAULT_KEY)).value,
-            APPLICATION_FIELDS,
-        )
+        default = (await read_config_item(client, self._settings, ce_id, DEFAULT_KEY)).value
+        stored = parse_stored(default, APPLICATION_FIELDS)
         values = {name: getattr(self._settings, name) for name in APPLICATION_FIELDS}
         values.update(stored.valid)
-        return ApplicationConfig.from_values(values).model_dump()
+        rule_state, rule = parse_enforcement(default)
+        return {
+            **ApplicationConfig.from_values(values).model_dump(),
+            ENFORCEMENT_FIELD: rule
+            if rule_state == "valid"
+            else copy.deepcopy(DEFAULT_ENFORCEMENT),
+        }

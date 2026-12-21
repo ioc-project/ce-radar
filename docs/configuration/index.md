@@ -81,6 +81,7 @@ Nine of the settings above can also be kept in the cognition store, in the names
 - At start, once the CE id is known, RADAR reads the item with the key `default`. If there is none, it writes one from its startup settings. If there is one, each usable value takes effect and a missing tunable is filled in; an item with an unusable value (or not an object) is left as it is and the startup value is used for that tunable. The log names the tunable, never the value.
 - Stored values are read at start only. Edit `default` in the store, then restart the service. If the store cannot be reached at start, RADAR runs with its startup settings and retries in the background: it publishes a missing `default`, and a `default` that already exists applies at the next start.
 - The first time a detection run resolves a MAS id, RADAR creates an item with that MAS id as the key, copied from the stored `default`. An existing item is never changed by the service. A new session of that application is then collected with four of the item's values (see below). The key `default` is reserved and is never used for an application.
+- Both kinds of item also hold the blocking rule `enforcement` that the detection UI edits (see [Blocking rule](#blocking-rule-enforcement)).
 - Nothing else is stored: no credential, URL, model name or event content.
 
 ### Server entry (`default`)
@@ -117,6 +118,15 @@ A stored value must be a JSON number of the right kind; a string or a boolean is
 - For each of the four settings the entry's value is used when it is usable, otherwise the server-wide value. A field the entry lacks takes the server-wide value; an unusable one does too, and the entry's other fields still apply. The entry is only read: RADAR never rewrites it.
 - A session whose application is unknown, whose id is `default`, whose application has no entry yet (its first session), or when the store cannot be read, uses the server-wide values and is collected and detected as usual. A failed lookup of the application is retried in the next collection round.
 - The metric `session_settings_total{source,reason}` counts sessions by where their values came from: `source` is `application`, `mixed` or `server`; `reason` is `item`, `invalid_value`, `no_application`, `no_ce_id`, `no_item`, `invalid_item` or `store_unreachable`. Every session that does not use all four values of its entry also logs one line, `Session settings: session=… application=… source=… reason=…`, with the names of unusable fields and never their values.
+
+### Blocking rule (`enforcement`)
+
+The detection UI's blocking rules are kept in the same items, as `"enforcement": {"block_verdicts": [...]}`: the verdicts that block an agent, any of `suspicious` and `malicious`; `[]` blocks nothing. The contract of both item kinds, tunables included, is `frontend/spec/radar-config.schema.yaml`.
+
+- `default` holds the general rule. RADAR writes `{"block_verdicts": ["malicious"]}` when the rule is absent: with a new `default`, or when it completes one. A stored rule is never changed by RADAR; an unusable one is left as it is, the item is not rewritten, and the log names `enforcement`, never the value.
+- An application entry holds the application's own rule. When RADAR creates the entry, the rule is a copy of the usable rule in `default` at that moment (else `{"block_verdicts": ["malicious"]}`), so a later change of the general rule reaches only applications created afterwards. An entry written before RADAR wrote the rule has none, and the UI shows that application under the general rule.
+- After that the rules are changed from the UI's Blocking rules page, which writes an explicit rule for an application and never removes one.
+- RADAR does not act on the rule yet: evaluation answers, collection and detection do not depend on it.
 
 ## Model credentials
 

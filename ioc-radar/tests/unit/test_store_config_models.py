@@ -8,9 +8,11 @@ import pytest
 from ioc_radar.config import Settings
 from ioc_radar.store_config import (
     APPLICATION_FIELDS,
+    DEFAULT_ENFORCEMENT,
     SERVER_FIELDS,
     ApplicationConfig,
     ServerConfig,
+    parse_enforcement,
     parse_stored,
 )
 
@@ -117,3 +119,44 @@ def test_a_value_that_is_not_an_object_is_not_well_formed(value):
 def test_application_fields_do_not_include_the_cache_sizes():
     stored = parse_stored({"mas_id_cache_size": 5, "events_page_size": 10}, APPLICATION_FIELDS)
     assert stored.valid == {"events_page_size": 10}
+
+
+# The blocking rule kept next to the tunables (specs/2026-12-21-config-enforcement, FR-002, FR-005).
+@pytest.mark.parametrize(
+    "rule",
+    [
+        {"block_verdicts": []},
+        {"block_verdicts": ["malicious"]},
+        {"block_verdicts": ["suspicious", "malicious"]},
+        {"block_verdicts": ["malicious", "suspicious"]},
+    ],
+)
+def test_a_valid_blocking_rule_is_usable(rule):
+    assert parse_enforcement({"enforcement": rule}) == ("valid", rule)
+
+
+@pytest.mark.parametrize("value", [{}, {"check_interval_seconds": 3}, None, [1]])
+def test_no_blocking_rule_is_absent(value):
+    assert parse_enforcement(value) == ("absent", None)
+
+
+@pytest.mark.parametrize(
+    "rule",
+    [
+        None,
+        "malicious",
+        ["malicious"],
+        {},
+        {"block_verdicts": "malicious"},
+        {"block_verdicts": ["benign"]},
+        {"block_verdicts": [1]},
+        {"block_verdicts": ["malicious", "malicious"]},
+        {"block_verdicts": ["malicious"], "note": "x"},
+    ],
+)
+def test_an_unusable_blocking_rule_is_invalid(rule):
+    assert parse_enforcement({"enforcement": rule}) == ("invalid", None)
+
+
+def test_the_starting_rule_blocks_malicious_only():
+    assert DEFAULT_ENFORCEMENT == {"block_verdicts": ["malicious"]}

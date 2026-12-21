@@ -4,8 +4,10 @@
 
 import logging
 
+import pytest
+
 from ioc_radar.config import Settings
-from ioc_radar.store_config import SERVER_FIELDS, ServerConfig, plan_default
+from ioc_radar.store_config import DEFAULT_ENFORCEMENT, SERVER_FIELDS, ServerConfig, plan_default
 
 
 def startup(**overrides) -> Settings:
@@ -13,14 +15,22 @@ def startup(**overrides) -> Settings:
 
 
 def full(settings: Settings, **overrides) -> dict:
-    return {**ServerConfig.from_settings(settings).model_dump(), **overrides}
+    """A complete stored ``default``: the nine tunables and the blocking rule."""
+    return {
+        **ServerConfig.from_settings(settings).model_dump(),
+        "enforcement": DEFAULT_ENFORCEMENT,
+        **overrides,
+    }
 
 
 def test_absent_default_is_written_from_the_startup_settings():
     settings = startup(check_interval_seconds=7)
     plan = plan_default(settings, found=False, value=None)
     assert plan.effective == settings
-    assert plan.write == ServerConfig.from_settings(settings).model_dump()
+    assert plan.write == {
+        **ServerConfig.from_settings(settings).model_dump(),
+        "enforcement": {"block_verdicts": ["malicious"]},
+    }
     assert plan.applied == ()
 
 
@@ -103,3 +113,52 @@ def test_extra_fields_are_ignored():
     plan = plan_default(settings, found=True, value=full(settings, detector_model="x"))
     assert plan.effective.detector_model == settings.detector_model
     assert plan.write is None
+
+
+# The blocking rule in ``default`` (specs/2026-12-21-config-enforcement, US1).
+def test_a_complete_default_without_a_rule_is_completed_with_the_starting_rule():
+    settings = startup()
+    stored = {**ServerConfig.from_settings(settings).model_dump(), "unknown_key": "kept"}
+    plan = plan_default(settings, found=True, value=stored)
+    assert plan.write == {**stored, "enforcement": {"block_verdicts": ["malicious"]}}
+    assert plan.invalid == ()
+
+
+def test_missing_tunables_and_a_missing_rule_are_completed_together():
+    settings = startup(max_ended_sessions=9)
+    plan = plan_default(settings, found=True, value={"check_interval_seconds": 3})
+    assert plan.write is not None
+    assert plan.write["max_ended_sessions"] == 9
+    assert plan.write["enforcement"] == DEFAULT_ENFORCEMENT
+
+
+@pytest.mark.parametrize(
+    "rule", [{"block_verdicts": []}, {"block_verdicts": ["suspicious", "malicious"]}]
+)
+def test_a_stored_rule_is_never_changed(rule):
+    settings = startup()
+    plan = plan_default(settings, found=True, value=full(settings, enforcement=rule))
+    assert plan.write is None
+    assert plan.invalid == ()
+
+
+def test_a_stored_rule_is_kept_when_missing_tunables_are_completed():
+    settings = startup()
+    rule = {"block_verdicts": []}
+    plan = plan_default(
+        settings, found=True, value={"check_interval_seconds": 3, "enforcement": rule}
+    )
+    assert plan.write is not None and plan.write["enforcement"] == rule
+
+
+@pytest.mark.parametrize("missing", [False, True])
+def test_an_unusable_rule_leaves_the_item_untouched(missing):
+    settings = startup()
+    stored = full(settings, enforcement={"block_verdicts": ["benign"]})
+    if missing:
+        del stored["max_ended_sessions"]
+    plan = plan_default(settings, found=True, value=stored)
+    assert plan.invalid == ("enforcement",)
+    assert plan.write is None
+    assert plan.effective == settings
+    assert "enforcement" not in plan.applied

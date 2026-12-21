@@ -9,17 +9,20 @@
 #   session since #87) and its own blocking rule.
 #
 # Tunables: owned by RADAR (specs/2026-12-15-cognition-store-config/data-model.md, constraints of
-# ioc_radar.config.Settings). `enforcement`: written by the detection UI (src/blocking/store.ts);
-# RADAR keeps it but does not act on it yet. Other keys may exist and must be kept on a rewrite.
+# ioc_radar.config.Settings). `enforcement` (specs/2026-12-21-config-enforcement): RADAR writes it
+# where it is absent, `["malicious"]` in `default` and a copy of `default`'s rule in a new
+# application item, and never changes a stored one; the detection UI (src/blocking/store.ts) owns it
+# afterwards and never removes it. RADAR does not act on it yet. Other keys may exist and must be
+# kept on a rewrite. This file is the contract of both writers (checked by ioc-radar's tests).
 $schema: https://json-schema.org/draft/2020-12/schema
 $id: radar-config
 title: RADAR configuration item value
 $defs:
   enforcement:
     description: >-
-      Which detector verdicts block an agent. `[]` blocks nothing. In an application item it
-      overrides the general rule of `default`; no `enforcement` there means the general rule
-      applies.
+      Which detector verdicts block an agent. `[]` blocks nothing. In an application item it is
+      the application's own rule; an application item without it (written before RADAR wrote the
+      rule) follows the general rule of `default`.
     type: object
     required: [block_verdicts]
     additionalProperties: false

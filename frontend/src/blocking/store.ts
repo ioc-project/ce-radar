@@ -7,9 +7,10 @@ import type { AppRule, BlockingRules, BlockingSeverity } from "./rules";
  * of RADAR's config items, namespace `<VITE_STORE_NAMESPACE>.config` (default
  * `ioc.ce.radar.config`); contract in spec/radar-config.schema.yaml.
  *
- * - key `default`: the general rule;
- * - key `<mas_id>` (the app id): the app's own rule; no `enforcement` there
- *   means the app follows the general rule.
+ * - key `default`: the general rule (RADAR writes "malicious" when absent);
+ * - key `<mas_id>` (the app id): the app's own rule (RADAR writes a copy of
+ *   the general rule when it creates the item); an item written before that
+ *   has none, and the app follows the general rule. The page never removes it.
  *
  * `enforcement` is `{ "block_verdicts": [...] }`, a subset of
  * `["suspicious", "malicious"]`; `[]` blocks nothing. The store replaces an
@@ -149,15 +150,15 @@ export async function writeRules(
 ): Promise<void> {
   const ceId = await getEngineId();
   const items = await readItems(ceId);
-  const wanted = new Map<string, Enforcement | undefined>();
+  const wanted = new Map<string, Enforcement>();
   if (rules.general !== base.general) {
     wanted.set(DEFAULT_KEY, { block_verdicts: verdictsOf(rules.general) });
   }
   const appIds = new Set([...Object.keys(rules.perApp), ...Object.keys(base.perApp)]);
   for (const appId of appIds) {
     const rule = rules.perApp[appId];
-    if (appId === DEFAULT_KEY || rule === base.perApp[appId]) continue;
-    wanted.set(appId, rule === undefined ? undefined : enforcementOf(rule));
+    if (appId === DEFAULT_KEY || rule === undefined || rule === base.perApp[appId]) continue;
+    wanted.set(appId, enforcementOf(rule));
   }
   const defaults = asValue(items.get(DEFAULT_KEY)?.value);
   for (const [key, enforcement] of wanted) {
@@ -169,8 +170,7 @@ export async function writeRules(
         if (field in defaults) value[field] = defaults[field];
       }
     }
-    if (enforcement) value.enforcement = enforcement;
-    else delete value.enforcement;
+    value.enforcement = enforcement;
     const metadata =
       metadataOf(item) ?? (key === DEFAULT_KEY ? undefined : { mas_id: key });
     await call(STORE_PATH, {
