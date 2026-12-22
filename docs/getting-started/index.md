@@ -16,7 +16,7 @@ You can try the detector without installing anything, or run RADAR in one of two
 | Docker with Compose | yes | yes, Compose 2.24 or newer |
 | GNU Make and Bash | no | yes |
 | A reachable SCOPE API | yes, its base URL | no, the stack runs it |
-| Model endpoint and key (`OPENAI_BASE_URL`, `OPENAI_API_KEY`) | yes | yes, set in `.env` |
+| Model key `OPENAI_API_KEY`, and endpoint `OPENAI_BASE_URL` unless it is api.openai.com | yes | yes, set in `.env` |
 | `uv` | no | only for `make stack-experiment` and `make docs-serve` |
 | Docker memory | not measured | about 8 GiB recommended |
 

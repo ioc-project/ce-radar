@@ -132,6 +132,34 @@ $(printf '%s\n' "$unfilled" | sed 's/^/  /')
 Edit those files, then run make stack-up again."
 }
 
+ce_service_env() {
+  compose config | awk -v keys="$*" '
+    BEGIN { n = split(keys, want, " ") }
+    /^  [^ ]/ { in_service = ($1 == "ioc-radar:") }
+    in_service { for (i = 1; i <= n; i++) if ($1 == want[i] ":") { v = $0; sub(/^[^:]*: */, "", v); gsub(/^["\x27]|["\x27]$/, "", v); got[want[i]] = v } }
+    END { for (i = 1; i <= n; i++) print got[want[i]] }'
+}
+
+check_model_endpoint() {
+  local base key model status
+  [ -z "${STACK_SKIP_MODEL_CHECK:-}" ] || return 0
+  { read -r base; read -r key; read -r model; } < <(ce_service_env OPENAI_BASE_URL OPENAI_API_KEY IOCCE_DETECTOR_MODEL)
+  status="$(curl -sS -o /dev/null --max-time 30 -w '%{http_code}' -H @- -H 'Content-Type: application/json' \
+    -d "{\"model\":\"$model\",\"messages\":[{\"role\":\"user\",\"content\":\"ok\"}],\"max_completion_tokens\":1}" \
+    "${base%/}/chat/completions" 2>/dev/null <<<"Authorization: Bearer $key")" ||
+    die "the detector's model endpoint is unreachable: $base
+Check OPENAI_BASE_URL in .env (unset means https://api.openai.com/v1) and your network, then run make stack-up again.
+This check runs from your host, so a gateway address that only resolves inside Docker (a Compose service name,
+host.docker.internal) or only through a proxy the host lacks also fails here. If the detector can reach it,
+skip this check with STACK_SKIP_MODEL_CHECK=1 make stack-up."
+  case "$status" in
+    2??) ;;
+    401 | 403) die "the detector's model endpoint $base rejected OPENAI_API_KEY (HTTP $status). Fix the key in .env." ;;
+    404) die "the detector's model endpoint $base answered HTTP 404: check OPENAI_BASE_URL (a base URL, without /chat/completions) and IOCCE_DETECTOR_MODEL ($model)." ;;
+    *) die "the detector's model endpoint $base answered HTTP $status for model $model. Check OPENAI_BASE_URL, OPENAI_API_KEY and IOCCE_DETECTOR_MODEL in .env." ;;
+  esac
+}
+
 check_compose_version() {
   local installed major minor
   installed="$(docker compose version --short 2>/dev/null || true)"
@@ -505,6 +533,7 @@ cmd_up() {
   check_env_link
   check_compose_version
   check_required_services
+  check_model_endpoint
   local proxy
   proxy="$(proxy_switch)"
   [ "$proxy" != true ] || check_proxy

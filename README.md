@@ -75,7 +75,7 @@ One command starts the whole pipeline on your machine: the platform from `deploy
 - **About 8 GiB of memory for Docker** (Docker Desktop > Settings > Resources; with Colima, `colima stop && colima start --cpu 4 --memory 8`, because its default VM is 2 GiB). On a 2 GiB VM, ClickHouse and RabbitMQ were OOM-killed shortly after a start that reported success. `make stack-up` prints a warning below 8 GiB; the threshold is a recommendation, not a measured minimum.
 - Signed in to the image registry once: `docker login ghcr.io`.
 - The CF images are prebuilt on GHCR; only the CE and the detection UI are built locally. Tags and platforms (`DOCKER_DEFAULT_PLATFORM`, `SCOPE_INFRA_PLATFORM`, `SCOPE_EVENT_EXPORTER_IMG_TAG`) are set in `.env`.
-- A model gateway key and base URL, and a value for `NEXTAUTH_SECRET`, in `.env`.
+- A model gateway key and base URL, and a value for `NEXTAUTH_SECRET`, in `.env`. If the detector's model is not on api.openai.com, also set `OPENAI_BASE_URL`, a commented line in `.env`.
 - `uv` and `make` for the experiments.
 
 **Steps**
@@ -83,7 +83,7 @@ One command starts the whole pipeline on your machine: the platform from `deploy
 ```bash
 git clone --recurse-submodules https://github.com/ioc-project/ce-radar && cd ce-radar  # 1 (or: git submodule update --init)
 make stack-setup                                                                # 2 creates .env, lists what is blank
-$EDITOR .env                                                                     # 3 gateway keys and URL, NEXTAUTH_SECRET
+$EDITOR .env                                                                     # 3 gateway keys and URL, NEXTAUTH_SECRET, and OPENAI_BASE_URL if not api.openai.com
 make stack-up                                                                           # 4 waits until services are ready
 curl -s localhost:9100/health                                                           # 5 CE health; "scope": "reachable" once the SCOPE API is up
 open http://localhost:3000                                                              # 6 detection UI
