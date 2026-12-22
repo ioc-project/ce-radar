@@ -21,7 +21,7 @@ from ioc_radar.belief_rogue_detector.contracts.input_trace import RoundInput
 from ioc_radar.config import Settings
 from ioc_radar.detection.cache import StateCache, state_size
 from ioc_radar.detection.mapping import MappingError, agent_names, build_input
-from ioc_radar.disposition import OutputSignals
+from ioc_radar.disposition import OutputSignals, judged_round
 from ioc_radar.mas_id import MasIdCache, StartSpan
 from ioc_radar.metrics import Metrics
 from ioc_radar.scope_api import ScopeApi
@@ -159,6 +159,14 @@ class DetectionService:
         if not pending:
             logger.debug("Detection skipped: session=%r reason=no new round", session_id)
             return "skipped"
+        if state is not None and not ended and [rnd.round for rnd in pending] == [observed]:
+            # New events but no new round: its result is stored, so a re-send would only rewrite
+            # it and append a copy of it to the history. A missing result is finished below, and
+            # the final run of an ended session is never skipped.
+            current = await read_item(client, self._settings, ce_id, session_id, STORE_KEY)
+            if current.found and judged_round(current.value) == observed:
+                logger.debug("Detection skipped: session=%r reason=round stored", session_id)
+                return "ok"
         failed = not await self._write(
             client,
             ce_id,

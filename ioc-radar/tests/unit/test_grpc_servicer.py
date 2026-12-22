@@ -23,6 +23,9 @@ class Aborted(Exception):
 
 
 class Context:
+    def time_remaining(self):
+        return None
+
     async def abort(self, code, details):
         raise Aborted(code, details)
 

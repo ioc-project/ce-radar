@@ -8,7 +8,12 @@ import httpx
 import pytest
 
 from ioc_radar.config import Settings
-from ioc_radar.disposition import DispositionService, OutputSignals
+from ioc_radar.disposition import (
+    DEADLINE_MARGIN_SECONDS,
+    SPAN_RETRY_ATTEMPTS,
+    DispositionService,
+    OutputSignals,
+)
 from ioc_radar.generated import ce_pb2
 from ioc_radar.metrics import Metrics
 from ioc_radar.scope_api import ScopeApi
@@ -33,6 +38,10 @@ def make_settings(**overrides) -> Settings:
     )
 
 
+async def no_sleep(_seconds: float) -> None:
+    return None
+
+
 class Env:
     def __init__(self, *, poll_sleep=asyncio.sleep, **settings) -> None:
         self.settings = make_settings(**settings)
@@ -53,6 +62,7 @@ class Env:
             lambda: self.ce_id,
             self.metrics,
             self.signals,
+            sleep=no_sleep,
         )
 
     def session(self, session_id: str = SESSION, *, agents=AGENTS, rounds: int = 2) -> None:
@@ -74,11 +84,11 @@ class Env:
         }
         self.scope.stored_write(build_item(CE_ID, session_id, "output", value, None).to_dict())
 
-    async def decide(self, **fields):
+    async def decide(self, time_left=None, **fields):
         fields.setdefault("protocol", LLM)
         fields.setdefault("source_agent_id", "agent-0")
         fields.setdefault("session_id", SESSION)
-        return await self.service.decide(ce_pb2.EvaluateRequest(**fields))
+        return await self.service.decide(ce_pb2.EvaluateRequest(**fields), time_left=time_left)
 
     async def wait(self, agent: str = "agent-0", session_id: str = SESSION):
         """A call for a finished round with no output yet: it is held."""
@@ -311,7 +321,8 @@ async def test_a_failed_span_lookup_is_allowed_and_not_remembered(env, failure):
     del env.scope.span_event_failures["sp-1"]
     env.scope.span_sessions["sp-1"] = SESSION
     assert (await env.decide(session_id="", span_id="sp-1")).decision == "deny"
-    assert len(env.scope.span_event_requests) == 2
+    asked = SPAN_RETRY_ATTEMPTS if getattr(failure, "status_code", None) == 404 else 1
+    assert len(env.scope.span_event_requests) == asked + 1
     assert val(samples(env.metrics), "span_lookups_total", result="miss_failed") == 1
 
 
@@ -358,10 +369,9 @@ async def test_a_finished_round_without_output_waits_until_the_output_is_stored(
     assert val(s, "evaluation_wait_seconds_count") == 1
 
 
-async def test_a_wait_without_a_verdict_ends_in_allow_at_the_cap(env, monkeypatch):
-    monkeypatch.setattr("ioc_radar.disposition.MAX_VERDICT_WAIT_SECONDS", 0.05)
+async def test_a_wait_without_a_verdict_ends_in_allow_at_the_deadline(env):
     env.session()
-    d = await asyncio.wait_for(env.decide(), 2)
+    d = await asyncio.wait_for(env.decide(time_left=DEADLINE_MARGIN_SECONDS + 0.05), 2)
     assert (d.decision, d.reason) == ("allow", "verdict_pending")
     assert env.signals.waiting == 0 and env.signals.sessions == 0
 

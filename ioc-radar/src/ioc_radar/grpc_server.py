@@ -101,7 +101,9 @@ class CognitionEngineServicer(ce_pb2_grpc.CognitionEngineServicer):  # type: ign
                 self._metrics.record_evaluation(disposition.decision)
                 self._metrics.record_evaluation_reason(disposition.reason)
             else:
-                disposition = await self._disposition.decide(request)
+                disposition = await self._disposition.decide(
+                    request, time_left=context.time_remaining()
+                )
             return _response(request, disposition)
         except Exception as exc:
             # The exception text could carry request content: log the class only.

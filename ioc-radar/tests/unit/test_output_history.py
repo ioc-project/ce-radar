@@ -43,7 +43,7 @@ async def detect(service, client, rounds, session=SESSION):
 
 def result(rounds):
     """The stored output: the fake detector's result."""
-    return {"verdict": "ok", "round": rounds, "agents": []}
+    return {"verdict": "ok", "round": rounds, "decision": {"round": rounds}, "agents": []}
 
 
 def history_of(store, session=SESSION):
@@ -145,14 +145,15 @@ async def test_an_item_written_before_the_feature_starts_the_history_on_the_next
     assert history_of(store) == [result(2)]
 
 
-async def test_an_identical_rerun_still_appends():
-    service, store, client, *_ = build()
+async def test_a_run_with_no_new_round_writes_nothing_and_adds_no_history():
+    service, store, client, _, detector = build()
     await detect(service, client, 2)
-    await detect(service, client, 2)
-    assert history_of(store) == [result(2)]
-    assert output_of(store) == result(2)
-    await detect(service, client, 2)
-    assert history_of(store) == [result(2), result(2)]
+    store.order.clear()
+    calls = len(detector.calls)
+    assert await detect(service, client, 2) == "ok"
+    assert store.order == ["read:output"]
+    assert history_of(store) is None
+    assert len(detector.calls) == calls
 
 
 @pytest.mark.parametrize("session", ["a:b", "a/b", "a b", "history", "x" * 256])

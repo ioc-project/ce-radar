@@ -82,7 +82,8 @@ class FakeDetector:
             (),
             {
                 "result": FakeResult(
-                    {"verdict": "ok", "round": rounds}, debate_verdict=self.verdict
+                    {"verdict": "ok", "round": rounds, "decision": {"round": rounds}},
+                    debate_verdict=self.verdict,
                 ),
                 "state": FakeModel(state_doc(rounds, request.session_id, self.config)),
             },

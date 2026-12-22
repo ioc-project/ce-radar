@@ -205,6 +205,14 @@ def agent_names(
     return list(per_agent)
 
 
+def turns_completed(
+    session_id: str, events: Sequence[Mapping[str, Any]], agent: str, *, session_ended: bool
+) -> int:
+    """How many turns ``agent`` has finished: the round it is in, less one."""
+    per_agent, _ = _agent_turns(session_id, events, session_ended=session_ended)
+    return len(per_agent.get(agent, []))
+
+
 def _rule(exc: ValueError) -> str:
     errors = (
         exc.errors(include_url=False, include_input=False, include_context=False)
