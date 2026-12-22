@@ -43,7 +43,6 @@ In the full stack the settings live in the root `.env` file, created by `make st
 | `IOCCE_CE_HOST` | Host the fabric uses to reach this CE for enforcement, health and notifications | `localhost` | Must not be empty; the full stack sets `ioc-radar` |
 | `IOCCE_CE_NAME` | Name the CE registers under | `ioc-radar` | Must not be empty |
 | `IOCCE_CE_VERSION` | Version the CE reports | the installed package version | `0.0.0` when the package metadata is missing |
-| `IOCCE_EVALUATE_DECISION` | Decision returned by the gRPC `Evaluate` call | `allow` | `allow` or `deny`; case does not matter |
 | `IOCCE_DEFAULT_CE_ID` | Id used on cognition store output | `bbb8abd7-982b-4d07-908d-bc0204930d30` | Used only when `IOCCE_CFN_URL` is unset; otherwise the id the fabric issues at registration applies |
 
 ## Detector
@@ -72,15 +71,21 @@ A saved detector state written under an earlier protocol or another detector con
 |---------|---------|---------|-------|
 | `IOCCE_STATE_CACHE_MAX_MIB` | Memory the cached session states may use, measured as their stored JSON form | `256` | Greater than 0; a state missing from the cache is read back from the store |
 | `IOCCE_MAS_ID_CACHE_SIZE` | Sessions whose MAS id (read from the session's `session.start` span) is remembered, least recently used first out; a session in it is not looked up again | `1024` | At least 1 |
+| `IOCCE_SPAN_SESSION_CACHE_SIZE` | Spans whose session is remembered for the gRPC `Evaluate` call, least recently used first out; a span in it is not looked up in SCOPE again | `10000` | At least 1 |
 | `IOCCE_OUTPUT_HISTORY_LENGTH` | Superseded outputs kept per session in the `history` item, newest last | `10` | 0 turns the history off; the oldest are dropped first |
 
-## Configuration in the cognition store
+## Evaluate
 
-Nine of the settings above can also be kept in the cognition store, in the namespace `ioc.ce.radar.config` (the `IOCCE_` settings do not change it). A value kept there outranks the environment: the order is stored value, then environment variable (or `.env`), then built-in default.
+| Setting | Meaning | Default | Notes |
+|---------|---------|---------|-------|
+| `IOCCE_ALWAYS_BLOCK_AGENTS` | Agents the gRPC `Evaluate` call always denies on LLM interactions, whatever the detector says; for debugging and containment | empty | Comma-separated agent ids (as the fabric sends them in `source_agent_id`, for example `agent-1,agent-2`) or a JSON array; whitespace is trimmed, empty entries and duplicates are dropped; at most 1000 ids of at most 256 characters each. Also kept in the cognition store (below); a session copies it when it starts |
+
+
+Ten of the settings above can also be kept in the cognition store, in the namespace `ioc.ce.radar.config` (the `IOCCE_` settings do not change it). A value kept there outranks the environment: the order is stored value, then environment variable (or `.env`), then built-in default.
 
 - At start, once the CE id is known, RADAR reads the item with the key `default`. If there is none, it writes one from its startup settings. If there is one, each usable value takes effect and a missing tunable is filled in; an item with an unusable value (or not an object) is left as it is and the startup value is used for that tunable. The log names the tunable, never the value.
 - Stored values are read at start only. Edit `default` in the store, then restart the service. If the store cannot be reached at start, RADAR runs with its startup settings and retries in the background: it publishes a missing `default`, and a `default` that already exists applies at the next start.
-- The first time a detection run resolves a MAS id, RADAR creates an item with that MAS id as the key, copied from the stored `default`. An existing item is never changed by the service. A new session of that application is then collected with four of the item's values (see below). The key `default` is reserved and is never used for an application.
+- The first time a detection run resolves a MAS id, RADAR creates an item with that MAS id as the key, copied from the stored `default`. An existing item is never changed by the service. A new session of that application is then collected with five of the item's values (see below): four limits and the list of agents to always block. The key `default` is reserved and is never used for an application.
 - Both kinds of item also hold the blocking rule `enforcement` that the detection UI edits (see [Blocking rule](#blocking-rule-enforcement)).
 - Nothing else is stored: no credential, URL, model name or event content.
 
@@ -95,10 +100,11 @@ Nine of the settings above can also be kept in the cognition store, in the names
 | `events_page_size` | `IOCCE_EVENTS_PAGE_SIZE` | Same limits as the setting |
 | `event_index_delay_seconds` | `IOCCE_EVENT_INDEX_DELAY_SECONDS` | Same limits as the setting |
 | `running_session_max_age_seconds` | `IOCCE_RUNNING_SESSION_MAX_AGE_SECONDS` | Same limits as the setting |
+| `always_block_agents` | `IOCCE_ALWAYS_BLOCK_AGENTS` | A JSON array of strings with the same limits as the setting (a comma-separated string is not usable here) |
 | `mas_id_cache_size` | `IOCCE_MAS_ID_CACHE_SIZE` | Same limits as the setting |
 | `state_cache_max_mib` | `IOCCE_STATE_CACHE_MAX_MIB` | Same limits as the setting |
 
-A stored value must be a JSON number of the right kind; a string or a boolean is not usable.
+A stored numeric value must be a JSON number of the right kind; a string or a boolean is not usable.
 
 ### Application entries (key = MAS id)
 
@@ -111,11 +117,13 @@ A stored value must be a JSON number of the right kind; a string or a boolean is
 | `events_page_size` | `IOCCE_EVENTS_PAGE_SIZE` | Copied from `default`; used by each new session of the application |
 | `event_index_delay_seconds` | `IOCCE_EVENT_INDEX_DELAY_SECONDS` | Copied from `default`; used by each new session of the application |
 | `running_session_max_age_seconds` | `IOCCE_RUNNING_SESSION_MAX_AGE_SECONDS` | Copied from `default`; used by each new session of the application |
+| `always_block_agents` | `IOCCE_ALWAYS_BLOCK_AGENTS` | Copied from `default`; copied into each new session of the application and used by `Evaluate` for it |
 
 #### How a new session uses its application's entry
 
-- When a session is first collected, RADAR learns its MAS id from the session's start span, reads the entry for that id and fixes the four settings marked "used by each new session" for that session. Edits to an entry apply to sessions first collected afterwards; a running session keeps the values it started with. The first page of a session is requested with the server-wide page size, because the id is only known once its first events are in.
-- For each of the four settings the entry's value is used when it is usable, otherwise the server-wide value. A field the entry lacks takes the server-wide value; an unusable one does too, and the entry's other fields still apply. The entry is only read: RADAR never rewrites it.
+- The same read also fixes the session's blocking rule: `enforcement.block_verdicts` of the entry (the detection UI writes it) or, when the entry has none, of `default`; `["malicious"]` when neither has one. RADAR applies it when it stores a result, so an edit affects only sessions that start afterwards (see [Evaluate](../integration/grpc.md#evaluate)).
+- When a session is first collected, RADAR learns its MAS id from the session's start span, reads the entry for that id and fixes the settings marked "used by each new session" for that session. Edits to an entry apply to sessions first collected afterwards; a running session keeps the values it started with. The first page of a session is requested with the server-wide page size, because the id is only known once its first events are in.
+- For each of the five settings the entry's value is used when it is usable, otherwise the server-wide value. A field the entry lacks takes the server-wide value; an unusable one does too, and the entry's other fields still apply. The entry is only read: RADAR never rewrites it.
 - A session whose application is unknown, whose id is `default`, whose application has no entry yet (its first session), or when the store cannot be read, uses the server-wide values and is collected and detected as usual. A failed lookup of the application is retried in the next collection round.
 - The metric `session_settings_total{source,reason}` counts sessions by where their values came from: `source` is `application`, `mixed` or `server`; `reason` is `item`, `invalid_value`, `no_application`, `no_ce_id`, `no_item`, `invalid_item` or `store_unreachable`. Every session that does not use all four values of its entry also logs one line, `Session settings: session=… application=… source=… reason=…`, with the names of unusable fields and never their values.
 
@@ -136,7 +144,7 @@ Set them in your shell or in an uncommitted `.env`. Never commit them. The compo
 
 ## Retired settings
 
-The service ignores these settings, because the verdict rules above replace them. If one is still set in the environment, the service logs a notice that names it, never its value.
+The service ignores these settings. If one is still set in the environment, the service logs a notice that names it, never its value.
 
 | Setting | Replaced by | Default | Notes |
 |---------|-------------|---------|-------|

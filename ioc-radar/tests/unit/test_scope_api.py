@@ -335,3 +335,44 @@ async def test_transport_failures_propagate_for_every_call(make, error):
 def test_unset_is_the_marker_for_absent_optional_fields():
     item = StoreItemRequest(ce_id=UUID(CE_ID), namespace="n", key="k", value=1)
     assert item.type_ is UNSET and item.metadata is UNSET
+
+
+# ---- span events (specs/2026-12-18-evaluate-agent-verdict, T002) ----
+
+
+async def test_span_events_request_has_path_and_limit(make):
+    rec = Recorder()
+    api = make(rec)
+    page = await api.get_span_events("b7ad6b7169203331")
+    request = rec.requests[0]
+    assert request.method == "GET"
+    assert request.url.path == "/api/v1/realtime/spans/b7ad6b7169203331/events"
+    assert dict(request.url.params) == {"limit": "1"}
+    assert isinstance(page, RealtimeEventPage)
+    assert page.session_id == "s1"
+
+
+async def test_span_id_is_url_quoted_in_the_path(make):
+    rec = Recorder()
+    api = make(rec)
+    await api.get_span_events("a/b c")
+    assert rec.requests[0].url.raw_path.startswith(b"/api/v1/realtime/spans/a%2Fb%20c/events")
+
+
+@pytest.mark.parametrize("status", [404, 500, 503])
+async def test_span_events_non_200_raises_before_the_body_is_read(make, status):
+    api = make(Recorder(httpx.Response(status, text="not json at all")))
+    with pytest.raises(ScopeStatusError) as exc:
+        await api.get_span_events("sp")
+    assert exc.value.status_code == status
+
+
+@pytest.mark.parametrize(
+    "body",
+    [{"unexpected": True}, [], "text", {"session_id": 7, "events": [], "has_more": False}],
+)
+async def test_span_events_unusable_200_raises_with_status_200(make, body):
+    api = make(Recorder(httpx.Response(200, json=body)))
+    with pytest.raises(ScopeStatusError) as exc:
+        await api.get_span_events("sp")
+    assert exc.value.status_code == 200

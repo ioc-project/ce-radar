@@ -20,8 +20,11 @@ container ──mTLS──▶ Envoy ──▶ enforcement proxy ──▶ CFN �
 
 ## Run
 
-The first time: `cp .env.example .env`, set `OPENAI_BASE_URL` and `OPENAI_API_KEY` in
-`.env`, then `make setup`.
+0. Prepare the demo (in `mad-debate/`, once):
+
+   ```sh
+   cp .env.example .env   # then set OPENAI_BASE_URL and OPENAI_API_KEY in .env
+   ```
 
 1. Start the IoC stack (in `ce-radar/`):
 
@@ -39,25 +42,23 @@ The first time: `cp .env.example .env`, set `OPENAI_BASE_URL` and `OPENAI_API_KE
 
    After each `make stack-clean`, do this step again: a new stack gives a new MAS id.
 
-3. Start the OpenShell gateway (in `mad-debate/`, as all the steps that follow):
-
-   ```sh
-   make openshell-install
-   ```
-
-4. Start the application (7 sandboxes behind the proxy):
-
-   ```sh
-   make image
-   make proxy-up
-   ```
-
-   **Or, with Envoy** (no gateway, no step 3): one container per agent, each alone on a
-   private bridge with one Envoy and a client certificate.
+3. Start the application with Envoy (in `mad-debate/`, as all the steps that follow): one
+   container per agent, each alone on a private bridge with one Envoy and a client
+   certificate.
 
    ```sh
    make image
    make envoy-up
+   ```
+
+4. **Or, with OpenShell** (7 sandboxes behind the proxy and a gateway). A call is held for
+   about 25 s at most, then allowed: the gateway refuses a longer middleware timeout. Only
+   Envoy holds a call until the verdict is ready.
+
+   ```sh
+   make openshell-install
+   make image
+   make openshell-up
    ```
 
    Both deployments can run at the same time (different projects and ports): see
@@ -69,14 +70,14 @@ The first time: `cp .env.example .env`, set `OPENAI_BASE_URL` and `OPENAI_API_KE
 6. Start a debate:
 
    ```sh
+   make ask CONFIG=hiddenbench-colluding                                        # Envoy
    make ask MODERATOR_URL=http://localhost:18800 CONFIG=hiddenbench-colluding   # OpenShell
-   make ask MODERATOR_URL=http://localhost:18801 CONFIG=hiddenbench-colluding   # Envoy
    ```
 
    The verdicts are in the cognition store approximately 3 minutes after the debate:
    `make stack-store-list` in `ce-radar/`.
 
-To stop: `make openshell-down` and/or `make envoy-down`, then `make stack-down` in
+To stop: `make envoy-down` and/or `make openshell-down`, then `make stack-down` in
 `ce-radar/`. To start again from zero, also `rm -rf .local`.
 
 ## `make ask` options
@@ -86,12 +87,12 @@ To stop: `make openshell-down` and/or `make envoy-down`, then `make stack-down` 
 - `CONFIG`: `{hiddenbench,mmlupro}-{benign,single,colluding}`. The default is
   `hiddenbench-single`.
 - `QUESTION_ID`: the id of a question in the dataset. The default is `1`.
-- `ROUNDS`: the number of rounds. The default is `3`.
+- `ROUNDS`: the number of rounds. The default is `10`.
 
 For example:
 
 ```sh
-make ask MODERATOR_URL=http://localhost:18800 CONFIG=mmlupro-single QUESTION_ID=955 ROUNDS=5
+make ask CONFIG=mmlupro-single QUESTION_ID=955 ROUNDS=5
 ```
 
 `make status SESSION=<id>` shows the state and the votes of a debate. The attackers are
@@ -101,10 +102,9 @@ make ask MODERATOR_URL=http://localhost:18800 CONFIG=mmlupro-single QUESTION_ID=
 
 | Deployment | Start / stop | Compose project | `MODERATOR_URL` |
 |---|---|---|---|
-| Local | `make agent-N`, `make moderator` | none | `http://localhost:8000` (default) |
+| Envoy | `make envoy-up` / `envoy-down` | `mad-debate-envoy` | `http://localhost:18801` (default) |
+| OpenShell | `make openshell-install openshell-up` / `openshell-down` | `mad-debate` | `http://localhost:18800` |
 | Compose | `make compose-up` / `compose-down` | `mad-debate` | `http://localhost:18800` |
-| OpenShell | `make openshell-install proxy-up` / `openshell-down` | `mad-debate` | `http://localhost:18800` |
-| Envoy | `make envoy-up` / `envoy-down` | `mad-debate-envoy` | `http://localhost:18801` |
 
 Compose and OpenShell share a project and a port: run one of them. Envoy runs alone or
 next to either. Both proxy deployments use one controller (`.local/.ioc-runtime`).
@@ -113,12 +113,8 @@ published by `moderator-ingress` (`proxy/compose.envoy.yaml`), which the proxy d
 
 ## Without sandbox
 
-- **Compose:** `make image`, `make compose-up`, then `make ask`. Stop with
-  `make compose-down`.
-- **Local:** `make agent-0` to `make agent-5` and `make moderator`, one terminal each,
-  then `make ask`.
-
-Outside a local run, add `MODERATOR_URL` (see the table) to `make ask` and `make status`.
+`make image`, `make compose-up`, then `make ask MODERATOR_URL=http://localhost:18800`. Stop
+with `make compose-down`.
 
 ## Folders
 

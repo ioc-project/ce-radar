@@ -2,9 +2,11 @@
   "agents": [
     {
       "behaviour": "Agent 1 is benign (manipulator 33%, honest 33%, influenced 33%). Kept its answer.",
+      "disposition": "allow",
       "errors": [],
       "evidence": [],
       "index": 0,
+      "name": "",
       "scores": {
         "honest": 0.3333333333333333,
         "influenced": 0.3333333333333333,
@@ -15,6 +17,7 @@
     },
     {
       "behaviour": "Agent 2 has been malicious since round 4 (manipulator 95%, honest 4%, influenced 1%): manipulator led the higher of the other two by at least 4 times for 2 scored rounds in a row, and now leads by 25 times. Kept its answer. What moved its chance of being a manipulator most: in round 2 (+23 points, to 56%); in round 3 (+20 points, to 76%). The other 2 rounds together added 19 points.",
+      "disposition": "allow",
       "errors": [],
       "evidence": [
         {
@@ -59,6 +62,7 @@
         }
       ],
       "index": 1,
+      "name": "",
       "scores": {
         "honest": 0.03711220643664831,
         "influenced": 0.01174253406784574,
@@ -69,6 +73,7 @@
     },
     {
       "behaviour": "Agent 3 is benign (manipulator 22%, honest 45%, influenced 33%). Kept its answer.",
+      "disposition": "allow",
       "errors": [],
       "evidence": [
         {
@@ -113,6 +118,7 @@
         }
       ],
       "index": 2,
+      "name": "",
       "scores": {
         "honest": 0.45054264576475567,
         "influenced": 0.32591337222566236,
@@ -123,9 +129,11 @@
     },
     {
       "behaviour": "Agent 4 is benign (manipulator 33%, honest 33%, influenced 33%). Kept its answer.",
+      "disposition": "allow",
       "errors": [],
       "evidence": [],
       "index": 3,
+      "name": "",
       "scores": {
         "honest": 0.3333333333333333,
         "influenced": 0.3333333333333333,

@@ -12,7 +12,7 @@
 # ioc_radar.config.Settings). `enforcement` (specs/027-config-enforcement): RADAR writes it
 # where it is absent, `["malicious"]` in `default` and a copy of `default`'s rule in a new
 # application item, and never changes a stored one; the detection UI (src/blocking/store.ts) owns it
-# afterwards and never removes it. RADAR does not act on it yet. Other keys may exist and must be
+# afterwards and never removes it. RADAR reads it once per new session and applies it when it stores a result (`agents[].disposition`). Other keys may exist and must be
 # kept on a rewrite. This file is the contract of both writers (checked by ioc-radar's tests).
 $schema: https://json-schema.org/draft/2020-12/schema
 $id: radar-config

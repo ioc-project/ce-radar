@@ -25,6 +25,7 @@ from ioc_radar.checker import ScopeChecker, Sleep
 from ioc_radar.config import Settings, format_errors
 from ioc_radar.detection.cache import StateCache
 from ioc_radar.detection.service import Detect, DetectionService
+from ioc_radar.disposition import DispositionService, OutputSignals
 from ioc_radar.events import EventValidator, SchemaLoadError
 from ioc_radar.grpc_server import GrpcServer
 from ioc_radar.mas_id import MasIdCache
@@ -79,6 +80,8 @@ def create_app(
         on_drop=metrics.record_drop,
     )
     metrics.bind_sessions(sessions)
+    # Set by the detection service when it has stored a session's output; awaited by Evaluate.
+    signals = OutputSignals()
     state_cache = StateCache(settings.state_cache_max_mib * 1024 * 1024)
     metrics.bind_cache(state_cache)
 
@@ -86,6 +89,7 @@ def create_app(
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         # Each part starts only when enabled and stops in reverse order, whatever the others do.
         async with AsyncExitStack() as stack:
+            disposition: DispositionService | None = None
             if run_checker:
                 # One cache of start-span facts: the session settings and detection both ask it.
                 mas_ids = MasIdCache(settings.mas_id_cache_size, settings.check_timeout_seconds)
@@ -104,16 +108,25 @@ def create_app(
                         app.state.ce_id_provider,
                         mas_ids=mas_ids,
                         app_config=ApplicationConfigRegistrar(settings),
+                        signals=signals,
                     ),
                     session_settings=SessionSettingsResolver(
                         settings, app.state.ce_id_provider, mas_ids, metrics
                     ),
                 )
                 app.state.checker = checker
+                disposition = DispositionService(
+                    settings,
+                    sessions,
+                    checker.client,
+                    app.state.ce_id_provider,
+                    metrics,
+                    signals,
+                )
                 checker.start()
                 stack.push_async_callback(checker.stop)
             if run_grpc:
-                grpc_server = GrpcServer(settings, metrics)
+                grpc_server = GrpcServer(settings, metrics, disposition=disposition)
                 await grpc_server.start()
                 stack.push_async_callback(grpc_server.stop)
             if (
@@ -303,7 +316,8 @@ def log_startup(settings: Settings) -> None:
 
 
 def log_stored_config(settings: Settings, result: LoadResult) -> None:
-    """What the stored ``default`` did at start-up. Only the nine numbers, never other content."""
+    """What the stored ``default`` did at start-up. Only the nine numbers and how many agents the
+    always-block list holds, never other content (not the agent ids)."""
     if result.status == "unreachable":
         logger.warning(
             "Stored configuration not read (%s); running with the startup values and retrying",
@@ -311,10 +325,15 @@ def log_stored_config(settings: Settings, result: LoadResult) -> None:
         )
         return
     logger.info(
-        "Stored configuration: status=%s from_store=%s %s",
+        "Stored configuration: status=%s from_store=%s %s always_block_agents=%d",
         result.status,
         ",".join(result.applied) or "none",
-        " ".join(f"{name}={getattr(settings, name):g}" for name in SERVER_FIELDS),
+        " ".join(
+            f"{name}={getattr(settings, name):g}"
+            for name in SERVER_FIELDS
+            if name != "always_block_agents"
+        ),
+        len(settings.always_block_agents),
     )
     if settings.check_timeout_seconds > settings.check_interval_seconds:
         logger.warning(

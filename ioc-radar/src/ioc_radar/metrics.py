@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 
-from prometheus_client import CollectorRegistry, Counter, Histogram, generate_latest
+from prometheus_client import CollectorRegistry, Counter, Gauge, Histogram, generate_latest
 from prometheus_client.core import CounterMetricFamily, GaugeMetricFamily, Metric
 from prometheus_client.registry import Collector
 
@@ -79,6 +79,22 @@ class _CacheCollector(Collector):
 ROUND_OUTCOMES = ("ok", "partial", "failed", "idle")
 DROP_KINDS = ("events", "sessions", "stale")
 EVALUATE_OUTCOMES = ("allow", "deny")
+# Why an Evaluate call was answered as it was: a closed list, so no label can carry content.
+EVALUATE_REASONS = (
+    "protocol_not_llm",
+    "no_session",
+    "no_ce_id",
+    "store_unavailable",
+    "no_round_yet",
+    "verdict_pending",
+    "no_output_expected",
+    "agent_not_found",
+    "unknown_disposition",
+    "disposition_allow",
+    "disposition_deny",
+    "not_configured",
+)
+SPAN_LOOKUP_RESULTS = ("hit", "miss_ok", "miss_failed")
 STORE_KEYS = ("input", "state", "output", "history")
 RUN_OUTCOMES = ("success", "failure")
 VERDICTS = ("benign", "suspicious", "malicious")
@@ -215,6 +231,33 @@ class Metrics:
         )
         for outcome in EVALUATE_OUTCOMES:
             self._evaluations.labels(outcome=outcome)
+        self._evaluation_reasons = Counter(
+            "evaluation_reasons",
+            "Evaluate calls by the reason for the answer",
+            ["reason"],
+            registry=self.registry,
+        )
+        for reason in EVALUATE_REASONS:
+            self._evaluation_reasons.labels(reason=reason)
+        self._span_lookups = Counter(
+            "span_lookups",
+            "Span-to-session lookups: remembered, found in SCOPE, or failed",
+            ["result"],
+            registry=self.registry,
+        )
+        for result in SPAN_LOOKUP_RESULTS:
+            self._span_lookups.labels(result=result)
+        self._evaluations_waiting = Gauge(
+            "evaluations_waiting",
+            "Evaluate calls waiting for the detector's output",
+            registry=self.registry,
+        )
+        self._evaluation_wait = Histogram(
+            "evaluation_wait_seconds",
+            "Time Evaluate calls waited for the detector's output",
+            buckets=(0.1, 0.5, 1, 5, 15, 60, 300, 900, 3600),
+            registry=self.registry,
+        )
         self._notifications = Counter(
             "notifications", "Lifecycle notifications accepted", registry=self.registry
         )
@@ -288,6 +331,21 @@ class Metrics:
         # Labels stay bounded: an unexpected outcome creates no series.
         if outcome in EVALUATE_OUTCOMES:
             self._evaluations.labels(outcome=outcome).inc()
+
+    def record_evaluation_reason(self, reason: str) -> None:
+        if reason in EVALUATE_REASONS:
+            self._evaluation_reasons.labels(reason=reason).inc()
+
+    def record_span_lookup(self, result: str) -> None:
+        if result in SPAN_LOOKUP_RESULTS:
+            self._span_lookups.labels(result=result).inc()
+
+    def evaluation_wait_started(self) -> None:
+        self._evaluations_waiting.inc()
+
+    def evaluation_wait_ended(self, seconds: float) -> None:
+        self._evaluations_waiting.dec()
+        self._evaluation_wait.observe(seconds)
 
     def record_notification(self) -> None:
         self._notifications.inc()

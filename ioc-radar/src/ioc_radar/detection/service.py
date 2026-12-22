@@ -20,10 +20,12 @@ from uuid import UUID
 from ioc_radar.belief_rogue_detector.contracts.input_trace import RoundInput
 from ioc_radar.config import Settings
 from ioc_radar.detection.cache import StateCache, state_size
-from ioc_radar.detection.mapping import MappingError, build_input
+from ioc_radar.detection.mapping import MappingError, agent_names, build_input
+from ioc_radar.disposition import OutputSignals, judged_round
 from ioc_radar.mas_id import MasIdCache, StartSpan
 from ioc_radar.metrics import Metrics
 from ioc_radar.scope_api import ScopeApi
+from ioc_radar.sessions import SessionLimits
 from ioc_radar.store import (
     HISTORY_KEY,
     INPUT_KEY,
@@ -36,7 +38,7 @@ from ioc_radar.store import (
     trace_id_from,
     write_item,
 )
-from ioc_radar.store_config import ApplicationConfigRegistrar
+from ioc_radar.store_config import DEFAULT_ENFORCEMENT, ApplicationConfigRegistrar
 
 logger = logging.getLogger(__name__)
 
@@ -68,7 +70,9 @@ class DetectionService:
         ce_id: Callable[[], str | None],
         mas_ids: MasIdCache | None = None,
         app_config: ApplicationConfigRegistrar | None = None,
+        signals: OutputSignals | None = None,
     ) -> None:
+        self._signals = signals
         self._detector = detector
         self._settings = settings
         self._metrics = metrics
@@ -89,8 +93,11 @@ class DetectionService:
         events: Sequence[dict[str, Any]],
         *,
         ended: bool,
+        limits: SessionLimits | None = None,
     ) -> Outcome:
-        """Run the detector over every completed round of ``events`` (all of the session's)."""
+        """Run the detector over every completed round of ``events`` (all of the session's).
+
+        ``limits`` hold the session's block rule; without them the server-wide one applies."""
         ce_id = self._ce_id()
         if ce_id is None:
             if not self._warned_no_ce_id:
@@ -152,6 +159,14 @@ class DetectionService:
         if not pending:
             logger.debug("Detection skipped: session=%r reason=no new round", session_id)
             return "skipped"
+        if state is not None and not ended and [rnd.round for rnd in pending] == [observed]:
+            # New events but no new round: its result is stored, so a re-send would only rewrite
+            # it and append a copy of it to the history. A missing result is finished below, and
+            # the final run of an ended session is never skipped.
+            current = await read_item(client, self._settings, ce_id, session_id, STORE_KEY)
+            if current.found and judged_round(current.value) == observed:
+                logger.debug("Detection skipped: session=%r reason=round stored", session_id)
+                return "ok"
         failed = not await self._write(
             client,
             ce_id,
@@ -213,16 +228,52 @@ class DetectionService:
         # The history only ever affects itself: it never changes the outcome (a failed outcome
         # re-runs the detector, and each re-run would append the same result again).
         await self._update_history(client, ce_id, session_id, trace_id, start_span)
-        failed |= not await self._write(
+        stored = await self._write(
             client,
             ce_id,
             session_id,
             STORE_KEY,
-            response.result.model_dump(mode="json"),
+            self._with_dispositions(response.result, session_id, events, ended, limits),
             trace_id,
             start_span,
         )
+        if stored and self._signals is not None:
+            # A request of the gRPC service may be waiting for exactly this item.
+            self._signals.notify(session_id)
+        failed |= not stored
         return "failed" if failed else "ok"
+
+    def _with_dispositions(
+        self,
+        result: Any,
+        session_id: str,
+        events: Sequence[dict[str, Any]],
+        ended: bool,
+        limits: SessionLimits | None,
+    ) -> dict[str, Any]:
+        """The detector's result as RADAR stores it: each agent gets its ``name`` (as the fabric
+        sends it in ``source_agent_id``) and the ``disposition`` ``Evaluate`` answers."""
+        always = (
+            limits.always_block_agents if limits else frozenset(self._settings.always_block_agents)
+        )
+        blocked = (
+            limits.block_verdicts if limits else frozenset(DEFAULT_ENFORCEMENT["block_verdicts"])
+        )
+        names = agent_names(session_id, events, session_ended=ended)
+        document: dict[str, Any] = result.model_dump(mode="json")
+        if len(names) < len(document["agents"]):
+            logger.warning(
+                "Agent names missing: session=%r agents=%d names=%d",
+                session_id,
+                len(document["agents"]),
+                len(names),
+            )
+        for agent in document["agents"]:
+            name = names[agent["index"]] if agent["index"] < len(names) else ""
+            agent["name"] = name
+            deny = name in always or agent["verdict"] in blocked
+            agent["disposition"] = "deny" if deny else "allow"
+        return document
 
     async def _update_history(
         self,

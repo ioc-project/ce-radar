@@ -4,13 +4,21 @@
 
 from __future__ import annotations
 
+import json
 from importlib import metadata
 from typing import Annotated, Final, Literal, Self
 from urllib.parse import urlsplit
 from uuid import UUID
 
-from pydantic import Field, ValidationError, field_validator, model_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import (
+    AfterValidator,
+    BeforeValidator,
+    Field,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 ENV_PREFIX = "IOCCE_"
 RESERVED_PATHS = ("/health", "/metrics")
@@ -34,6 +42,39 @@ EventIndexDelaySeconds = Annotated[float, Field(ge=0)]
 RunningSessionMaxAgeSeconds = Annotated[float, Field(gt=0)]
 MasIdCacheSize = Annotated[int, Field(ge=1)]
 StateCacheMaxMib = Annotated[float, Field(gt=0)]
+
+MAX_AGENT_IDS = 1_000
+MAX_AGENT_ID_LENGTH = 256
+
+
+def _split_agent_ids(value: object) -> object:
+    """An environment value is a JSON array or comma-separated; an unset one is empty."""
+    if not isinstance(value, str):
+        return value
+    text = value.strip()
+    if not text:
+        return []
+    if text.startswith("["):
+        try:
+            return json.loads(text)
+        except ValueError:
+            raise ValueError("must be a JSON array of strings or a comma-separated list") from None
+    return text.split(",")
+
+
+def _clean_agent_ids(value: list[str]) -> list[str]:
+    cleaned = list(dict.fromkeys(item.strip() for item in value if item.strip()))
+    if len(cleaned) > MAX_AGENT_IDS:
+        raise ValueError(f"must hold at most {MAX_AGENT_IDS} agent ids")
+    if any(len(item) > MAX_AGENT_ID_LENGTH for item in cleaned):
+        raise ValueError(f"each agent id must be at most {MAX_AGENT_ID_LENGTH} characters")
+    return cleaned
+
+
+# Agent ids to always deny on LLM interactions: trimmed, no empties or duplicates, bounded. This
+# is the type of a stored value (a JSON list of strings, checked strictly); the environment value
+# also accepts a comma-separated string (``_split_agent_ids``).
+AgentIdList = Annotated[list[str], AfterValidator(_clean_agent_ids)]
 
 
 def _package_version() -> str:
@@ -91,7 +132,6 @@ class Settings(BaseSettings):
     ce_host: str = Field(default="localhost", min_length=1)
     ce_name: str = Field(default=DEFAULT_CE_NAME, min_length=1)
     ce_version: str = Field(default_factory=_package_version, min_length=1)
-    evaluate_decision: Literal["allow", "deny"] = "allow"
     enable_notifications: bool = True
     notification_path: str = "/notification"
     # Memory the cached session states may use, as the size of their stored (JSON) form.
@@ -99,6 +139,14 @@ class Settings(BaseSettings):
     # Sessions whose MAS id (read from the session.start span) is remembered, least recently
     # used first out; a session found here is not looked up again.
     mas_id_cache_size: MasIdCacheSize = 1024
+    # Span ids whose session is remembered (a request that names only a span), least recently
+    # used first out.
+    span_session_cache_size: int = Field(default=10_000, ge=1)
+    # Agent ids (the request's source agent) always denied on LLM interactions, for debugging.
+    # Copied into each session from the application's stored value when it starts.
+    always_block_agents: Annotated[AgentIdList, BeforeValidator(_split_agent_ids), NoDecode] = (
+        Field(default_factory=list)
+    )
     # Superseded detection results kept per session in the ``history`` store item (newest last);
     # the oldest are dropped first. 0 turns the history off (nothing is read or written).
     output_history_length: int = Field(default=10, ge=0)
@@ -124,11 +172,6 @@ class Settings(BaseSettings):
     @field_validator("log_level", mode="before")
     @classmethod
     def _normalise_log_level(cls, value: object) -> object:
-        return value.strip().lower() if isinstance(value, str) else value
-
-    @field_validator("evaluate_decision", mode="before")
-    @classmethod
-    def _normalise_decision(cls, value: object) -> object:
         return value.strip().lower() if isinstance(value, str) else value
 
     @field_validator("callback_path", "notification_path")

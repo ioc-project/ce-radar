@@ -25,7 +25,7 @@ tls_ca_cert_path = "@OPENSHELL@/state/tls/ca.crt"
 audience = "urn:ioc:openshell:mediation"
 binding_policy = "exact"
 bindings = ["http_request_pre_credentials", "http_response_pre_return"]
-timeout = "4s"
+timeout = "30s"
 max_payload_bytes = 262144
 [openshell.drivers.docker]
 sandbox_runtime_image = "ghcr.io/nvidia/openshell/sandbox:0.1.6"

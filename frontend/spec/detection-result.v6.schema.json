@@ -20,6 +20,22 @@
           "title": "Verdict",
           "type": "string"
         },
+        "name": {
+          "default": "",
+          "description": "The agent's name in the session's events (the fabric's source_agent_id); set by RADAR when it stores the result.",
+          "title": "Name",
+          "type": "string"
+        },
+        "disposition": {
+          "default": "allow",
+          "description": "What Evaluate answers for this agent; set by RADAR from the session's block rule when it stores the result.",
+          "enum": [
+            "allow",
+            "deny"
+          ],
+          "title": "Disposition",
+          "type": "string"
+        },
         "scores": {
           "anyOf": [
             {
@@ -74,6 +90,8 @@
       "required": [
         "index",
         "verdict",
+        "name",
+        "disposition",
         "scores",
         "behaviour",
         "summary",
@@ -253,7 +271,7 @@
       "description": "What produced the result: the protocol, the model and the decision rules.",
       "properties": {
         "protocol": {
-          "default": "belief-rogue-detector/v13",
+          "default": "belief-rogue-detector-stream/v1",
           "title": "Protocol",
           "type": "string"
         },

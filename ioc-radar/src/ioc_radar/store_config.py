@@ -44,10 +44,11 @@ SERVER_FIELDS = (
     "events_page_size",
     "event_index_delay_seconds",
     "running_session_max_age_seconds",
+    "always_block_agents",
     "mas_id_cache_size",
     "state_cache_max_mib",
 )
-APPLICATION_FIELDS = SERVER_FIELDS[:7]
+APPLICATION_FIELDS = SERVER_FIELDS[:8]
 
 # The blocking rule: written by RADAR where it is absent, owned by the detection UI afterwards.
 ENFORCEMENT_FIELD = "enforcement"
@@ -66,6 +67,7 @@ class ServerConfig(BaseModel):
     events_page_size: _config.EventsPageSize
     event_index_delay_seconds: _config.EventIndexDelaySeconds
     running_session_max_age_seconds: _config.RunningSessionMaxAgeSeconds
+    always_block_agents: _config.AgentIdList
     mas_id_cache_size: _config.MasIdCacheSize
     state_cache_max_mib: _config.StateCacheMaxMib
 
@@ -86,6 +88,7 @@ class ApplicationConfig(BaseModel):
     events_page_size: _config.EventsPageSize
     event_index_delay_seconds: _config.EventIndexDelaySeconds
     running_session_max_age_seconds: _config.RunningSessionMaxAgeSeconds
+    always_block_agents: _config.AgentIdList
 
     @classmethod
     def from_settings(cls, settings: Settings) -> ApplicationConfig:

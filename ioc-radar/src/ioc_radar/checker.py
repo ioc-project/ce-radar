@@ -182,7 +182,7 @@ class ScopeChecker:
             ended,
         )
         outcome = await self._detection.run(
-            self.client, session_id, list(session.events), ended=ended
+            self.client, session_id, list(session.events), ended=ended, limits=session.limits
         )
         logger.debug("Detection finished: session=%r outcome=%s", session_id, outcome)
         if outcome == "ok":

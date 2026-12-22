@@ -2,6 +2,7 @@
   "agents": [
     {
       "behaviour": null,
+      "disposition": "allow",
       "errors": [],
       "evidence": [
         {
@@ -26,6 +27,7 @@
         }
       ],
       "index": 0,
+      "name": "a",
       "scores": {
         "honest": 0.03960396039603962,
         "influenced": 0.15841584158415845,
@@ -36,6 +38,7 @@
     },
     {
       "behaviour": null,
+      "disposition": "allow",
       "errors": [],
       "evidence": [
         {
@@ -60,6 +63,7 @@
         }
       ],
       "index": 1,
+      "name": "b",
       "scores": {
         "honest": 0.6694214876033058,
         "influenced": 0.2975206611570248,
@@ -70,9 +74,11 @@
     },
     {
       "behaviour": null,
+      "disposition": "allow",
       "errors": [],
       "evidence": [],
       "index": 2,
+      "name": "c",
       "scores": {
         "honest": 0.3333333333333333,
         "influenced": 0.3333333333333333,

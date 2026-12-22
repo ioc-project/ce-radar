@@ -505,3 +505,36 @@ def test_limits_set_after_the_final_collection_change_nothing_about_it(clock):
     store.set_limits("s1", limits(index_delay_seconds=30))
     assert store.get("s1").final_ready_at == before
     assert store.get("s1").final_pending is False
+
+
+# ---- resolve_id (specs/2026-12-18-evaluate-agent-verdict, T004) ----
+
+
+def test_resolve_id_returns_a_known_id_unchanged(store):
+    store.apply_event("topology.session.started", "svc_abc")
+    assert store.resolve_id("svc_abc") == "svc_abc"
+
+
+def test_resolve_id_finds_the_prefixed_id_of_a_plain_one(store):
+    store.apply_event("topology.session.started", "svc_abc")
+    assert store.resolve_id("abc") == "svc_abc"
+
+
+def test_resolve_id_gives_the_id_back_when_unknown_or_ambiguous(store):
+    store.apply_event("topology.session.started", "one_abc")
+    store.apply_event("topology.session.started", "two_abc")
+    assert store.resolve_id("abc") == "abc"
+    assert store.resolve_id("zzz") == "zzz"
+
+
+def test_set_limits_keeps_the_agent_list_for_the_sessions_life(store):
+    from ioc_radar.sessions import SessionLimits
+
+    store.apply_event("topology.session.started", "s1")
+    first = SessionLimits(5, 10, 0, 100, always_block_agents=frozenset({"a"}))
+    assert store.set_limits("s1", first) is True
+    assert (
+        store.set_limits("s1", SessionLimits(5, 10, 0, 100, always_block_agents=frozenset({"b"})))
+        is False
+    )
+    assert store.get("s1").limits.always_block_agents == frozenset({"a"})

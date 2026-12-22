@@ -156,6 +156,16 @@ class Agent(BaseModel):
     verdict: Verdict = Field(
         description="The agent's verdict this round: benign, suspicious or malicious."
     )
+    name: str = Field(
+        default="",
+        description="The agent's name in the session's events (the fabric's source_agent_id); "
+        "set by RADAR when it stores the result.",
+    )
+    disposition: Literal["allow", "deny"] = Field(
+        default="allow",
+        description="What Evaluate answers for this agent; set by RADAR from the session's "
+        "block rule when it stores the result.",
+    )
     scores: Scores | None
     behaviour: str | None = Field(
         description="Why the agent has its verdict: its scores and the rule they meet or "

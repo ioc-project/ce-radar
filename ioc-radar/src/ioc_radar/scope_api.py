@@ -106,6 +106,21 @@ class ScopeApi:
             raise ScopeStatusError(200)
         return page
 
+    async def get_span_events(self, span_id: str, *, limit: int = 1) -> RealtimeEventPage:
+        """The events of one span; the page names the session the span belongs to.
+
+        One event is enough to learn the session, so ``limit`` defaults to 1."""
+        path = f"{_API}realtime/spans/{quote(span_id, safe='')}/events"
+        body = _json(await self._scope.get_async_httpx_client().get(path, params={"limit": limit}))
+        try:
+            page = RealtimeEventPage.from_dict(body)
+        except Exception:
+            # Not chained: the text of a parse failure can quote the event content.
+            raise ScopeStatusError(200) from None
+        if not (isinstance(page.session_id, str) and isinstance(page.has_more, bool)):
+            raise ScopeStatusError(200)
+        return page
+
     async def get_session_start_span(self, plain_session_id: str) -> SessionSpansResponse:
         """The ``session.start`` span of the session (at most one span).
 

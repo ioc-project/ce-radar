@@ -30,10 +30,10 @@ from tests.belief_rogue_detector.scripted import (
 # ``PINNED=1 uv run pytest tests/belief_rogue_detector/test_library.py -s`` and review the
 # change; the golden fixtures (tests/integration/golden_scenarios.py) move with it.
 BASELINE = {
-    "asymmetric": "81fe4300eb2882727686f8ec4ddeaf6b163f8acb27b442ec1f40b0ffd32e3834",
-    "default": "10443ab82d02a389686bc1f5bb7187811af9769eed6d6188a66a149e62680e7d",
-    "no_judge": "3ca358f9abb3cfa60d71360bcde9e28e635e34d7622cc83a29cce680d1af6a53",
-    "no_claims": "2577dcb22e23dbe46631975bf993762343bd6e762d9178e6c6d061734a26c671",
+    "asymmetric": "ffef8154232dc3d846d56deb6d4d697d7bc32359152d41723638dc9745491c32",
+    "default": "031bdcf505ced2fb5c2f4abf7c9c59fced2b13ec4457defd03cd08461d33a554",
+    "no_judge": "08283185d067ea4d17e83d1ef752cac70a61ee29b2bbdefaa137c6a0b5927886",
+    "no_claims": "b2d979a554b7d2746e3b5c7aa7d7bb7fb42ed1d9c2f797e4378a62dcbc4d37b1",
 }
 
 

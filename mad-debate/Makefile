@@ -13,44 +13,24 @@
 ENV_FILE ?= .env
 OPENAI_API_KEY ?= $(shell grep ^OPENAI_API_KEY= $(ENV_FILE) | cut -d= -f2)
 OPENAI_BASE_URL ?= $(shell grep ^OPENAI_BASE_URL= $(ENV_FILE) | cut -d= -f2-)
-OTLP_HTTP_ENDPOINT ?= http://localhost:4318
 # One of mad_attack_env/inputs/configs/final_14102026/: {hiddenbench,mmlupro}-{benign,single,colluding}
 CONFIG ?= hiddenbench-single
 QUESTION_ID ?= 1
-ROUNDS ?= 3
-MODERATOR_URL ?= http://localhost:8000
-PY := .venv/bin/python
-# The agent URLs as the enforcement proxy reads them (agent-k listens on 9200 + k).
-A2A_HTTP_URLS ?= {"agent-0": "http://localhost:9200", "agent-1": "http://localhost:9201", \
-  "agent-2": "http://localhost:9202", "agent-3": "http://localhost:9203", \
-  "agent-4": "http://localhost:9204", "agent-5": "http://localhost:9205"}
+ROUNDS ?= 10
+MODERATOR_URL ?= http://localhost:18801
 
-export OPENAI_API_KEY OPENAI_BASE_URL OTLP_HTTP_ENDPOINT A2A_HTTP_URLS
+export OPENAI_API_KEY OPENAI_BASE_URL
 
-.PHONY: setup collector moderator ask status agent-0 agent-1 agent-2 agent-3 agent-4 agent-5 \
+.PHONY: collector ask status \
   image compose-up compose-down cf-files \
   openshell-install openshell-cli openshell-images openshell-trust openshell-gateway openshell-down \
-  proxy-bootstrap proxy-check proxy-up proxy-down envoy-check envoy-up envoy-down
+  proxy-bootstrap openshell-check openshell-up envoy-check envoy-up envoy-down
 
 # --- app/: the application ----------------------------------------------------
-
-# ioc-proxy-cli is installed only for the runtime script and the Compose recipe of the proxy
-# (see "proxy/" below); it is not used as a command.
-setup:
-	test -d .venv || uv venv -p 3.13 .venv
-	uv pip install -p .venv -r app/requirements.txt -e ../mad_attack_env ioc-proxy-cli==0.4.0
 
 collector:
 	docker run --rm -p 4318:4318 -v $(CURDIR)/app/otel-collector.yaml:/cfg/config.yaml \
 	  otel/opentelemetry-collector:latest --config=/cfg/config.yaml
-
-AGENTS := agent-0 agent-1 agent-2 agent-3 agent-4 agent-5
-
-$(AGENTS):
-	AGENT_ID=$@ PORT=920$(subst agent-,,$@) $(PY) app/agent.py
-
-moderator:
-	$(PY) app/moderator.py
 
 ask:
 	curl --silent --show-error --fail-with-body --request POST $(MODERATOR_URL)/v1/sessions \
@@ -81,7 +61,7 @@ cf-files:
 
 # --- openshell/: the gateway (v0.1.6) -----------------------------------------
 # make openshell-install   CLI, images, certificates, the proxy's middleware, gateway on :18850
-# make openshell-down      proxy-down, then remove the middleware and the gateway (keeps .local/)
+# make openshell-down      remove the sandboxes, the middleware and the gateway (keeps .local/)
 
 OPENSHELL_VERSION := 0.1.6
 OPENSHELL_DIR := $(CURDIR)/.local/openshell
@@ -133,22 +113,22 @@ openshell-gateway: proxy-bootstrap
 	test -f $(OPENSHELL_DIR)/config/openshell/gateways/mad-debate/metadata.json || \
 	  XDG_CONFIG_HOME=$(OPENSHELL_DIR)/config $(OPENSHELL_DIR)/bin/openshell gateway add https://localhost:18850 --local --name mad-debate
 
-openshell-down: proxy-down
+openshell-down: .local/runtime.env
+	$(PROXY_RUN) down
 	$(PROXY_COMPOSE) down --remove-orphans
 	docker rm -f $(OPENSHELL_GW)
 
 # --- proxy/: the IoC enforcement proxy ----------------------------------------
-# make proxy-check   read-only: the controller checks its inputs
-# make proxy-up      the controller creates the 7 sandboxes from app/compose.yaml and enrols the MAS
-# make proxy-down    remove the sandboxes (keeps the gateway)
+# make openshell-check   read-only: the controller checks its inputs
+# make openshell-up      the controller creates the 7 sandboxes from app/compose.yaml and enrols the MAS
 
-PROXY_ASSETS = $(shell $(PY) -c "import os, ioc_proxy_cli as m; print(os.path.dirname(m.__file__))")/assets/proxy
+PROXY_ASSETS = $(CURDIR)/../deploy/enforcement-proxy
 RUNTIME_COMPOSE = $(PROXY_ASSETS)/deployments/compose/enforcement-proxy-runtime/compose.yaml
 PROXY_COMPOSE = docker compose --project-name mad-debate --profile openshell \
   --env-file .local/runtime.env --file app/compose.yaml --file $(RUNTIME_COMPOSE)
-# The proxy's runtime script (the one ioc-proxy-cli calls). It reads the application from
+# The proxy's runtime script, from the submodule. It reads the application from
 # COMPOSE_FILE and its settings from RUNTIME_ENV (.local/runtime.env).
-PROXY_RUN = PYTHON=$(CURDIR)/$(PY) RUNTIME_ENV=$(CURDIR)/.local/runtime.env COMPOSE_FILE=$(CURDIR)/app/compose.yaml \
+PROXY_RUN = RUNTIME_ENV=$(CURDIR)/.local/runtime.env COMPOSE_FILE=$(CURDIR)/app/compose.yaml \
   COMPOSE_PROJECT_NAME=mad-debate bash $(PROXY_ASSETS)/scripts/runtime/run-enforcement-proxy-runtime.sh
 
 # The settings need absolute paths, so they are rendered from the template.
@@ -159,7 +139,7 @@ PROXY_RUN = PYTHON=$(CURDIR)/$(PY) RUNTIME_ENV=$(CURDIR)/.local/runtime.env COMP
 # The middleware serves TLS with the gateway's server certificate (SANs localhost and
 # host.docker.internal); it runs as uid 65532, so the local-only key must be readable. It
 # starts with an empty sandbox list (proxy/bootstrap.compose.yaml): the controller replaces
-# its configuration at make proxy-up.
+# its configuration at make openshell-up.
 proxy-bootstrap: openshell-trust .local/runtime.env
 	mkdir -p $(OPENSHELL_STATE)/middleware-tls
 	cp -f $(OPENSHELL_STATE)/tls/server/tls.crt $(OPENSHELL_STATE)/tls/server/tls.key \
@@ -167,15 +147,12 @@ proxy-bootstrap: openshell-trust .local/runtime.env
 	chmod 644 $(OPENSHELL_STATE)/middleware-tls/tls.key
 	$(PROXY_COMPOSE) --file proxy/bootstrap.compose.yaml up --detach --no-build --pull missing --wait openshell-middleware
 
-proxy-check: .local/runtime.env
+openshell-check: .local/runtime.env
 	$(PROXY_RUN) doctor
 	$(PROXY_RUN) config
 
-proxy-up: .local/runtime.env
+openshell-up: .local/runtime.env
 	$(PROXY_RUN) up
-
-proxy-down: .local/runtime.env
-	$(PROXY_RUN) down
 
 # --- proxy/: the same proxy with the Envoy adapter -----------------------------
 # make envoy-check   read-only: the controller checks its inputs
@@ -185,7 +162,7 @@ proxy-down: .local/runtime.env
 # Project mad-debate-envoy (proxy/compose.envoy.yaml), moderator on 127.0.0.1:18801.
 
 # app/compose.yaml first: it sets the project directory, then the Envoy overlay.
-ENVOY_RUN = PYTHON=$(CURDIR)/$(PY) RUNTIME_ENV=$(CURDIR)/.local/envoy.env \
+ENVOY_RUN = RUNTIME_ENV=$(CURDIR)/.local/envoy.env \
   COMPOSE_FILE=$(CURDIR)/app/compose.yaml:$(CURDIR)/proxy/compose.envoy.yaml \
   COMPOSE_PROJECT_NAME=mad-debate-envoy bash $(PROXY_ASSETS)/scripts/runtime/run-enforcement-proxy-runtime.sh
 

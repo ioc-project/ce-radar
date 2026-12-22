@@ -42,7 +42,7 @@ The container health check in `ioc-radar/docker-compose.yml` calls `/health` eve
 | Cognition store | `cognition_store_writes_total` (labels `key`, `outcome`) |
 | Detector | `detector_runs_total` (label `outcome`), `detector_verdicts_total` (label `verdict`), `detector_state_discards_total` (label `reason`), `detection_failures_total` (label `stage`) |
 | State cache | `state_cache_bytes`, `state_cache_entries`, `state_cache_evictions_total` |
-| CFN | `evaluate_decisions_total` (label `outcome`), `notifications_total` |
+| CFN | `evaluate_decisions_total` (label `outcome`), `evaluation_reasons_total` (label `reason`, a fixed list), `evaluations_waiting`, `evaluation_wait_seconds`, `span_lookups_total` (label `result`: `hit`, `miss_ok`, `miss_failed`), `notifications_total` |
 
 `scope_up` and `scope_last_success_timestamp_seconds` have no sample until a SCOPE request has been made, so a missing value is not read as zero. Counters with fixed label values show zero before the first event.
 

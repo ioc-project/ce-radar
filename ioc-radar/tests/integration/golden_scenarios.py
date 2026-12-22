@@ -59,7 +59,8 @@ def service_session(kind: str) -> dict[str, Any]:
     )
     service = DetectionService(detector, settings, Metrics(), StateCache(10_000_000), lambda: CE_ID)
     assert asyncio.run(service.run(client, session, events, ended=True)) == "ok"
-    return {k: store.by_kind(k)[-1]["value"] for k in ("input", "state", "output")}
+    docs = {k: store.by_kind(k)[-1]["value"] for k in ("input", "state", "output")}
+    return docs
 
 
 def assessment_session() -> dict[str, Any]:

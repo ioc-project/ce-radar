@@ -14,6 +14,8 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
+from ioc_radar.store_config import DEFAULT_ENFORCEMENT
+
 STARTED = "topology.session.started"
 COMPLETED = "topology.session.completed"
 
@@ -34,6 +36,12 @@ class SessionLimits:
     max_running_age_seconds: float
     source: str = "server"
     reason: str = "no_application"
+    # Agents always denied on LLM interactions, copied from the application's item (or the
+    # server-wide value) when the session starts; fixed for the session's life.
+    always_block_agents: frozenset[str] = frozenset()
+    # Verdicts that get an agent denied (``enforcement.block_verdicts`` of the application's item,
+    # else of ``default``); fixed for the session's life like the rest.
+    block_verdicts: frozenset[str] = frozenset(DEFAULT_ENFORCEMENT["block_verdicts"])
 
 
 @dataclass
@@ -96,6 +104,18 @@ class SessionStore:
 
     def get(self, session_id: str) -> Session | None:
         return self._sessions.get(session_id)
+
+    def resolve_id(self, session_id: str) -> str:
+        """The id the session is stored under for an id a caller gave.
+
+        Events carry ``<service_name>_<id>``; a caller may give the bare id. An id that is known
+        is returned as is, else the one known session whose id ends with ``_<id>``; an unknown
+        or ambiguous id comes back unchanged."""
+        if session_id in self._sessions:
+            return session_id
+        suffix = f"_{session_id}"
+        matches = [known for known in self._sessions if known.endswith(suffix)]
+        return matches[0] if len(matches) == 1 else session_id
 
     def due_sessions(self) -> list[Session]:
         """Sessions to collect now: running ones, and ended ones whose final pass is ready."""

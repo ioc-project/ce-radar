@@ -23,7 +23,7 @@ from tests.fake_scope import FakeScope
 
 CE_ID = "bbb8abd7-982b-4d07-908d-bc0204930d30"
 NS = item_namespace("config")
-SEVEN = set(APPLICATION_FIELDS)
+EIGHT = set(APPLICATION_FIELDS)
 
 
 def startup(**overrides) -> Settings:
@@ -63,7 +63,7 @@ async def test_a_new_application_gets_the_seven_values_of_the_stored_default():
     )
     assert await registrar.ensure(client, CE_ID, "mas-1") is True
     item = entry(scope, "mas-1")
-    assert set(item["value"]) == SEVEN | {"enforcement"}
+    assert set(item["value"]) == EIGHT | {"enforcement"}
     assert item["value"]["events_page_size"] == 77
     assert item["metadata"] == {"mas_id": "mas-1"}
     assert item["ce_id"] == CE_ID
@@ -219,3 +219,20 @@ async def test_an_existing_entry_with_a_rule_is_left_untouched():
     put(scope, "mas-1", {"enforcement": {"block_verdicts": ["malicious"]}})
     assert await registrar.ensure(client, CE_ID, "mas-1") is True
     assert scope.writes == []
+
+
+async def test_a_new_application_item_takes_the_agent_list_from_the_stored_default():
+    registrar, scope, client = make(startup(always_block_agents=["from-env"]))
+    put(scope, "default", {"always_block_agents": ["from-store"]})
+    await registrar.ensure(client, CE_ID, "app-1")
+    (item,) = [i for i in scope.stored if i["key"] == "app-1"]
+    assert item["value"]["always_block_agents"] == ["from-store"]
+    await client.aclose()
+
+
+async def test_a_new_application_item_takes_the_environment_list_without_a_stored_default():
+    registrar, scope, client = make(startup(always_block_agents=["from-env"]))
+    await registrar.ensure(client, CE_ID, "app-1")
+    (item,) = [i for i in scope.stored if i["key"] == "app-1"]
+    assert item["value"]["always_block_agents"] == ["from-env"]
+    await client.aclose()

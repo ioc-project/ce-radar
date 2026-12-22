@@ -142,7 +142,7 @@ async def test_the_lookup_and_the_read_happen_once_per_session_across_pages_and_
     scope.add("s1", 10, 12)
     await checker.run_round()
     assert len(scope.span_requests) == 1
-    assert scope.reads_of("config") == 1
+    assert scope.reads_of("config") == 2  # the item, then `default` (the item has no enforcement)
 
 
 @pytest.mark.parametrize("case", ["no_id", "no_item", "store_down", "bad_field", "bad_item"])

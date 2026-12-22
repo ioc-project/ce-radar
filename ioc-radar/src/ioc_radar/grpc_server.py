@@ -2,7 +2,8 @@
 #  SPDX-License-Identifier: Apache-2.0
 """The ``ioc.ce.v1.CognitionEngine`` gRPC service CFN dials for enforcement decisions.
 
-``Evaluate`` returns the configured fixed decision. Only identifiers, enum names and the ``extra``
+``Evaluate`` answers from the detector's stored output (``ioc_radar.disposition``). Only
+identifiers, enum names and the ``extra``
 metadata map are logged: the intent, task, delegation and response text of a request is never
 logged or echoed.
 """
@@ -18,6 +19,7 @@ from google.protobuf import struct_pb2
 from grpc_reflection.v1alpha import reflection
 
 from ioc_radar.config import CE_TYPE, Settings
+from ioc_radar.disposition import Disposition, DispositionService
 from ioc_radar.generated import ce_pb2, ce_pb2_grpc
 from ioc_radar.metrics import Metrics
 
@@ -39,10 +41,31 @@ def _protocol_name(value: int) -> str:
         return str(value)
 
 
+def _response(request: ce_pb2.EvaluateRequest, disposition: Disposition) -> ce_pb2.EvaluateResponse:
+    """The answer: the decision and its reason code. No request text is echoed."""
+    deny = disposition.decision == "deny"
+    response = ce_pb2.EvaluateResponse(
+        outcome=ce_pb2.DECISION_DENY if deny else ce_pb2.DECISION_ALLOW,
+        reason=f"{disposition.decision.upper()}: {disposition.reason}",
+        trace_id=request.trace_id,
+        timestamp=datetime.now(UTC).isoformat(),
+    )
+    details = struct_pb2.Struct()
+    details.update({"schema": DETAILS_SCHEMA, "reason": disposition.reason})
+    response.details.CopyFrom(details)
+    return response
+
+
 class CognitionEngineServicer(ce_pb2_grpc.CognitionEngineServicer):  # type: ignore[misc]
-    def __init__(self, settings: Settings, metrics: Metrics) -> None:
+    def __init__(
+        self,
+        settings: Settings,
+        metrics: Metrics,
+        disposition: DispositionService | None = None,
+    ) -> None:
         self._settings = settings
         self._metrics = metrics
+        self._disposition = disposition
 
     async def Evaluate(  # noqa: N802 - name fixed by the proto
         self, request: ce_pb2.EvaluateRequest, context: grpc.aio.ServicerContext[Any, Any]
@@ -73,19 +96,15 @@ class CognitionEngineServicer(ce_pb2_grpc.CognitionEngineServicer):  # type: ign
                 request.session_id,
                 dict(sorted(request.extra.items())),
             )
-            decision = self._settings.evaluate_decision
-            deny = decision == "deny"
-            response = ce_pb2.EvaluateResponse(
-                outcome=ce_pb2.DECISION_DENY if deny else ce_pb2.DECISION_ALLOW,
-                reason=f"Configured policy: {decision.upper()}",
-                trace_id=request.trace_id,
-                timestamp=datetime.now(UTC).isoformat(),
-            )
-            details = struct_pb2.Struct()
-            details.update({"schema": DETAILS_SCHEMA, "configured_decision": decision})
-            response.details.CopyFrom(details)
-            self._metrics.record_evaluation(decision)
-            return response
+            if self._disposition is None:
+                disposition = Disposition("allow", "not_configured")
+                self._metrics.record_evaluation(disposition.decision)
+                self._metrics.record_evaluation_reason(disposition.reason)
+            else:
+                disposition = await self._disposition.decide(
+                    request, time_left=context.time_remaining()
+                )
+            return _response(request, disposition)
         except Exception as exc:
             # The exception text could carry request content: log the class only.
             logger.error("Evaluate failed: %s", type(exc).__name__)
@@ -102,14 +121,19 @@ class GrpcServer:
     """Owns the ``grpc.aio`` server. Plain transport, reflection enabled."""
 
     def __init__(
-        self, settings: Settings, metrics: Metrics, *, bind_port: int | None = None
+        self,
+        settings: Settings,
+        metrics: Metrics,
+        *,
+        bind_port: int | None = None,
+        disposition: DispositionService | None = None,
     ) -> None:
         self._settings = settings
         self._bind_port = settings.grpc_port if bind_port is None else bind_port
         # SO_REUSEPORT would let a second process share the port instead of failing.
         self._server = grpc.aio.server(options=[("grpc.so_reuseport", 0)])
         ce_pb2_grpc.add_CognitionEngineServicer_to_server(
-            CognitionEngineServicer(settings, metrics), self._server
+            CognitionEngineServicer(settings, metrics, disposition), self._server
         )
         service_names = (
             ce_pb2.DESCRIPTOR.services_by_name["CognitionEngine"].full_name,
