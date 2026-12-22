@@ -38,7 +38,7 @@ export OPENAI_API_KEY OPENAI_BASE_URL OTLP_HTTP_ENDPOINT A2A_HTTP_URLS
 # (see "proxy/" below); it is not used as a command.
 setup:
 	test -d .venv || uv venv -p 3.13 .venv
-	uv pip install -p .venv -r app/requirements.txt -e ../mad_attack_env ioc-proxy-cli==0.4.0
+	uv pip install -p .venv -r app/requirements.txt -e ../mad_attack_env ioc-proxy-cli==0.10.0
 
 collector:
 	docker run --rm -p 4318:4318 -v $(CURDIR)/app/otel-collector.yaml:/cfg/config.yaml \
